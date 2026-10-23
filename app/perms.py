@@ -1,0 +1,98 @@
+"""Permission engine. Every tool call that touches the computer, a logged-in browser, or an external account
+goes through check()/grant(). Grants: once | session (12h) | always. Everything is audit-logged."""
+import time, hashlib, re
+from pathlib import Path
+from . import db
+
+SCOPES = {
+    "browser.read":     {"label": "Browser dekhte (page poRa, screenshot)", "risk": "low"},
+    "browser.interact": {"label": "Browser e click/type kora (tomar logged-in account e)", "risk": "med"},
+    "files.read":       {"label": "Folder/file poRa", "risk": "med", "per_target": True},
+    "files.write":      {"label": "File lekha/bodlano", "risk": "high", "per_target": True},
+    "shell.run":        {"label": "Computer e command chalano", "risk": "high", "once_only": True},
+    "api.call":         {"label": "Connected account/API theke data ana (ShopNow, etc.)", "risk": "low"},
+    "code.agent":       {"label": "Project folder e code likhte/bodlate (git snapshot shoho, deploy na)", "risk": "high", "per_target": True},
+    "ads.draft":        {"label": "Meta e DRAFT/PAUSED ad banano (publish na)", "risk": "high"},
+}
+SESSION_SECS = 12 * 3600
+
+
+def norm(t):
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\sঀ-৿؀-ۿ]", " ", t.lower())).strip()
+
+
+def phrase_hash(p):
+    return hashlib.sha256(norm(p).encode()).hexdigest()
+
+
+def phrase_ok(transcript):
+    h = db.get_setting("voice_phrase_hash")
+    return bool(h) and phrase_hash_in(h, transcript)
+
+
+def phrase_hash_in(h, transcript):
+    # we only stored a hash, so test every contiguous word window of the transcript
+    words = norm(transcript).split()
+    for i in range(len(words)):
+        for j in range(i + 1, min(len(words), i + 8) + 1):
+            if hashlib.sha256(" ".join(words[i:j]).encode()).hexdigest() == h:
+                return True
+    return False
+
+
+def folder_for(path):
+    p = Path(path).expanduser().resolve()
+    return str(p if p.is_dir() else p.parent)
+
+
+def _covers(target_grant, target):
+    if not target_grant:
+        return True
+    try:
+        Path(target).expanduser().resolve().relative_to(Path(target_grant).resolve())
+        return True
+    except Exception:
+        return False
+
+
+def check(scope, target=""):
+    """Return grant row if allowed now (consuming 'once'), else None."""
+    now = time.time()
+    rows = db.q("SELECT * FROM grants WHERE scope=? AND (level='always' OR (level='session' AND expires>?) OR (level='once' AND used=0)) ORDER BY id DESC", (scope, now))
+    for r in rows:
+        if SCOPES[scope].get("per_target") and not _covers(r["target"], target):
+            continue
+        if not SCOPES[scope].get("per_target") and r["target"] and r["target"] != target:
+            continue
+        if r["level"] == "once":
+            db.x("UPDATE grants SET used=1 WHERE id=?", (r["id"],))
+        return r
+    return None
+
+
+def grant(scope, level, target=""):
+    if SCOPES[scope].get("once_only"):
+        level = "once"
+    exp = time.time() + SESSION_SECS if level == "session" else 0
+    return db.x("INSERT INTO grants(scope,level,target,expires,ts) VALUES(?,?,?,?,?)", (scope, level, target, exp, time.time()))
+
+
+def decision_allowed(scope, level, via, transcript=""):
+    """Voice rules: low/med risk + once/session can be approved by voice. High risk or 'always' by voice needs the secret phrase."""
+    risk = SCOPES[scope]["risk"]
+    if via != "voice":
+        return True, ""
+    if risk == "high" or level == "always":
+        if phrase_ok(transcript):
+            return True, ""
+        return False, "Ei permission er jonno voice e tomar secret phrase bolte hobe, ba screen e tap koro."
+    return True, ""
+
+
+def audit(run_id, tool, scope, target, ok, detail=""):
+    db.x("INSERT INTO audit(ts,run_id,tool,scope,target,ok,detail) VALUES(?,?,?,?,?,?,?)",
+         (time.time(), run_id, tool, scope, str(target)[:300], 1 if ok else 0, str(detail)[:500]))
+
+
+def revoke(gid):
+    db.x("DELETE FROM grants WHERE id=?", (gid,))

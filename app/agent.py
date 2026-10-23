@@ -1,0 +1,385 @@
+"""Agent runner: intents (work without any AI key) + optional LLM planner loop. Every computer/account action
+goes through Run.need() -> permission engine. Runs live in background threads; the UI polls /api/run/<id>."""
+import json, re, threading, time, uuid
+import datetime as dt
+import httpx
+from . import db, perms, providers, router
+from .tools import files, browser, video, woo, meta, code
+
+RUNS = {}
+BD = dt.timezone(dt.timedelta(hours=6))
+URL = re.compile(r"https?://[^\s]+")
+SITES = {"facebook": "https://www.facebook.com/", "fb": "https://www.facebook.com/", "youtube": "https://www.youtube.com/",
+         "instagram": "https://www.instagram.com/", "tiktok": "https://www.tiktok.com/", "meta ads": "https://adsmanager.facebook.com/",
+         "ads manager": "https://adsmanager.facebook.com/"}
+
+
+def notify(title, body):
+    db.x("INSERT INTO notes(ts,title,body) VALUES(?,?,?)", (time.time(), title, body[:1500]))
+    topic = db.get_setting("ntfy_topic")
+    if topic:  # optional phone push through ntfy.sh (third-party relay: keep body short, no secrets)
+        try:
+            httpx.post(f"https://ntfy.sh/{topic}", data=body[:300].encode("utf-8"), headers={"Title": title.encode("utf-8")}, timeout=10)
+        except Exception:
+            pass
+
+
+def llm(ws_id, system, user, task="research"):
+    p, _ = router.choose(task, ws_id)
+    if not p:
+        return None
+    text, it, ot = providers.call(p, system, [{"role": "user", "content": user}])
+    db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)",
+         (time.time(), ws_id, p, it, ot, providers.est_cost(p, it, ot)))
+    return text
+
+
+class Run:
+    def __init__(self, ws_id, text, unattended=False):
+        self.id = uuid.uuid4().hex[:10]
+        self.ws_id, self.text, self.unattended = ws_id, text, unattended
+        self.status, self.steps, self.pending, self.result = "running", [], None, ""
+        self.ev, self.decision = threading.Event(), None
+        self.needs_login_msg, self.btn_label = "", "Login hoye gese"
+        self.pending_input, self.answer = None, ""
+        RUNS[self.id] = self
+
+    def log(self, m):
+        self.steps.append(m)
+
+    def public(self):
+        return {"id": self.id, "status": self.status, "steps": self.steps[-30:], "pending": self.pending,
+                "result": self.result, "login_msg": self.needs_login_msg, "text": self.text,
+                "btn_label": self.btn_label, "pending_input": self.pending_input}
+
+    # ---- permission gate ----
+    def need(self, scope, target, why):
+        if perms.check(scope, target):
+            perms.audit(self.id, scope, scope, target, True, "pre-granted")
+            return True
+        if self.unattended:
+            perms.audit(self.id, scope, scope, target, False, "unattended: no standing grant")
+            self.log(f"⛔ {scope} permission nai (scheduled run e ask kora jay na)")
+            return False
+        sc = perms.SCOPES[scope]
+        ask = perms.folder_for(target) if sc.get("per_target") else target
+        self.pending = {"scope": scope, "label": sc["label"], "risk": sc["risk"], "target": ask, "why": why,
+                        "once_only": bool(sc.get("once_only"))}
+        self.status = "needs_permission"
+        self.ev.clear()
+        got = self.ev.wait(600)
+        d, self.decision = self.decision, None
+        self.pending, self.status = None, "running"
+        if got and d and d["allow"]:
+            perms.grant(scope, d["level"], ask)
+            ok = perms.check(scope, target) is not None
+            perms.audit(self.id, scope, scope, target, ok, f"granted {d['level']}")
+            return ok
+        perms.audit(self.id, scope, scope, target, False, "denied/timeout")
+        self.log(f"⛔ {sc['label']} — deny hoyeche")
+        return False
+
+    def ask_input(self, question, example=""):
+        if self.unattended:
+            return ""
+        self.pending_input = {"q": question, "example": example}
+        self.status = "needs_input"
+        self.ev.clear()
+        self.ev.wait(1800)
+        a, self.answer, self.pending_input, self.status = self.answer, "", None, "running"
+        return a
+
+    def give_answer(self, text):
+        if self.pending_input is None:
+            return False
+        self.answer = text
+        self.ev.set()
+        return True
+
+    def wait_user(self, msg, btn="Hoye gese"):
+        self.btn_label = btn
+        self.wait_login(msg)
+        self.btn_label = "Login hoye gese"
+
+    def wait_login(self, msg):
+        self.needs_login_msg = msg
+        self.status = "needs_login"
+        self.ev.clear()
+        self.ev.wait(900)
+        self.status, self.needs_login_msg = "running", ""
+
+    def decide(self, allow, level="once", via="tap", transcript=""):
+        if not self.pending:
+            return False, "kono permission pending nai"
+        if allow:
+            ok, why = perms.decision_allowed(self.pending["scope"], level, via, transcript)
+            if not ok:
+                return False, why
+        self.decision = {"allow": allow, "level": level}
+        self.ev.set()
+        return True, ""
+
+    def ready(self):
+        self.ev.set()
+
+
+# ---------------- intent detection (no AI key needed) ----------------
+def detect(text):
+    t = text.lower()
+    u = URL.search(text)
+    m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if m:
+        return ("code", m.group(2), m.group(3))
+    if re.search(r"notun client|new client|client ashche|client asche", t) and re.search(r"\bad\b|ads|meta|facebook|marketing", t):
+        return ("newclient",)
+    if u and re.search(r"dekh|watch|video|collect|info|analy|summar|poro|porho|read|দেখ|ভিডিও", t):
+        return ("video", u.group(0).rstrip(".,)"))
+    for k, url in SITES.items():
+        if re.search(rf"\b{re.escape(k)}\b", t) and re.search(r"jao|kholo|khol|open|login|ghur|visit|যাও|খোল", t):
+            return ("open", url)
+    if re.search(r"shop ?now|woo|shopnow", t) and re.search(r"sell|sale|order|koita|ajker|aj |report|বিক্রি", t):
+        return ("woo",)
+    if re.search(r"\b(folder|file|desktop|downloads|documents)\b", t) and re.search(r"dekh|list|poro|read|show|ki ki|kholo", t):
+        return ("files", t)
+    if re.search(r"\b(shell|terminal|command chalao|run command|browse|research|khuje|website e giye|login kore)\b", t):
+        return ("plan",)
+    return None
+
+
+def _home_path(t):
+    from pathlib import Path
+    h = Path.home()
+    for k, v in {"downloads": "Downloads", "desktop": "Desktop", "documents": "Documents"}.items():
+        if k in t:
+            return str(h / v)
+    return str(h)
+
+
+# ---------------- flows ----------------
+def flow_open(run, url):
+    run.log(f"Browser e {url} khulchi")
+    browser.open_url(run, url)
+    if browser.needs_login(run):
+        run.log("🔐 Login lagbe — tumi nijer hate login korbe (password amar kache asbe na)")
+        run.wait_login("Browser window e login koro, tarpor 'Login hoye gese' chapo/bolo.")
+        run.log("Login confirm. Abar check korchi")
+        browser.open_url(run, url)
+    pg = browser.read_page(run)
+    t = pg["title"] if isinstance(pg, dict) else str(pg)
+    return f"✅ {t} — page ready. Ekhon bolo ki korbo (e.g. 'ei page e giye ei video dekho: <link>')."
+
+
+def flow_video(run, url):
+    run.log(f"Video/page analyze korchi: {url}")
+    d = video.collect(run, url)
+    for n in d.get("notes", []):
+        run.log("ℹ️ " + n)
+    if d.get("error"):
+        return "Permission pai nai."
+    brief = json.dumps({k: v for k, v in d.items() if k != "notes"}, ensure_ascii=False)[:24000]
+    s = None
+    try:
+        s = llm(run.ws_id, "You extract structured information from a video/page. Reply in the user's language style (Banglish ok). "
+                "Give: 1) topic/summary 2) key points 3) offers/prices/claims 4) hooks & structure (useful for ad/content ideas) 5) comments sentiment if any. "
+                "Only use facts present in the data; say 'data nai' if missing.", brief)
+    except Exception as e:
+        run.log(f"AI summary fail: {e}")
+    if s:
+        return s
+    return "(AI connect nai — raw collected data:)\n" + brief[:6000]
+
+
+def flow_files(run, t):
+    p = _home_path(t)
+    run.log(f"Folder dekhchi: {p}")
+    return files.files_list(run, p)
+
+
+FALLBACK_PLAN = """AD PLAN (template — AI key dile ei plan customize hoye detail e ashbe)
+Goal: {goal} | Budget: {budget}/din | Area/Audience: {aud}
+1) Campaign: Sales/Leads (Advantage+ OFF, prothome manual) — 1 campaign, 2 ad set (broad vs interest), 3 creative each
+2) Test: 5-7 din, budget bhag 50/50, 2 din age kichu bondho korbe na
+3) Creative: (a) problem-hook video 15s (b) social-proof image (c) offer carousel
+4) Copy structure: Hook -> Problem -> Solution ({product}) -> Proof -> Offer -> CTA
+5) KPI: CPM, CTR>1%, CPC, Cost/Result; 3 din por loser pause, winner e budget +20%
+6) Tracking: Pixel + CAPI check, UTM"""
+
+
+def flow_newclient(run):
+    b = {}
+    qs = [("name", "Client er / business er nam ki?", "e.g. Rahim Fashion"),
+          ("product", "Ki bechbe? Main product/service ar offer ki?", "e.g. Panjabi, 999 tk, free delivery"),
+          ("aud", "Target area/audience (kothakar kon dhoroner manush)?", "e.g. Dhaka, 18-35, male"),
+          ("budget", "Daily budget koto?", "e.g. 500 tk"),
+          ("goal", "Goal ki: sales / lead / message?", "sales")]
+    for k, q, ex in qs:
+        b[k] = run.ask_input(q, ex).strip() or "(dewa hoyni)"
+        run.log(f"{k}: {b[k]}")
+    # workspace + memory for the new client
+    try:
+        wid = db.x("INSERT INTO workspaces(name,brand_voice,rules,monthly_budget,created) VALUES(?,?,?,?,?)",
+                   (b["name"], f"{b['product']}. Audience: {b['aud']}", "", 15, time.time()))
+    except Exception:
+        wid = db.q("SELECT id FROM workspaces WHERE name=?", (b["name"],), one=True)["id"]
+    run.ws_id = wid
+    db.x("INSERT INTO memories(ws_id,kind,text,ts) VALUES(?,?,?,?)", (wid, "fact", f"Brief: {json.dumps(b, ensure_ascii=False)}", time.time()))
+    run.log(f"✅ Workspace '{b['name']}' toiri holo, brief memory te save")
+    run.wait_user("Client ke bolo: tar Meta Business Manager > Business Settings > Partners > 'Add' diye tomar Business ID e Ad Account + Page er access dite "
+                  "(password nibe na!). Access pele ekhane 'Access peyechi' chapo ba bolo.", "Access peyechi")
+    acct = run.ask_input("Client er Ad Account ID ta dao (Ads Manager e uporer dike, shudhu number).", "e.g. 1234567890").strip()
+    plan = None
+    try:
+        plan = llm(run.ws_id, "You are an experienced Meta Ads strategist for Bangladesh/Gulf markets. Produce a ready-to-use ad plan: campaign structure, audiences, "
+                   "budget split, 3 creative concepts, 3 full copy variants (headline, primary text, CTA) in the right language for the audience, KPIs, 7-day test plan, "
+                   "and a pre-publish checklist. Soft-sell, value-first. Do not invent claims or results.", json.dumps(b, ensure_ascii=False), "ads")
+    except Exception as e:
+        run.log(f"AI plan fail: {e}")
+    plan = plan or FALLBACK_PLAN.format(**b)
+    draft = ""
+    if acct.isdigit():
+        draft = meta.create_draft(run, acct, f"{b['name']} — DreamOS draft", "OUTCOME_LEADS" if "lead" in b["goal"].lower() or "message" in b["goal"].lower() else "OUTCOME_SALES")
+    else:
+        draft = "Ad Account ID bujhte parini, tai Meta te draft banai nai."
+    notify(f"Ad ready: {b['name']}", "Plan + PAUSED draft ready. Tumi Ads Manager e review kore publish koro.")
+    return f"{plan}\n\n— Meta draft —\n{draft}\n\n(Publish tumi nijei korba.)"
+
+
+PLANNER_SYS = """You are the DreamOS planner. Solve the user's task step by step using tools. Reply with ONE JSON object only.
+Tools:
+ {"tool":"open_url","url":"..."}  {"tool":"read_page","scroll":0-5}  {"tool":"click","target":"text or css"}  {"tool":"type","selector":"css","text":"..."}
+ {"tool":"files_list","path":"..."}  {"tool":"files_read","path":"..."}  {"tool":"files_write","path":"...","content":"..."}
+ {"tool":"shell","command":"..."}  {"tool":"collect_video","url":"..."}  {"tool":"woo_report"}
+ {"tool":"code_task","folder":"...","instruction":"..."}  (real coding agent for websites/SaaS/plugins; takes git snapshot first)
+ {"tool":"ask_login","message":"..."}   (use when a page shows a login form: the HUMAN logs in, never type passwords)
+ {"final":"answer for the user"}
+Rules: never enter passwords/payment details; never publish/post/delete/send without the user asking explicitly; prefer the smallest permission needed."""
+
+
+def flow_plan(run):
+    hist = f"Task: {run.text}\n"
+    for i in range(12):
+        out = llm(run.ws_id, PLANNER_SYS, hist, "research")
+        if out is None:
+            return "AI connect nai, tai ei kaj ta plan kora jachche na. Settings e API key dao."
+        m = re.search(r"\{.*\}", out, re.S)
+        try:
+            a = json.loads(m.group(0))
+        except Exception:
+            hist += f"\n[invalid JSON, retry]\n"
+            continue
+        if "final" in a:
+            return a["final"]
+        tool = a.get("tool")
+        run.log(f"▶ {tool} {json.dumps({k: v for k, v in a.items() if k != 'tool'}, ensure_ascii=False)[:120]}")
+        try:
+            if tool == "open_url": r = browser.open_url(run, a["url"])
+            elif tool == "read_page": r = browser.read_page(run, int(a.get("scroll", 0)))
+            elif tool == "click": r = browser.click(run, a["target"])
+            elif tool == "type": r = browser.type_text(run, a["selector"], a["text"])
+            elif tool == "files_list": r = files.files_list(run, a["path"])
+            elif tool == "files_read": r = files.files_read(run, a["path"])
+            elif tool == "files_write": r = files.files_write(run, a["path"], a["content"])
+            elif tool == "shell": r = files.shell_run(run, a["command"])
+            elif tool == "collect_video": r = video.collect(run, a["url"])
+            elif tool == "woo_report": r = woo.report(run)
+            elif tool == "code_task": r = code.code_task(run, a["folder"], a["instruction"])
+            elif tool == "ask_login":
+                run.wait_login(a.get("message", "Login koro")); r = "user says logged in"
+            else: r = "unknown tool"
+        except Exception as e:
+            r = f"ERROR {e}"
+        hist += f"\nAction: {json.dumps(a, ensure_ascii=False)}\nResult: {str(r)[:3000]}\n"
+    return "Step limit e pouchay gelam. Ja pelam seta upore log e ache."
+
+
+def _execute(run, intent):
+    try:
+        k = intent[0]
+        if k == "open": res = flow_open(run, intent[1])
+        elif k == "video": res = flow_video(run, intent[1])
+        elif k == "woo": res = woo.report(run)
+        elif k == "files": res = flow_files(run, intent[1])
+        elif k == "newclient": res = flow_newclient(run)
+        elif k == "code": res = code.code_task(run, intent[1], intent[2])
+        else: res = flow_plan(run)
+        run.result, run.status = res, "done"
+    except ImportError as e:
+        run.result, run.status = f"Dependency nai: {e}. README dekho (pip install playwright && playwright install chromium).", "error"
+    except Exception as e:
+        run.result, run.status = f"Error: {e}", "error"
+    db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
+         (run.ws_id, "assistant", run.result, "agent", "run", time.time()))
+    if run.unattended:
+        notify("DreamOS: " + run.text[:50], run.result)
+    try:
+        import os
+        c = db.DATA / "cookies.txt"
+        if c.exists():
+            os.remove(c)  # session cookies never stay on disk after a run
+    except Exception:
+        pass
+
+
+def start(ws_id, text, intent, unattended=False):
+    run = Run(ws_id, text, unattended)
+    threading.Thread(target=_execute, args=(run, intent), daemon=True).start()
+    return run
+
+
+# ---------------- scheduler ----------------
+def _due(w, now):
+    s = w["schedule"].strip().lower()
+    m = re.match(r"daily (\d{1,2}):(\d{2})", s)
+    if m:
+        at = now.replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
+        return now >= at and w["last_run"] < at.timestamp()
+    m = re.match(r"every (\d+) ?(min|m|h|hour)", s)
+    if m:
+        n = int(m.group(1)) * (60 if m.group(2).startswith("h") else 1)
+        return time.time() - w["last_run"] >= n * 60
+    return False
+
+
+def backup_db():
+    """Online-safe SQLite backup. Keeps 14 daily copies in data/backups (and in 'backup_dir' if set, e.g. a second disk)."""
+    import sqlite3
+    from pathlib import Path
+    name = f"dreamos-{dt.datetime.now(BD):%Y%m%d}.db"
+    dests = [db.DATA / "backups"]
+    extra = db.get_setting("backup_dir")
+    if extra:
+        dests.append(Path(extra))
+    done = []
+    for d in dests:
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            src = sqlite3.connect(db.DB_PATH)
+            dst = sqlite3.connect(d / name)
+            src.backup(dst); dst.close(); src.close()
+            for old in sorted(d.glob("dreamos-*.db"))[:-14]:
+                old.unlink()
+            done.append(str(d / name))
+        except Exception as e:
+            notify("DreamOS backup FAIL", f"{d}: {e}")
+    return done
+
+
+def scheduler_loop():
+    while True:
+        try:
+            now = dt.datetime.now(BD)
+            if now.hour == 3 and db.get_setting("last_backup") != f"{now:%Y%m%d}":
+                db.set_setting("last_backup", f"{now:%Y%m%d}")
+                backup_db()
+            for w in db.q("SELECT * FROM workflows WHERE enabled=1"):
+                if _due(w, now):
+                    db.x("UPDATE workflows SET last_run=? WHERE id=?", (time.time(), w["id"]))
+                    it = detect(w["command"]) or ("plan",)
+                    start(w["ws_id"], w["command"], it, unattended=True)
+        except Exception:
+            pass
+        time.sleep(30)
+
+
+def start_scheduler():
+    threading.Thread(target=scheduler_loop, daemon=True).start()

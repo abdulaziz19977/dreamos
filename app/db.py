@@ -1,0 +1,91 @@
+"""SQLite storage: workspaces, messages, memory, feedback, approvals, usage, cache, settings."""
+import sqlite3, time, json, hashlib, threading
+from pathlib import Path
+
+DATA = Path(__file__).resolve().parent.parent / "data"
+DATA.mkdir(exist_ok=True)
+DB_PATH = DATA / "dreamos.db"
+_lock = threading.Lock()
+
+
+def conn():
+    c = sqlite3.connect(DB_PATH, check_same_thread=False)
+    c.row_factory = sqlite3.Row
+    return c
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS workspaces(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, brand_voice TEXT DEFAULT '',
+  rules TEXT DEFAULT '', monthly_budget REAL DEFAULT 20, created REAL);
+CREATE TABLE IF NOT EXISTS messages(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ws_id INTEGER, role TEXT, content TEXT,
+  model TEXT, task_type TEXT, cost REAL DEFAULT 0, ts REAL);
+CREATE TABLE IF NOT EXISTS memories(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ws_id INTEGER, kind TEXT, text TEXT, ts REAL);
+CREATE TABLE IF NOT EXISTS feedback(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, msg_id INTEGER, task_type TEXT, model TEXT, score INTEGER, ts REAL);
+CREATE TABLE IF NOT EXISTS approvals(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ws_id INTEGER, action TEXT, detail TEXT,
+  status TEXT DEFAULT 'pending', ts REAL);
+CREATE TABLE IF NOT EXISTS usage(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, ws_id INTEGER, model TEXT, in_tok INTEGER, out_tok INTEGER, cost REAL);
+CREATE TABLE IF NOT EXISTS cache(hash TEXT PRIMARY KEY, response TEXT, model TEXT, ts REAL);
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS grants(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT, level TEXT, target TEXT DEFAULT '', expires REAL, used INTEGER DEFAULT 0, ts REAL);
+CREATE TABLE IF NOT EXISTS audit(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, run_id TEXT, tool TEXT, scope TEXT, target TEXT, ok INTEGER, detail TEXT);
+CREATE TABLE IF NOT EXISTS notes(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, title TEXT, body TEXT, read INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS workflows(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ws_id INTEGER, name TEXT, command TEXT, schedule TEXT, last_run REAL DEFAULT 0, enabled INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS cmdcount(norm TEXT, ws_id INTEGER, n INTEGER DEFAULT 0, PRIMARY KEY(norm, ws_id));
+"""
+
+DEFAULT_WORKSPACES = [
+    ("DreamLance IT", "Professional, clear, solution-focused. Tech agency voice.", "", 30),
+    ("ShopNow BD", "Friendly Bangla/Banglish, e-commerce, offer-driven.", "", 15),
+    ("Al Masud Academy", "Gulf Arabic teaching brand. Soft-sell, value-first.", "Gulf dialect only (never MSA).", 15),
+]
+
+
+def init():
+    with _lock, conn() as c:
+        c.executescript(SCHEMA)
+        if c.execute("SELECT COUNT(*) FROM workspaces").fetchone()[0] == 0:
+            for n, v, r, b in DEFAULT_WORKSPACES:
+                c.execute("INSERT INTO workspaces(name,brand_voice,rules,monthly_budget,created) VALUES(?,?,?,?,?)",
+                          (n, v, r, b, time.time()))
+
+
+def q(sql, args=(), one=False):
+    with _lock, conn() as c:
+        rows = c.execute(sql, args).fetchall()
+    rows = [dict(r) for r in rows]
+    return (rows[0] if rows else None) if one else rows
+
+
+def x(sql, args=()):
+    with _lock, conn() as c:
+        cur = c.execute(sql, args)
+        return cur.lastrowid
+
+
+def get_setting(key, default=""):
+    r = q("SELECT value FROM settings WHERE key=?", (key,), one=True)
+    return r["value"] if r else default
+
+
+def set_setting(key, value):
+    x("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
+
+
+def cache_key(ws_id, text, task_type):
+    return hashlib.sha256(f"{ws_id}|{task_type}|{text.strip().lower()}".encode()).hexdigest()
+
+
+def month_spend(ws_id):
+    start = time.time() - 30 * 86400
+    r = q("SELECT COALESCE(SUM(cost),0) s FROM usage WHERE ws_id=? AND ts>?", (ws_id, start), one=True)
+    return r["s"]

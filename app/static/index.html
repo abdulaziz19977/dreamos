@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#04060d">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>DreamOS</title>
+<style>
+:root{--bg:#04060d;--glass:rgba(14,20,38,.62);--line:rgba(120,180,255,.16);--tx:#e6eeff;--mut:#7f8fb3;--c1:#38e8ff;--c2:#8b5cff;--ok:#3dffa8;--warn:#ffb84d;--bad:#ff5c7a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;overflow:hidden}
+#fx{position:fixed;inset:0;width:100%;height:100%}
+.vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.65) 100%),repeating-linear-gradient(0deg,rgba(255,255,255,.015) 0 1px,transparent 1px 3px)}
+header{position:fixed;top:0;left:0;right:0;display:flex;gap:12px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;z-index:5}
+.logo{font-weight:800;letter-spacing:.28em;font-size:15px;background:linear-gradient(90deg,var(--c1),var(--c2));-webkit-background-clip:text;color:transparent}
+.ws{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none}
+.ws::-webkit-scrollbar{display:none}
+.pill{white-space:nowrap;border:1px solid var(--line);background:var(--glass);color:var(--mut);padding:6px 12px;border-radius:99px;cursor:pointer;backdrop-filter:blur(10px);font-size:12.5px;transition:.2s}
+.pill:hover{color:var(--tx)}
+.pill.on{color:#fff;border-color:var(--c1);box-shadow:0 0 18px rgba(56,232,255,.35) inset,0 0 16px rgba(56,232,255,.18)}
+.icon{border:1px solid var(--line);background:var(--glass);color:var(--tx);width:34px;height:34px;border-radius:10px;cursor:pointer;backdrop-filter:blur(10px)}
+.panel{position:fixed;z-index:4;background:var(--glass);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(14px);padding:12px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.panel h3{font-size:11px;letter-spacing:.2em;color:var(--c1);text-transform:uppercase;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+#left,#right{position:fixed;z-index:4}
+#left{left:16px;top:64px;width:260px;bottom:16px;display:flex;flex-direction:column;gap:12px;background:none;border:0;padding:0;box-shadow:none;backdrop-filter:none}
+#left .panel,#right .panel{position:static}
+#right{right:16px;top:64px;width:340px;bottom:16px;display:flex;flex-direction:column;gap:12px;background:none;border:0;padding:0;box-shadow:none;backdrop-filter:none}
+.grow{flex:1;min-height:0;display:flex;flex-direction:column}
+.scroll{overflow:auto;flex:1;min-height:0;scrollbar-width:thin}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(120,180,255,.1);font-size:12.5px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#444;margin-right:6px}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.mem{font-size:12.5px;color:#cbd8ff;padding:6px 8px;border-left:2px solid var(--c2);margin-bottom:6px;background:rgba(139,92,255,.07);border-radius:0 8px 8px 0;display:flex;justify-content:space-between;gap:6px}
+.mem button{background:none;border:0;color:var(--mut);cursor:pointer}
+.msg{margin-bottom:10px;max-width:100%}
+.msg .b{padding:8px 10px;border-radius:12px;white-space:pre-wrap;word-break:break-word;font-size:13px}
+.msg.user .b{background:rgba(56,232,255,.1);border:1px solid rgba(56,232,255,.25);margin-left:28px}
+.msg.assistant .b{background:rgba(139,92,255,.1);border:1px solid rgba(139,92,255,.28);margin-right:12px}
+.meta{font-size:10.5px;color:var(--mut);margin-top:3px;display:flex;gap:8px;align-items:center}
+.meta button{background:none;border:0;cursor:pointer;font-size:13px;opacity:.7}
+.meta button:hover{opacity:1}
+.appr{border:1px solid rgba(255,184,77,.4);background:rgba(255,184,77,.07);border-radius:10px;padding:8px;margin-bottom:8px;font-size:12.5px}
+.appr .btns{display:flex;gap:6px;margin-top:6px}
+.btn{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--tx);padding:5px 10px;border-radius:8px;cursor:pointer;font-size:12px}
+.btn.go{border-color:var(--ok);color:var(--ok)}.btn.no{border-color:var(--bad);color:var(--bad)}
+#stage{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px calc(18px + env(safe-area-inset-bottom));pointer-events:none}
+#stage>*{pointer-events:auto}
+#caption{max-width:min(620px,92vw);text-align:center;font-size:15px;color:#dbe6ff;min-height:22px;text-shadow:0 0 14px rgba(56,232,255,.5)}
+#status{font-size:11px;letter-spacing:.3em;color:var(--c1);text-transform:uppercase}
+.bar{display:flex;gap:10px;align-items:center;width:min(640px,94vw)}
+#mic{width:58px;height:58px;border-radius:50%;border:1px solid var(--c1);background:radial-gradient(circle,rgba(56,232,255,.25),rgba(139,92,255,.15));color:#fff;font-size:22px;cursor:pointer;box-shadow:0 0 28px rgba(56,232,255,.4);flex:none;transition:.2s}
+#mic.rec{background:radial-gradient(circle,rgba(255,92,122,.5),rgba(255,92,122,.1));border-color:var(--bad);box-shadow:0 0 36px rgba(255,92,122,.6);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.09)}}
+#inp{flex:1;background:var(--glass);border:1px solid var(--line);color:var(--tx);border-radius:14px;padding:13px 14px;font:inherit;outline:none;backdrop-filter:blur(10px)}
+#inp:focus{border-color:var(--c1);box-shadow:0 0 18px rgba(56,232,255,.25)}
+select.lang{background:var(--glass);color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:4px;font-size:11px}
+#runBox{border-color:rgba(61,255,168,.35)}
+.step{font-size:12px;color:#b9c8ee;padding:2px 0}
+.perm{border:1px solid rgba(255,184,77,.55);background:rgba(255,184,77,.08);border-radius:12px;padding:10px;margin-top:8px;font-size:12.5px}
+.perm .risk{font-size:10px;letter-spacing:.15em;padding:1px 6px;border-radius:6px;border:1px solid}
+.risk.low{color:var(--ok)}.risk.med{color:var(--warn)}.risk.high{color:var(--bad)}
+.perm .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.badge{position:relative}.badge i{position:absolute;top:-4px;right:-4px;background:var(--bad);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;font-style:normal}
+.ctab{display:flex;gap:6px;margin:8px 0}.ctab .btn.on{border-color:var(--c1);color:var(--c1)}
+.ctl{max-height:46vh;overflow:auto;font-size:12.5px}
+dialog{background:#0a1020;color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(460px,92vw);margin:auto}
+dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(4px)}
+dialog label{display:block;font-size:11px;color:var(--mut);margin:10px 0 3px;letter-spacing:.08em}
+dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:8px;font:inherit}
+.tabs{display:none}
+@media(max-width:980px){
+  #left,#right{display:none;top:60px;bottom:170px;left:10px;right:10px;width:auto;z-index:6}
+  #left.show,#right.show{display:flex}
+  .tabs{display:flex;gap:6px}
+}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas><div class="vig"></div>
+
+<header>
+  <div class="logo">DREAMOS</div>
+  <div class="ws" id="wsbar"></div>
+  <div class="tabs"><button class="icon" onclick="tog('left')">🧠</button><button class="icon" onclick="tog('right')">💬</button></div>
+  <button class="icon" title="Workspace settings" onclick="openWs()">🗂</button>
+  <button class="icon badge" id="ctlBtn" title="Control: permissions, workflows, notifications" onclick="openCtl()">🛡<i id="unread" style="display:none">0</i></button>
+  <button class="icon" title="Settings" onclick="document.getElementById('dlgSet').showModal()">⚙</button>
+</header>
+
+<aside id="left">
+  <div class="panel"><h3>Core circuits</h3><div id="prov"></div></div>
+  <div class="panel grow"><h3>Memory <button class="btn" onclick="addMem()">+ add</button></h3><div class="scroll" id="mem"></div></div>
+  <div class="panel"><h3>Usage</h3><div id="usage"></div></div>
+</aside>
+
+<aside id="right">
+  <div class="panel" id="apprBox" style="display:none"><h3>Approvals</h3><div id="appr"></div></div>
+  <div class="panel" id="runBox" style="display:none"><h3>Live run <span id="runSt" style="color:var(--mut)"></span></h3><div id="runSteps" class="scroll" style="max-height:22vh"></div><div id="runAct"></div></div>
+  <div class="panel grow"><h3>Mission log</h3><div class="scroll" id="log"></div></div>
+</aside>
+
+<div id="stage">
+  <div id="status">STANDBY</div>
+  <div id="caption">Ami ready. Mic chepe bolo, ba likho.</div>
+  <div class="bar">
+    <button id="mic" onclick="toggleMic()">🎙</button>
+    <input id="inp" placeholder="Command dao… (e.g. notun client er jonno Meta ad plan koro)" autocomplete="off">
+    <select class="lang" id="lang"><option value="bn-BD">বাংলা</option><option value="en-US">English</option><option value="hi-IN">हिन्दी</option><option value="ar-QA">العربية</option></select>
+  </div>
+  <label style="font-size:11px;color:var(--mut)"><input type="checkbox" id="tts" checked> voice reply</label>
+</div>
+
+<dialog id="dlgSet"><h3 style="margin-bottom:6px">Settings</h3>
+  <p style="font-size:12px;color:var(--mut)">API key pore dile cholbe. Key gulo shudhu tomar server PC te thake.</p>
+  <label>ANTHROPIC (CLAUDE) KEY</label><input id="s_a" type="password" placeholder="sk-ant-…">
+  <label>OPENAI KEY</label><input id="s_o" type="password" placeholder="sk-…">
+  <label>GEMINI KEY</label><input id="s_g" type="password" placeholder="AI…">
+  <label>LOCAL MODEL (OLLAMA) — enable korte 1 likho</label><input id="s_l" placeholder="1 = on">
+  <label>LOCAL MODEL NAME</label><input id="s_lm" placeholder="qwen2.5:7b">
+  <label>MODEL OVERRIDES (optional): claude / openai / gemini</label>
+  <div style="display:flex;gap:6px"><input id="m_c" placeholder="claude model"><input id="m_o" placeholder="openai model"><input id="m_g" placeholder="gemini model"></div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" onclick="this.closest('dialog').close()">Close</button><button class="btn go" onclick="saveSet()">Save</button></div>
+</dialog>
+
+<dialog id="dlgWs"><h3 id="wsT" style="margin-bottom:6px">Workspace</h3>
+  <label>BRAND VOICE</label><textarea id="w_v" rows="3"></textarea>
+  <label>RULES</label><textarea id="w_r" rows="3"></textarea>
+  <label>MONTHLY AI BUDGET ($)</label><input id="w_b" type="number" step="1">
+  <div style="display:flex;justify-content:space-between;margin-top:14px"><button class="btn" onclick="newWs()">+ New workspace</button><span><button class="btn" onclick="this.closest('dialog').close()">Close</button> <button class="btn go" onclick="saveWs()">Save</button></span></div>
+</dialog>
+
+<dialog id="dlgCtl" style="width:min(640px,94vw)"><h3>Control center</h3>
+  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button></div>
+  <div class="ctl" id="ctl"></div>
+  <div style="text-align:right;margin-top:10px"><button class="btn" onclick="this.closest('dialog').close()">Close</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id);
+let TOKEN=localStorage.getItem('dos_token')||'';
+let WS=+(localStorage.getItem('dos_ws')||1), S=null, mode='idle';
+async function api(path,body,method){
+  if(!TOKEN){TOKEN=prompt('Access token dao (server console e dekhabe):')||'';localStorage.setItem('dos_token',TOKEN)}
+  const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:{'x-token':TOKEN,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(r.status==401){localStorage.removeItem('dos_token');TOKEN='';throw new Error('token bhul')}
+  return r.json();
+}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function refresh(){
+  S=await api('/api/state?ws='+WS);
+  if(!S.workspaces.find(w=>w.id==WS)){WS=S.workspaces[0].id}
+  $('wsbar').innerHTML=S.workspaces.map(w=>`<div class="pill ${w.id==WS?'on':''}" onclick="setWs(${w.id})">${esc(w.name)}</div>`).join('');
+  $('prov').innerHTML=Object.values(S.providers).map(p=>`<div class="row"><span><i class="dot ${p.connected?'on':''}"></i>${p.label}</span><span style="color:var(--mut)">${p.connected?esc(p.model):'not connected'}</span></div>`).join('');
+  $('mem').innerHTML=S.memories.length?S.memories.map(m=>`<div class="mem"><span>${esc(m.text)}</span><button onclick="delMem(${m.id})">✕</button></div>`).join(''):'<div style="color:var(--mut);font-size:12px">Khali. "mone rakho: …" bolo.</div>';
+  const w=S.workspaces.find(w=>w.id==WS);
+  $('usage').innerHTML=`<div class="row"><span>${esc(w.name)}</span><span>$${w.spent} / $${w.monthly_budget}</span></div>`+S.stats.map(s=>`<div class="row"><span>${esc(s.model)}</span><span style="color:var(--mut)">${s.n} calls · $${s.cost}</span></div>`).join('');
+  $('apprBox').style.display=S.pending.length?'block':'none';
+  $('appr').innerHTML=S.pending.map(a=>`<div class="appr">#${a.id} ${esc(a.detail)}<div class="btns"><button class="btn go" onclick="decide(${a.id},1)">Approve</button><button class="btn no" onclick="decide(${a.id},0)">Reject</button></div></div>`).join('');
+  $('log').innerHTML=S.history.map(m=>bubble(m)).join('');
+  $('log').scrollTop=1e9;
+}
+function bubble(m){
+  const fb=m.role=='assistant'&&m.id?`<button onclick="fb(${m.id},1)">👍</button><button onclick="fb(${m.id},-1)">👎</button>`:'';
+  const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}</div>`:'';
+  return `<div class="msg ${m.role}"><div class="b">${esc(m.content)}</div>${meta}</div>`;
+}
+function setWs(id){WS=id;localStorage.setItem('dos_ws',id);refresh()}
+function tog(s){$(s).classList.toggle('show')}
+async function send(text){
+  text=text.trim();if(!text)return;$('inp').value='';
+  setMode('thinking');$('caption').textContent='…';
+  $('log').insertAdjacentHTML('beforeend',bubble({role:'user',content:text}));$('log').scrollTop=1e9;
+  try{
+    const r=await api('/api/chat',{ws:WS,text});
+    if(r.run_id){trackRun(r.run_id,r.suggest_workflow,text);return}
+    $('caption').textContent=r.reply.length>260?r.reply.slice(0,260)+'…':r.reply;
+    $('status').textContent=(r.model+' · '+r.task_type).toUpperCase();
+    speak(r.reply);await refresh();
+  }catch(e){$('caption').textContent='Error: '+e.message;setMode('idle')}
+}
+$('inp').addEventListener('keydown',e=>{if(e.key=='Enter')send($('inp').value)});
+async function fb(id,s){let note='';if(s<0)note=prompt('Ki bhul chilo? (eta rule hishebe mone thakbe, khali rakhte paro)')||'';await api('/api/feedback',{msg_id:id,score:s,note});refresh()}
+async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh()}
+async function addMem(){const t=prompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
+async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
+async function saveSet(){
+  await api('/api/settings',{key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value});
+  ['s_a','s_o','s_g'].forEach(i=>$(i).value='');$('dlgSet').close();refresh()}
+function openWs(){const w=S.workspaces.find(w=>w.id==WS);$('wsT').textContent='Workspace: '+w.name;$('w_v').value=w.brand_voice;$('w_r').value=w.rules;$('w_b').value=w.monthly_budget;$('dlgWs').showModal()}
+async function saveWs(){await api('/api/workspace/'+WS,{brand_voice:$('w_v').value,rules:$('w_r').value,monthly_budget:$('w_b').value});$('dlgWs').close();refresh()}
+async function newWs(){const n=prompt('Notun client/workspace er nam:');if(n){const r=await api('/api/workspace',{name:n});if(r.id){WS=r.id;$('dlgWs').close();refresh()}}}
+
+// ---------- voice ----------
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+function toggleMic(){
+  if(!SR){alert('Ei browser e voice input nai. Chrome/Edge use koro.');return}
+  if(rec){rec.stop();return}
+  rec=new SR();rec.lang=$('lang').value;rec.interimResults=true;
+  rec.onstart=()=>{$('mic').classList.add('rec');setMode('listening');$('caption').textContent='Shunchi…'};
+  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('inp').value=t;if(e.results[e.results.length-1].isFinal){rec.stop();send(t)}};
+  rec.onend=()=>{$('mic').classList.remove('rec');rec=null;if(mode=='listening')setMode('idle')};
+  rec.onerror=()=>{};rec.start();
+}
+function speak(t){
+  if(!$('tts').checked||!window.speechSynthesis){setMode('idle');return}
+  const u=new SpeechSynthesisUtterance(t.slice(0,600));u.lang=$('lang').value;
+  u.onstart=()=>setMode('speaking');u.onend=()=>setMode('idle');speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+function setMode(m){mode=m;if(m=='idle')$('status').textContent='STANDBY';if(m=='listening')$('status').textContent='LISTENING';if(m=='thinking')$('status').textContent='THINKING';if(m=='speaking')$('status').textContent='SPEAKING'}
+
+// ---------- orb ----------
+const cv=$('fx'),g=cv.getContext('2d');let W,H,DPR=Math.min(devicePixelRatio||1,2);
+function size(){W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;g.setTransform(DPR,0,0,DPR,0,0)}size();addEventListener('resize',size);
+const N=1500,P=[];for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),th=Math.PI*(1+Math.sqrt(5))*i;P.push([Math.cos(th)*r,y,Math.sin(th)*r,Math.random()])}
+const stars=Array.from({length:120},()=>[Math.random(),Math.random(),Math.random()]);
+const COL={idle:[56,232,255],listening:[255,92,122],thinking:[139,92,255],speaking:[61,255,168]};
+let cur=[56,232,255],t0=0,amp=1;
+function frame(t){
+  requestAnimationFrame(frame);const dt=(t-t0)/1000||0.016;t0=t;
+  const tgt=COL[mode];for(let i=0;i<3;i++)cur[i]+=(tgt[i]-cur[i])*Math.min(1,dt*3);
+  g.clearRect(0,0,W,H);g.globalCompositeOperation='lighter';
+  for(const s of stars){g.fillStyle=`rgba(150,190,255,${.15+.25*Math.abs(Math.sin(t/1500+s[2]*9))})`;g.fillRect(s[0]*W,s[1]*H,1.2,1.2)}
+  const cx=W/2,cy=H*(W<980?.36:.44),R=Math.min(W,H)*(W<980?.2:.22);
+  const spd=mode=='thinking'?1.6:mode=='speaking'?.9:.35;
+  const wob=mode=='speaking'?.1*Math.abs(Math.sin(t/110)+Math.sin(t/170)):mode=='listening'?.06*Math.sin(t/140):.015*Math.sin(t/900);
+  amp+=((1+wob)-amp)*.2;const a=t/1000*spd,ca=Math.cos(a),sa=Math.sin(a),tilt=.35,ct=Math.cos(tilt),st=Math.sin(tilt);
+  const col=`${cur[0]|0},${cur[1]|0},${cur[2]|0}`;
+  const glow=g.createRadialGradient(cx,cy,R*.2,cx,cy,R*1.9);glow.addColorStop(0,`rgba(${col},.16)`);glow.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=glow;g.fillRect(0,0,W,H);
+  for(let i=0;i<N;i++){const p=P[i];
+    const disp=1+(mode=='thinking'?.12*Math.sin(t/300+p[3]*20):mode=='speaking'?.08*Math.sin(t/90+p[0]*6):0);
+    let x=p[0]*disp,y=p[1]*disp,z=p[2]*disp;
+    let x1=x*ca-z*sa,z1=x*sa+z*ca;let y1=y*ct-z1*st,z2=y*st+z1*ct;
+    const f=1/(1.9-z2*.55),sx=cx+x1*R*amp*f*1.9,sy=cy+y1*R*amp*f*1.9,al=(.18+.82*((z2+1)/2))*(.5+.5*p[3]);
+    g.fillStyle=`rgba(${col},${al.toFixed(3)})`;const sz=(.7+1.5*f*(z2+1.2)/2.2)*(p[3]>.93?1.8:1);g.fillRect(sx,sy,sz,sz)}
+  g.lineWidth=1;
+  for(let k=0;k<3;k++){g.strokeStyle=`rgba(${col},${.22-k*.05})`;g.beginPath();
+    for(let j=0;j<=90;j++){const th=j/90*Math.PI*2,r=R*(1.35+k*.22),ex=Math.cos(th)*r,ey=Math.sin(th)*r*.3;
+      const rot=a*(k%2?-1:1)*.8+k,xr=ex*Math.cos(rot)-ey*Math.sin(rot),yr=ex*Math.sin(rot)+ey*Math.cos(rot);
+      j?g.lineTo(cx+xr,cy+yr*1.0):g.moveTo(cx+xr,cy+yr)}g.stroke()}
+  g.globalCompositeOperation='source-over';
+}
+requestAnimationFrame(frame);
+
+// ================= agent runs, permissions, voice approval =================
+let RUN=null, runTimer=null, permRec=null, lastPermKey='';
+const RISKTXT={low:'LOW',med:'MEDIUM',high:'HIGH'};
+function trackRun(id,suggest,text){
+  RUN=id;lastPermKey='';$('runBox').style.display='block';$('caption').textContent='Kaj cholche… (right panel e dekho)';setMode('thinking');
+  clearInterval(runTimer);runTimer=setInterval(()=>pollRun(suggest,text),1000);pollRun(suggest,text);
+  if(innerWidth<=980)$('right').classList.add('show');
+}
+async function pollRun(suggest,text){
+  let r;try{r=await api('/api/run/'+RUN)}catch(e){return}
+  $('runSt').textContent=r.status.toUpperCase();
+  $('runSteps').innerHTML=r.steps.map(x=>`<div class="step">${esc(x)}</div>`).join('');
+  let act='';
+  if(r.status=='needs_permission'&&r.pending){
+    const p=r.pending,k=p.scope+p.target;
+    act=`<div class="perm"><b>Permission lagbe</b> <span class="risk ${p.risk}">${RISKTXT[p.risk]}</span><div style="margin:4px 0">${esc(p.label)}</div><div style="color:var(--mut)">${esc(p.why)}</div>
+      <div style="color:var(--mut);word-break:break-all">Target: ${esc(p.target)}</div>
+      <div class="btns"><button class="btn go" onclick="decideRun(true,'once')">Allow once</button>
+      ${p.once_only?'':`<button class="btn go" onclick="decideRun(true,'session')">Allow 12h</button><button class="btn" onclick="decideRun(true,'always')">Always</button>`}
+      <button class="btn no" onclick="decideRun(false,'once')">Deny</button></div>
+      <div style="color:var(--mut);margin-top:6px">🎙 Voice: <b>"allow"</b> / <b>"deny"</b> bolo.${(p.risk=='high')?' <b>High risk</b> — voice e allow korte tomar <b>secret phrase</b> shoho bolo.':''}</div><div id="permMsg" style="color:var(--bad);margin-top:4px"></div></div>`;
+    if(k!=lastPermKey){lastPermKey=k;speakShort('Permission lagbe: '+p.label);setTimeout(listenDecision,1800)}
+  }else if(r.status=='needs_login'){
+    act=`<div class="perm"><b>🔐 Tomar kaj lagbe</b><div style="margin:4px 0">${esc(r.login_msg)}</div><div style="color:var(--mut)">Login/access shob tumi nijer hate dao. Password amar/AI er kache jay na.</div>
+      <div class="btns"><button class="btn go" onclick="loginReady()">${esc(r.btn_label||'Login hoye gese')}</button></div></div>`;
+    if(lastPermKey!='login'){lastPermKey='login';speakShort('Login lagbe. Browser e login korey bolo, login hoye gese.');setTimeout(listenDecision,2500)}
+  }else if(r.status=='needs_input'&&r.pending_input){
+    const q=r.pending_input;
+    act=`<div class="perm" style="border-color:rgba(56,232,255,.5);background:rgba(56,232,255,.06)"><b>❓ ${esc(q.q)}</b>
+      <div style="display:flex;gap:6px;margin-top:8px"><input id="ai" placeholder="${esc(q.example||'')}" style="flex:1;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:7px;font:inherit" onkeydown="if(event.key=='Enter')sendAns()">
+      <button class="btn" onclick="dictate()">🎙</button><button class="btn go" onclick="sendAns()">Send</button></div></div>`;
+    if(lastPermKey!='in'+q.q){lastPermKey='in'+q.q;speakShort(q.q)}
+    if(!document.getElementById('ai'))$('runAct').innerHTML=act;
+    return;
+  }else lastPermKey='';
+  $('runAct').innerHTML=act;
+  if(r.status=='done'||r.status=='error'){
+    clearInterval(runTimer);stopPerm();$('caption').textContent=r.result.length>300?r.result.slice(0,300)+'…':r.result;
+    speak(r.result);setTimeout(()=>{$('runBox').style.display='none'},15000);await refresh();
+    if(suggest&&confirm('Ei kaj ta tumi bar bar korcho. Schedule kore dibo? (e.g. "daily 09:00" ba "every 60 min")')){
+      const sc=prompt('Schedule:','daily 09:00');if(sc)await api('/api/workflows',{ws:WS,command:text,schedule:sc})}
+  }
+}
+async function decideRun(allow,level,via,transcript){
+  const r=await api('/api/run/'+RUN+'/decide',{allow,level,via:via||'tap',transcript:transcript||''});
+  if(!r.ok&&$('permMsg')){$('permMsg').textContent=r.error;speakShort(r.error)}
+  return r;
+}
+async function sendAns(){const v=$('ai').value;await api('/api/run/'+RUN+'/answer',{text:v});$('runAct').innerHTML=''}
+function dictate(){if(!SR){alert('Chrome/Edge lagbe');return}const r=new SR();r.lang=$('lang').value;r.onresult=e=>{$('ai').value=e.results[0][0].transcript};r.start()}
+async function loginReady(){await api('/api/run/'+RUN+'/ready',{});$('runAct').innerHTML=''}
+function stopPerm(){try{permRec&&permRec.stop()}catch(e){}permRec=null}
+function listenDecision(){
+  if(!SR||!RUN||permRec||speechSynthesis.speaking){if(RUN&&SR&&!permRec)setTimeout(listenDecision,1200);return}
+  const r=new SR();permRec=r;r.lang=$('lang').value;r.interimResults=false;
+  r.onresult=async e=>{
+    const t=e.results[0][0].transcript, low=t.toLowerCase();
+    const yes=/\b(allow|approve|yes|ok|okay|accept|ha|haan|han|hya|done|login hoye gese|logged in|peyechi|ready|access)\b|হ্যাঁ|হা|অনুমতি|দিলাম|ঠিক আছে|হয়ে গেছে/.test(low);
+    const no=/\b(deny|reject|no|na|nai|cancel|stop)\b|না|নাই|বন্ধ/.test(low);
+    const st=$('runSt').textContent;
+    if(st=='NEEDS_LOGIN'){if(yes)loginReady();return}
+    if(yes&&!no){const lvl=/\balways\b|সবসময়/.test(low)?'always':/\b(12|hours?|session)\b|ঘণ্টা/.test(low)?'session':'once';await decideRun(true,lvl,'voice',t)}
+    else if(no)await decideRun(false,'once','voice',t);
+  };
+  r.onend=()=>{permRec=null;if(RUN&&['NEEDS_PERMISSION','NEEDS_LOGIN'].includes($('runSt').textContent))setTimeout(listenDecision,600)};
+  r.onerror=()=>{permRec=null};try{r.start()}catch(e){permRec=null}
+}
+function speakShort(t){if(!$('tts').checked||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang=$('lang').value;speechSynthesis.speak(u)}
+
+// ================= control center =================
+let CT=null,ctabId='p';
+async function openCtl(){CT=await api('/api/control');ctabId='p';renderCtl();$('dlgCtl').showModal();await api('/api/notes/read',{});$('unread').style.display='none'}
+function ctab(id,b){ctabId=id;document.querySelectorAll('#dlgCtl .ctab .btn').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderCtl()}
+const T=t=>new Date(t*1000).toLocaleString();
+function renderCtl(){
+  const c=CT,el=$('ctl');
+  if(ctabId=='p'){
+    el.innerHTML='<h3>Active permissions</h3>'+(c.grants.length?c.grants.map(g=>`<div class="row"><span>${esc(g.label)}<br><small style="color:var(--mut)">${esc(g.level)}${g.target?' · '+esc(g.target):''}</small></span><button class="btn no" onclick="revokeG(${g.id})">Revoke</button></div>`).join(''):'<div style="color:var(--mut)">Kono permission deya nai.</div>')+
+    '<h3 style="margin-top:12px">Audit log (kon kaj kokhon holo)</h3>'+c.audit.map(a=>`<div class="row"><span>${a.ok?'✅':'⛔'} ${esc(a.scope)} <small style="color:var(--mut)">${esc(a.target)}</small></span><small style="color:var(--mut)">${T(a.ts)}</small></div>`).join('');
+  }else if(ctabId=='w'){
+    el.innerHTML='<h3>Scheduled workflows</h3>'+(c.workflows.length?c.workflows.map(w=>`<div class="row"><span>${esc(w.command)}<br><small style="color:var(--mut)">${esc(w.schedule)} · last: ${w.last_run?T(w.last_run):'never'}</small></span><span><button class="btn go" onclick="runW(${w.id})">Run</button> <button class="btn no" onclick="delW(${w.id})">✕</button></span></div>`).join(''):'<div style="color:var(--mut)">Kono workflow nai.</div>')+
+    `<h3 style="margin-top:12px">Notun workflow</h3><input id="nw_c" placeholder="Command (e.g. shopnow bd te ajker sell report)" style="width:100%;margin:4px 0"><input id="nw_s" placeholder="daily 09:00  ba  every 60 min" style="width:100%"><div style="margin-top:6px"><button class="btn go" onclick="addW()">Add</button></div><p style="color:var(--mut);margin-top:6px">Scheduled run e permission prompt asbe na — shudhu ager deya 'Always/12h' grant diye cholbe, noyto skip hobe.</p>`;
+  }else if(ctabId=='n'){
+    el.innerHTML=c.notes.length?c.notes.map(n=>`<div class="row"><span><b>${esc(n.title)}</b><br><small style="white-space:pre-wrap">${esc(n.body)}</small></span><small style="color:var(--mut)">${T(n.ts)}</small></div>`).join(''):'<div style="color:var(--mut)">Kono notification nai.</div>';
+  }else if(ctabId=='i'){
+    const I=c.integrations,f=(k,l,ph,t)=>`<label>${l} ${I[k]?'<b style="color:var(--ok)">● set</b>':''}</label><input id="i_${k}" type="${t||'text'}" placeholder="${ph}">`;
+    el.innerHTML=f('woo_url','SHOPNOW BD (WOOCOMMERCE) URL','https://shopnowbd.net')+`<label>CONSUMER KEY (READ-ONLY)</label><input id="i_woo_key" type="password"><label>CONSUMER SECRET</label><input id="i_woo_secret" type="password">`+
+      f('meta_token','META ACCESS TOKEN','long-lived token','password')+f('ntfy_topic','PHONE PUSH (ntfy.sh topic, optional)','a-long-random-topic-name')+
+      `<label>VIDEO TRANSCRIBE (local Whisper) — 1 = on</label><input id="i_transcribe" placeholder="0 or 1"><div style="margin-top:10px"><button class="btn go" onclick="saveInt()">Save</button></div>
+       <hr style="border-color:var(--line);margin:12px 0"><label>BACKUP FOLDER (2nd disk / synced folder, optional)</label><input id="i_backup_dir" placeholder="D:\\DreamOS-backup">
+       <div style="margin-top:8px;display:flex;gap:6px"><button class="btn" onclick="backupNow()">Backup ekhon</button><button class="btn" onclick="dlFt()">Learning data (JSONL) download</button></div>
+       <p style="color:var(--mut);margin-top:8px">ntfy shudhu choto title/summary pathay (third-party relay). Secret/token kokhono push e jay na.</p>`;
+  }else{
+    el.innerHTML=`<p>Secret voice phrase ${c.phrase_set?'<b style="color:var(--ok)">● set</b>':'<b style="color:var(--bad)">● not set</b>'}</p><p style="color:var(--mut)">High-risk permission (command chalano, file lekha, ad draft) ba 'Always' voice e dite hole ei phrase bolte hobe. Kom pokkhe 3 shobdo, onno keu na jante emon kichu.</p>
+    <input id="ph" placeholder="e.g. blue falcon seven" style="width:100%"><div style="margin-top:8px"><button class="btn go" onclick="savePh()">Save phrase</button></div>
+    <p style="color:var(--bad);margin-top:10px"><b>Shotti kotha:</b> eta shudhu tomar boli shobdo milay — tomar <i>kontho</i> chine na (speaker verification na). Kew rikorde/video diye phrase bolle kaj kore. Tai high-risk e screen tap-o rakho, ar phrase kaoke bolo na.</p>`;
+  }
+}
+async function revokeG(id){await api('/api/grants/'+id,null,'DELETE');CT=await api('/api/control');renderCtl()}
+async function addW(){const c=$('nw_c').value.trim(),s=$('nw_s').value.trim();if(!c||!s)return;await api('/api/workflows',{ws:WS,command:c,schedule:s});CT=await api('/api/control');renderCtl()}
+async function delW(id){await api('/api/workflows/'+id,null,'DELETE');CT=await api('/api/control');renderCtl()}
+async function runW(id){const r=await api('/api/workflows/'+id+'/run',{});$('dlgCtl').close();trackRun(r.run_id,false,'')}
+async function saveInt(){const b={};['woo_url','woo_key','woo_secret','meta_token','ntfy_topic','transcribe','backup_dir'].forEach(k=>{const v=$('i_'+k).value;if(v)b[k]=v});await api('/api/settings',b);CT=await api('/api/control');renderCtl()}
+async function backupNow(){const r=await api('/api/backup',{});alert('Backup: '+(r.files.join('\n')||'fail'))}
+async function dlFt(){const r=await fetch('/api/export/finetune',{headers:{'x-token':TOKEN}});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='dreamos-finetune.jsonl';a.click()}
+async function savePh(){const r=await api('/api/passphrase',{phrase:$('ph').value});if(r.detail){alert(r.detail);return}CT=await api('/api/control');renderCtl()}
+// notifications (in-app + browser)
+let lastUnread=0;
+setInterval(async()=>{try{const c=await api('/api/control');const u=c.unread;$('unread').style.display=u?'block':'none';$('unread').textContent=u;
+  if(u>lastUnread&&c.notes[0]){if(window.Notification&&Notification.permission=='granted')new Notification(c.notes[0].title,{body:c.notes[0].body.slice(0,140)});$('caption').textContent='🔔 '+c.notes[0].title}lastUnread=u}catch(e){}},20000);
+if(window.Notification&&Notification.permission=='default')document.addEventListener('click',()=>Notification.requestPermission(),{once:true});
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+refresh().catch(e=>{$('caption').textContent=e.message});
+</script>
+</body>
+</html>
