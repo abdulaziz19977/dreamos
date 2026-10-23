@@ -1,9 +1,9 @@
 """SQLite storage: workspaces, messages, memory, feedback, approvals, usage, cache, settings."""
-import sqlite3, time, json, hashlib, threading
+import os, sqlite3, time, json, hashlib, threading
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parent.parent / "data"
-DATA.mkdir(exist_ok=True)
+DATA = Path(os.environ.get("DREAMOS_DATA") or Path(__file__).resolve().parent.parent / "data")
+DATA.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA / "dreamos.db"
 _lock = threading.Lock()
 
@@ -40,6 +40,10 @@ CREATE TABLE IF NOT EXISTS notes(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, title TEXT, body TEXT, read INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS workflows(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ws_id INTEGER, name TEXT, command TEXT, schedule TEXT, last_run REAL DEFAULT 0, enabled INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS users(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, role TEXT DEFAULT 'operator', token_hash TEXT, workspaces TEXT DEFAULT '*', created REAL);
+CREATE TABLE IF NOT EXISTS runs(
+  id TEXT PRIMARY KEY, ts REAL, ws_id INTEGER, user TEXT, text TEXT, status TEXT, result TEXT);
 CREATE TABLE IF NOT EXISTS cmdcount(norm TEXT, ws_id INTEGER, n INTEGER DEFAULT 0, PRIMARY KEY(norm, ws_id));
 """
 
@@ -89,3 +93,13 @@ def month_spend(ws_id):
     start = time.time() - 30 * 86400
     r = q("SELECT COALESCE(SUM(cost),0) s FROM usage WHERE ws_id=? AND ts>?", (ws_id, start), one=True)
     return r["s"]
+
+
+def get_setting_ws(ws_id, key, default=""):
+    """Per-workspace value (client's own Woo/Meta keys) with fallback to the global value."""
+    v = get_setting(f"ws{ws_id}:{key}") if ws_id else ""
+    return v or get_setting(key, default)
+
+
+def set_setting_ws(ws_id, key, value):
+    set_setting(f"ws{ws_id}:{key}", value)

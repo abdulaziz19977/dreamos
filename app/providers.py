@@ -19,14 +19,30 @@ def model_name(p):
     return db.get_setting(cfg["model_key"], cfg["model_default"])
 
 
-def available(p):
+def key(p, ws_id=0):
+    """API key for a provider: the workspace's own key if it has one (client-paid), else the global key."""
+    return db.get_setting_ws(ws_id, PROVIDERS[p]["key"])
+
+
+def available(p, ws_id=0):
     if p == "local":
         return db.get_setting("local_enabled", "0") == "1"
-    return bool(db.get_setting(PROVIDERS[p]["key"]))
+    return bool(key(p, ws_id))
+
+
+def vision(p):
+    """Can this provider take images? (local only if a vision model is configured, e.g. llava / qwen2.5vl)"""
+    if p == "local":
+        return bool(db.get_setting("model_local_vision"))
+    return True
 
 
 def est_cost(p, in_tok, out_tok):
-    pi, po = PROVIDERS[p]["price"]
+    over = db.get_setting(f"price_{p}")  # optional override "in,out" USD per 1M tokens
+    try:
+        pi, po = [float(x) for x in over.split(",")] if over else PROVIDERS[p]["price"]
+    except Exception:
+        pi, po = PROVIDERS[p]["price"]
     return (in_tok * pi + out_tok * po) / 1_000_000
 
 
@@ -34,28 +50,52 @@ def rough_tokens(text):
     return max(1, len(text) // 4)
 
 
-def call(p, system, messages):
-    """messages: [{'role','content'}]. Returns (text, in_tok, out_tok)."""
+def _claude_msg(m):
+    if not m.get("images"):
+        return {"role": m["role"], "content": m["content"]}
+    parts = [{"type": "image", "source": {"type": "base64", "media_type": i["mime"], "data": i["b64"]}} for i in m["images"]]
+    return {"role": m["role"], "content": parts + [{"type": "text", "text": m["content"]}]}
+
+
+def _openai_msg(m):
+    if not m.get("images"):
+        return {"role": m["role"], "content": m["content"]}
+    parts = [{"type": "text", "text": m["content"]}] + [
+        {"type": "image_url", "image_url": {"url": f"data:{i['mime']};base64,{i['b64']}"}} for i in m["images"]]
+    return {"role": m["role"], "content": parts}
+
+
+def _ollama_msg(m):
+    d = {"role": m["role"], "content": m["content"]}
+    if m.get("images"):
+        d["images"] = [i["b64"] for i in m["images"]]
+    return d
+
+
+def call(p, system, messages, ws_id=0):
+    """messages: [{'role','content', optional 'images':[{'mime','b64'}]}]. Returns (text, in_tok, out_tok)."""
     name = model_name(p)
+    if p == "local" and any(m.get("images") for m in messages) and db.get_setting("model_local_vision"):
+        name = db.get_setting("model_local_vision")
     if p == "claude":
         r = httpx.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
-            "x-api-key": db.get_setting("key_anthropic"), "anthropic-version": "2023-06-01"},
-            json={"model": name, "max_tokens": 4096, "system": system, "messages": messages})
+            "x-api-key": key("claude", ws_id), "anthropic-version": "2023-06-01"},
+            json={"model": name, "max_tokens": 4096, "system": system, "messages": [_claude_msg(m) for m in messages]})
         r.raise_for_status()
         d = r.json()
         text = "".join(b.get("text", "") for b in d["content"])
         return text, d["usage"]["input_tokens"], d["usage"]["output_tokens"]
     if p == "openai":
         r = httpx.post("https://api.openai.com/v1/chat/completions", timeout=120,
-                       headers={"Authorization": "Bearer " + db.get_setting("key_openai")},
-                       json={"model": name, "messages": [{"role": "system", "content": system}] + messages})
+                       headers={"Authorization": "Bearer " + key("openai", ws_id)},
+                       json={"model": name, "messages": [{"role": "system", "content": system}] + [_openai_msg(m) for m in messages]})
         r.raise_for_status()
         d = r.json()
         return d["choices"][0]["message"]["content"], d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
     if p == "gemini":
-        contents = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}]} for m in messages]
+        contents = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}] + [{"inline_data": {"mime_type": i["mime"], "data": i["b64"]}} for i in m.get("images", [])]} for m in messages]
         r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{name}:generateContent", timeout=120,
-                       headers={"x-goog-api-key": db.get_setting("key_gemini")},
+                       headers={"x-goog-api-key": key("gemini", ws_id)},
                        json={"systemInstruction": {"parts": [{"text": system}]}, "contents": contents})
         r.raise_for_status()
         d = r.json()
@@ -65,7 +105,7 @@ def call(p, system, messages):
     if p == "local":
         host = db.get_setting("local_host", "http://127.0.0.1:11434")
         r = httpx.post(host + "/api/chat", timeout=300, json={
-            "model": name, "stream": False, "messages": [{"role": "system", "content": system}] + messages})
+            "model": name, "stream": False, "messages": [{"role": "system", "content": system}] + [_ollama_msg(m) for m in messages]})
         r.raise_for_status()
         d = r.json()
         return d["message"]["content"], d.get("prompt_eval_count", 0), d.get("eval_count", 0)

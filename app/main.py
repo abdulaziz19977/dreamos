@@ -5,7 +5,9 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+import hashlib
 from . import db, providers, router, agent, perms
+from .log import log, tail
 
 BASE = Path(__file__).resolve().parent
 db.init()
@@ -25,6 +27,47 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 
 FAILS = {}  # ip -> [count, window_start]
+ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
+              "/api/logs", "/api/control", "/api/ollama", "/api/approval", "/api/workspace")
+
+
+def hash_tok(t):
+    return hashlib.sha256(t.encode()).hexdigest()
+
+
+def resolve_user(token):
+    if token and secrets.compare_digest(token, TOKEN):
+        return {"name": "Masud", "role": "admin", "workspaces": "*"}
+    if token:
+        u = db.q("SELECT name, role, workspaces FROM users WHERE token_hash=?", (hash_tok(token),), one=True)
+        if u:
+            return u
+    return None
+
+
+def admin_only(path, method):
+    if path.startswith(ADMIN_ONLY) or re.match(r"^/api/run/[^/]+/decide$", path):
+        return True
+    return path.startswith("/api/workflows") and method in ("POST", "DELETE") and not path.endswith("/run")
+
+
+def ws_allowed(user, ws_id):
+    return user["workspaces"] == "*" or str(ws_id) in user["workspaces"].split(",")
+
+
+def need_ws(req: Request, ws_id):
+    if not ws_allowed(req.state.user, int(ws_id)):
+        raise HTTPException(403, "ei workspace e tomar access nai")
+
+
+def own_run(req: Request, rid):
+    r = agent.RUNS.get(rid)
+    if not r:
+        raise HTTPException(404)
+    u = req.state.user
+    if u["role"] != "admin" and (r.user != u["name"] or not ws_allowed(u, r.ws_id)):
+        raise HTTPException(403, "eta tomar run na")
+    return r
 
 
 @app.middleware("http")
@@ -37,10 +80,14 @@ async def auth(request: Request, call_next):
             FAILS.pop(ip, None); f = None
         if f and f[0] >= 10:
             return JSONResponse({"error": "too many wrong tokens, 10 minute por abar try koro"}, status_code=429)
-        if not secrets.compare_digest(request.headers.get("x-token", ""), TOKEN):
+        user = resolve_user(request.headers.get("x-token", ""))
+        if not user:
             FAILS.setdefault(ip, [0, time.time()])[0] += 1
             return JSONResponse({"error": "unauthorized"}, status_code=401)
         FAILS.pop(ip, None)
+        if user["role"] != "admin" and admin_only(p, request.method):
+            return JSONResponse({"error": "eta shudhu admin korte pare"}, status_code=403)
+        request.state.user = user
     return await call_next(request)
 
 
@@ -63,15 +110,18 @@ def relevant_memories(ws_id, text, limit=6):
 
 
 @app.get("/api/state")
-def state(ws: int = 1):
-    wss = db.q("SELECT * FROM workspaces ORDER BY id")
+def state(request: Request, ws: int = 1):
+    u = request.state.user
+    need_ws(request, ws)
+    wss = [w for w in db.q("SELECT * FROM workspaces ORDER BY id") if ws_allowed(u, w["id"])]
     for w in wss:
         w["spent"] = round(db.month_spend(w["id"]), 4)
     return {
         "workspaces": wss,
-        "providers": {p: {"label": c["label"], "connected": providers.available(p), "model": providers.model_name(p)}
+        "providers": {p: {"label": c["label"], "connected": providers.available(p, ws), "own_key": bool(db.get_setting(f"ws{ws}:" + (c["key"] or "_"))), "model": providers.model_name(p)}
                       for p, c in providers.PROVIDERS.items()},
-        "pending": db.q("SELECT * FROM approvals WHERE status='pending' ORDER BY id DESC"),
+        "me": {"name": u["name"], "role": u["role"]},
+        "pending": db.q("SELECT * FROM approvals WHERE status='pending' ORDER BY id DESC") if u["role"] == "admin" else [],
         "memories": db.q("SELECT * FROM memories WHERE ws_id=? OR ws_id=0 ORDER BY id DESC LIMIT 100", (ws,)),
         "history": db.q("SELECT * FROM messages WHERE ws_id=? ORDER BY id DESC LIMIT 40", (ws,))[::-1],
         "stats": db.q("SELECT model, COUNT(*) n, ROUND(SUM(cost),4) cost FROM usage GROUP BY model"),
@@ -104,10 +154,14 @@ async def update_workspace(ws_id: int, req: Request):
 async def chat(req: Request):
     d = await req.json()
     ws_id, text = int(d["ws"]), d["text"].strip()
+    need_ws(req, ws_id)
+    imgs = [i for i in (d.get("images") or []) if i.get("b64") and str(i.get("mime", "")).startswith("image/")][:4]
+    if imgs and not text:
+        text = "Ei image ta dekhe bolo ki ase / ki korte hobe."
     if not text:
         raise HTTPException(400, "empty")
     ws = db.q("SELECT * FROM workspaces WHERE id=?", (ws_id,), one=True)
-    db.x("INSERT INTO messages(ws_id,role,content,ts) VALUES(?,?,?,?)", (ws_id, "user", text, time.time()))
+    db.x("INSERT INTO messages(ws_id,role,content,ts) VALUES(?,?,?,?)", (ws_id, "user", text + (f"  [📎 {len(imgs)} image]" if imgs else ""), time.time()))
 
     # explicit memory command
     m = re.match(r"^\s*(mone rakho|mone rakh|remember|মনে রাখো)\s*[:\-]?\s*(.+)$", text, re.I | re.S)
@@ -123,13 +177,13 @@ async def chat(req: Request):
     db.x("INSERT INTO cmdcount(norm,ws_id,n) VALUES(?,?,1) ON CONFLICT(norm,ws_id) DO UPDATE SET n=n+1", (nrm, ws_id))
     cnt = db.q("SELECT n FROM cmdcount WHERE norm=? AND ws_id=?", (nrm, ws_id), one=True)["n"]
 
-    intent = agent.detect(text)
+    intent = None if imgs else agent.detect(text)
     if intent and not (intent[0] == "plan" and router.choose("research", ws_id)[0] is None):
-        run = agent.start(ws_id, text, intent)
+        run = agent.start(ws_id, text, intent, user=req.state.user["name"])
         return {"run_id": run.id, "reply": "Kaj shuru korlam…", "model": "agent", "task_type": "run", "why": intent[0], "cost": 0,
                 "suggest_workflow": cnt >= 3}
 
-    task = router.classify(text)
+    task = "vision" if imgs else router.classify_smart(text, ws_id)
 
     # risky actions never run silently
     if task == "action":
@@ -140,16 +194,16 @@ async def chat(req: Request):
         return {"id": mid, "reply": reply, "model": "system", "task_type": task, "why": "approval required", "cost": 0,
                 "approval": aid}
 
-    # cache
+    # cache (never for image questions)
     ck = db.cache_key(ws_id, text, task)
-    hit = db.q("SELECT * FROM cache WHERE hash=?", (ck,), one=True)
+    hit = None if imgs else db.q("SELECT * FROM cache WHERE hash=?", (ck,), one=True)
     if hit:
         mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,cost,ts) VALUES(?,?,?,?,?,?,?)",
                    (ws_id, "assistant", hit["response"], hit["model"], task, 0, time.time()))
         return {"id": mid, "reply": hit["response"], "model": hit["model"], "task_type": task,
                 "why": "cache hit — AI call lage nai (0 cost)", "cost": 0}
 
-    provider, why = router.choose(task, ws_id)
+    provider, why = router.choose("research" if imgs else task, ws_id, need_vision=bool(imgs))
     mems = relevant_memories(ws_id, text)
     system = (f"You are DreamOS, the personal AI operations agent of Masud. Active workspace: {ws['name']}.\n"
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
@@ -159,6 +213,8 @@ async def chat(req: Request):
 
     hist = db.q("SELECT role, content FROM messages WHERE ws_id=? AND role IN ('user','assistant') ORDER BY id DESC LIMIT 11", (ws_id,))[::-1]
     msgs = [{"role": h["role"], "content": h["content"]} for h in hist][-10:]
+    if imgs:
+        msgs[-1] = {"role": "user", "content": text, "images": [{"mime": i["mime"], "b64": i["b64"]} for i in imgs]}
 
     if provider is None:
         reply = (f"🧪 DEMO MODE — kono API/model connect kora nai, tai asol AI uttor dite parchhi na.\n\n"
@@ -170,7 +226,7 @@ async def chat(req: Request):
         return {"id": mid, "reply": reply, "model": "demo", "task_type": task, "why": why, "cost": 0}
 
     try:
-        reply, it, ot = providers.call(provider, system, msgs)
+        reply, it, ot = providers.call(provider, system, msgs, ws_id)
     except Exception as e:
         err = f"❌ {providers.PROVIDERS[provider]['label']} call fail: {e}"
         mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
@@ -226,18 +282,20 @@ async def settings(req: Request):
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
                "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
                "model_local", "local_enabled", "local_host"}
+    ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
+    scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini"}
     for k, v in d.items():
-        if k in allowed and v is not None and v != "":
-            db.set_setting(k, str(v))
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini"} and v is not None and v != "":
+            if ws and k in scoped:
+                db.set_setting_ws(ws, k, str(v))
+            elif not ws:
+                db.set_setting(k, str(v))
     return {"ok": True}
 
 
 @app.get("/api/run/{rid}")
-def run_status(rid: str):
-    r = agent.RUNS.get(rid)
-    if not r:
-        raise HTTPException(404)
-    return r.public()
+def run_status(rid: str, request: Request):
+    return own_run(request, rid).public()
 
 
 @app.post("/api/run/{rid}/decide")
@@ -253,17 +311,13 @@ async def run_decide(rid: str, req: Request):
 @app.post("/api/run/{rid}/answer")
 async def run_answer(rid: str, req: Request):
     d = await req.json()
-    r = agent.RUNS.get(rid)
-    if not r:
-        raise HTTPException(404)
+    r = own_run(req, rid)
     return {"ok": r.give_answer(d.get("text", ""))}
 
 
 @app.post("/api/run/{rid}/ready")
-def run_ready(rid: str):
-    r = agent.RUNS.get(rid)
-    if not r:
-        raise HTTPException(404)
+def run_ready(rid: str, request: Request):
+    r = own_run(request, rid)
     r.ready()
     return {"ok": True}
 
@@ -280,7 +334,9 @@ def control():
             "unread": db.q("SELECT COUNT(*) n FROM notes WHERE read=0", one=True)["n"],
             "phrase_set": bool(db.get_setting("voice_phrase_hash")),
             "scopes": {k: v for k, v in perms.SCOPES.items()},
-            "integrations": {k: bool(db.get_setting(k)) for k in ("woo_url", "woo_key", "meta_token", "ntfy_topic")}}
+            "integrations": {k: bool(db.get_setting(k)) for k in ("woo_url", "woo_key", "meta_token", "ntfy_topic")},
+            "ws_keys": {str(w["id"]): [k for k in ("woo_url", "woo_key", "meta_token", "key_anthropic", "key_openai", "key_gemini")
+                                       if db.get_setting(f"ws{w['id']}:{k}")] for w in db.q("SELECT id FROM workspaces")}}
 
 
 @app.delete("/api/grants/{gid}")
@@ -310,12 +366,40 @@ def del_workflow(wid: int):
 
 
 @app.post("/api/workflows/{wid}/run")
-def run_workflow(wid: int):
+def run_workflow(wid: int, request: Request):
     w = db.q("SELECT * FROM workflows WHERE id=?", (wid,), one=True)
     if not w:
         raise HTTPException(404)
-    run = agent.start(w["ws_id"], w["command"], agent.detect(w["command"]) or ("plan",))
+    need_ws(request, w["ws_id"])
+    run = agent.start(w["ws_id"], w["command"], agent.detect(w["command"]) or ("plan",), user=request.state.user["name"])
     return {"run_id": run.id}
+
+
+@app.post("/api/export")
+async def export_report(req: Request):
+    """Turn any reply/report text into a PDF or Word file for the client."""
+    from .tools import report
+    d = await req.json()
+    fmt, text = d.get("format", "pdf"), (d.get("text") or "").strip()
+    if not text or fmt not in ("pdf", "docx"):
+        raise HTTPException(400, "text + format(pdf|docx) lagbe")
+    ws = db.q("SELECT name FROM workspaces WHERE id=?", (int(d.get("ws", 1)),), one=True)
+    need_ws(req, int(d.get("ws", 1)))
+    title = (d.get("title") or "Report")[:80]
+    try:
+        f = report.to_pdf(title, text, ws["name"] if ws else "") if fmt == "pdf" else report.to_docx(title, text, ws["name"] if ws else "")
+    except Exception as e:
+        log.exception("export failed")
+        raise HTTPException(500, f"Export fail: {e}")
+    return {"file": f.name}
+
+
+@app.get("/api/export/file/{name}")
+def export_file(name: str):
+    f = db.DATA / "exports" / Path(name).name
+    if not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f, filename=f.name)
 
 
 @app.get("/api/image/{name}")
@@ -355,6 +439,105 @@ async def passphrase(req: Request):
         raise HTTPException(400, "kom pokkhe 3 ta shobder phrase dao")
     db.set_setting("voice_phrase_hash", perms.phrase_hash(p))
     return {"ok": True}
+
+
+@app.get("/api/me")
+def me(request: Request):
+    return request.state.user
+
+
+@app.get("/api/users")
+def users_list():
+    return db.q("SELECT id,name,role,workspaces,created FROM users ORDER BY id")
+
+
+@app.post("/api/users")
+async def users_add(req: Request):
+    """Create an operator (e.g. Noman). Returns the token ONCE; only its hash is stored."""
+    d = await req.json()
+    name = d.get("name", "").strip()
+    if not name or name.lower() == "masud":
+        raise HTTPException(400, "valid name dao")
+    ws = d.get("workspaces", "*")
+    ws = "*" if ws in ("*", None, "") else ",".join(str(int(i)) for i in ws.split(",") if i.strip()) if isinstance(ws, str) else ",".join(str(int(i)) for i in ws)
+    tok = secrets.token_urlsafe(24)
+    try:
+        db.x("INSERT INTO users(name,role,token_hash,workspaces,created) VALUES(?,?,?,?,?)",
+             (name, "operator", hash_tok(tok), ws or "*", time.time()))
+    except Exception:
+        raise HTTPException(400, "ei naam e user already ase")
+    log.info("user created: %s ws=%s", name, ws)
+    return {"name": name, "token": tok, "workspaces": ws}
+
+
+@app.post("/api/users/{uid}")
+async def users_update(uid: int, req: Request):
+    d = await req.json()
+    if "workspaces" in d:
+        ws = d["workspaces"]
+        ws = "*" if ws in ("*", "") else ",".join(str(int(i)) for i in str(ws).split(",") if i.strip())
+        db.x("UPDATE users SET workspaces=? WHERE id=?", (ws, uid))
+    if d.get("reset_token"):
+        tok = secrets.token_urlsafe(24)
+        db.x("UPDATE users SET token_hash=? WHERE id=?", (hash_tok(tok), uid))
+        return {"token": tok}
+    return {"ok": True}
+
+
+@app.delete("/api/users/{uid}")
+def users_del(uid: int):
+    db.x("DELETE FROM users WHERE id=?", (uid,))
+    return {"ok": True}
+
+
+@app.get("/api/logs")
+def logs_get():
+    return {"log": tail(300)}
+
+
+@app.get("/api/runs/waiting")
+def runs_waiting(request: Request):
+    """Admin: runs (usually an operator's) that are blocked waiting for a permission decision."""
+    if request.state.user["role"] != "admin":
+        raise HTTPException(403)
+    return [r.public() | {"user": r.user, "ws_id": r.ws_id, "text": r.text}
+            for r in agent.RUNS.values() if r.status == "needs_permission"]
+
+
+@app.get("/api/runs")
+def runs_list(request: Request, ws: int = 0):
+    u = request.state.user
+    rows = db.q("SELECT id,ts,ws_id,user,text,status,substr(result,1,300) result FROM runs ORDER BY ts DESC LIMIT 100")
+    return [r for r in rows if ws_allowed(u, r["ws_id"]) and (not ws or r["ws_id"] == ws)]
+
+
+@app.get("/api/ollama/status")
+def ollama_status():
+    from .tools import ollama
+    return ollama.status()
+
+
+@app.post("/api/ollama/pull")
+async def ollama_pull(req: Request):
+    from .tools import ollama
+    m = (await req.json()).get("model", "").strip()
+    if not re.match(r"^[\w.\-:/]{2,80}$", m):
+        raise HTTPException(400, "model name thik na")
+    return {"started": ollama.pull(m)}
+
+
+@app.post("/api/ollama/default")
+async def ollama_default(req: Request):
+    from .tools import ollama
+    d = await req.json()
+    ollama.set_default(d["model"], bool(d.get("vision")))
+    return {"ok": True}
+
+
+@app.delete("/api/ollama/model")
+async def ollama_delete(req: Request):
+    from .tools import ollama
+    return {"ok": ollama.delete((await req.json())["model"])}
 
 
 @app.get("/manifest.webmanifest")

@@ -95,6 +95,40 @@ def _scroll(n):
         pg.wait_for_timeout(900)
 
 
+def _b64(raw):
+    import base64
+    return base64.b64encode(raw).decode()
+
+
+def _video_frames(n):
+    """Seek the page's <video> to n evenly spaced points and screenshot the element (JPEG, small)."""
+    pg = _page()
+    v = pg.query_selector("video")
+    if not v:
+        return []
+    dur = pg.evaluate("v => { v.pause(); return isFinite(v.duration) ? v.duration : 0 }", v)
+    out = []
+    for i in range(n):
+        t = (dur * (i + 0.5) / n) if dur else i * 5
+        try:
+            pg.evaluate("([v,t]) => { v.currentTime = t }", [v, t])
+            pg.wait_for_timeout(1200)
+            out.append({"t": round(t, 1), "mime": "image/jpeg", "b64": _b64(v.screenshot(type="jpeg", quality=60))})
+        except Exception:
+            break
+    return out
+
+
+def _scroll_shots(n, step):
+    pg = _page()
+    out = []
+    for _ in range(n):
+        out.append({"mime": "image/jpeg", "b64": _b64(pg.screenshot(type="jpeg", quality=55))})
+        pg.mouse.wheel(0, step)
+        pg.wait_for_timeout(1500)
+    return out
+
+
 # ---- public tools (permission-checked) ----
 def open_url(ctx, url):
     if not ctx.need("browser.read", url, f"Browser e page kholte: {url}"):
@@ -152,3 +186,15 @@ def export_cookies(ctx):
     if not ctx.need("browser.interact", "session-cookies", "Tomar logged-in session cookie ei PC te video download er jonno use korte (kothao pathano hobe na)"):
         return None
     return _run(_cookies_txt, db.DATA / "cookies.txt")
+
+
+def video_frames(ctx, n=4):
+    if not ctx.need("browser.read", "video-frames", "Video r kichu frame (screenshot) nite — visual analyze korar jonno"):
+        return []
+    return _run(_video_frames, max(1, min(int(n), 8)), timeout=120)
+
+
+def scroll_shots(ctx, n=3, step=900):
+    if not ctx.need("browser.read", "screenshots", "Page scroll kore kichu screenshot nite"):
+        return []
+    return _run(_scroll_shots, max(1, min(int(n), 6)), int(step), timeout=120)

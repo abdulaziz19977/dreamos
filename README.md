@@ -43,3 +43,25 @@ Scheduled workflows never prompt: they only use grants you already gave. Revoke 
 - Nothing is published/deleted/sent without approval queue. Meta ads are created PAUSED only.
 - File overwrite always makes a .dreamos.bak. Session cookies used for video download are deleted after the run.
 - API keys stay in data/dreamos.db on your PC.
+
+## Team access (Noman) & roles
+- **Admin** = master token (printed in the server console / `data/.token`) — Masud. Full control.
+- **Operator** (e.g. Noman): Control center → **Users** → create. Gets his own token (shown once, stored hashed). Can chat and run tasks only in the workspaces you allow; cannot see Settings, keys, grants, backups, logs or approve permissions. When his run needs a permission it pauses and appears in the admin's Approvals panel (+ ntfy push).
+- Run history and server log: Control center → **Runs** / **Logs**.
+
+## Per-client keys
+Control center → Integrations → "Ei workspace er nijer key": Woo / Meta / AI keys saved for the *active workspace only*; other clients never use them. Falls back to the global key.
+
+## Meta ads (full draft)
+New-client flow now creates campaign → ad set → image upload → creative → ad, **all PAUSED** (hard guard rejects any non-PAUSED status). Needs a real token + Partner access; not verified against a live account yet. Objective defaults to Traffic (Sales/Leads need a pixel / lead form).
+
+## Vision, research, reports, local AI
+- 📎 attach or paste images in chat → routed only to vision-capable models. Video analysis also grabs frames from the page's `<video>`.
+- `competitor research <keyword or Ad Library link>` → scrolls Ad Library, screenshots, AI report.
+- 📄 / 📝 under a long reply → export PDF / Word (PDF uses local Chromium).
+- Control center → **Local AI**: see/pull/set default Ollama models (incl. a vision model).
+- Optional settings: `router_ai=1` (AI picks the task type for ambiguous long prompts), `price_claude="3,15"` (USD per 1M tokens override).
+- `DREAMOS_DATA=/path` moves the data folder.
+
+## Tests
+`pip install -r requirements-dev.txt && python -m pytest -q tests`

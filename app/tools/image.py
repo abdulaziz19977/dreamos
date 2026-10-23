@@ -15,9 +15,10 @@ def _save(b64, ext="png"):
 
 
 def generate(ctx, prompt):
-    if db.get_setting("key_openai"):
+    ws = ctx.ws_id
+    if db.get_setting_ws(ws, "key_openai"):
         prov = "openai"
-    elif db.get_setting("key_gemini"):
+    elif db.get_setting_ws(ws, "key_gemini"):
         prov = "gemini"
     else:
         return "Image generate korte OpenAI ba Gemini API key lagbe (Settings e dao)."
@@ -25,7 +26,7 @@ def generate(ctx, prompt):
         return "DENIED"
     if prov == "openai":
         r = httpx.post("https://api.openai.com/v1/images/generations", timeout=180,
-                       headers={"Authorization": "Bearer " + db.get_setting("key_openai")},
+                       headers={"Authorization": "Bearer " + db.get_setting_ws(ws, "key_openai")},
                        json={"model": db.get_setting("model_image_openai", "gpt-image-1"), "prompt": prompt, "size": "1024x1024"})
         if r.status_code >= 400:
             return f"OpenAI error: {r.text[:300]}"
@@ -37,7 +38,7 @@ def generate(ctx, prompt):
     else:
         m = db.get_setting("model_image_gemini", "gemini-2.5-flash-image")
         r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", timeout=180,
-                       headers={"x-goog-api-key": db.get_setting("key_gemini")},
+                       headers={"x-goog-api-key": db.get_setting_ws(ws, "key_gemini")},
                        json={"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]}})
         if r.status_code >= 400:
             return f"Gemini error: {r.text[:300]}"

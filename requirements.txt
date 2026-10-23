@@ -4,3 +4,4 @@ httpx>=0.27
 playwright>=1.44
 yt-dlp
 # optional, for local video transcription (set transcribe=1):  pip install faster-whisper   (+ ffmpeg on PATH)
+python-docx>=1.1

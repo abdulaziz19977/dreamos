@@ -6,9 +6,9 @@ from .. import db
 BD = dt.timezone(dt.timedelta(hours=6))
 
 
-def _orders(after, before):
-    base = db.get_setting("woo_url").rstrip("/")
-    auth = (db.get_setting("woo_key"), db.get_setting("woo_secret"))
+def _orders(ws_id, after, before):
+    base = db.get_setting_ws(ws_id, "woo_url").rstrip("/")
+    auth = (db.get_setting_ws(ws_id, "woo_key"), db.get_setting_ws(ws_id, "woo_secret"))
     out, page = [], 1
     while page <= 10:
         r = httpx.get(f"{base}/wp-json/wc/v3/orders", auth=auth, timeout=30, params={
@@ -37,15 +37,15 @@ def summarize(rows):
 
 
 def report(ctx):
-    if not db.get_setting("woo_url") or not db.get_setting("woo_key"):
+    if not db.get_setting_ws(ctx.ws_id, "woo_url") or not db.get_setting_ws(ctx.ws_id, "woo_key"):
         return "ShopNow BD er WooCommerce API key dewa nai. Settings > Integrations e URL + Consumer key/secret (READ-ONLY) dao."
     if not ctx.need("api.call", "woocommerce", "ShopNow BD er order data poRte (read-only)"):
         return "DENIED"
     now = dt.datetime.now(BD)
     t0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
     y0 = t0 - dt.timedelta(days=1)
-    today = summarize(_orders(t0, now))
-    yest = summarize(_orders(y0, t0))
+    today = summarize(_orders(ctx.ws_id, t0, now))
+    yest = summarize(_orders(ctx.ws_id, y0, t0))
     d = today["sales"] - yest["sales"]
     s = (f"📊 ShopNow BD — ajker obostha ({now:%d %b, %H:%M})\n"
          f"• Order: {today['orders']} (kal: {yest['orders']})\n• Sell: ৳{today['sales']:,.0f} (kal: ৳{yest['sales']:,.0f}, {'+' if d>=0 else ''}{d:,.0f})\n"

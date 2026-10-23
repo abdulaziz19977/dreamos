@@ -62,7 +62,7 @@ select.lang{background:var(--glass);color:var(--mut);border:1px solid var(--line
 .risk.low{color:var(--ok)}.risk.med{color:var(--warn)}.risk.high{color:var(--bad)}
 .perm .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .badge{position:relative}.badge i{position:absolute;top:-4px;right:-4px;background:var(--bad);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;font-style:normal}
-.ctab{display:flex;gap:6px;margin:8px 0}.ctab .btn.on{border-color:var(--c1);color:var(--c1)}
+.ctab{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ctab .btn.on{border-color:var(--c1);color:var(--c1)}
 .ctl{max-height:46vh;overflow:auto;font-size:12.5px}
 dialog{background:#0a1020;color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(460px,92vw);margin:auto}
 dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(4px)}
@@ -84,8 +84,9 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <div class="ws" id="wsbar"></div>
   <div class="tabs"><button class="icon" onclick="tog('left')">🧠</button><button class="icon" onclick="tog('right')">💬</button></div>
   <button class="icon" title="Workspace settings" onclick="openWs()">🗂</button>
+  <span id="who" style="font-size:11px;color:var(--mut);align-self:center"></span>
   <button class="icon badge" id="ctlBtn" title="Control: permissions, workflows, notifications" onclick="openCtl()">🛡<i id="unread" style="display:none">0</i></button>
-  <button class="icon" title="Settings" onclick="document.getElementById('dlgSet').showModal()">⚙</button>
+  <button class="icon" id="setBtn" title="Settings" onclick="document.getElementById('dlgSet').showModal()">⚙</button>
 </header>
 
 <aside id="left">
@@ -95,7 +96,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
 </aside>
 
 <aside id="right">
-  <div class="panel" id="apprBox" style="display:none"><h3>Approvals</h3><div id="appr"></div></div>
+  <div class="panel" id="apprBox" style="display:none"><h3>Approvals</h3><div id="appr"></div><div id="wait"></div></div>
   <div class="panel" id="runBox" style="display:none"><h3>Live run <span id="runSt" style="color:var(--mut)"></span></h3><div id="runSteps" class="scroll" style="max-height:22vh"></div><div id="runAct"></div></div>
   <div class="panel grow"><h3>Mission log</h3><div class="scroll" id="log"></div></div>
 </aside>
@@ -105,9 +106,11 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <div id="caption">Ami ready. Mic chepe bolo, ba likho.</div>
   <div class="bar">
     <button id="mic" onclick="toggleMic()">🎙</button>
+    <button id="att" title="Image attach (ba paste koro)" onclick="$('fileIn').click()" style="background:transparent;border:1px solid var(--line);color:var(--tx);border-radius:50%;width:38px;height:38px;cursor:pointer">📎</button><input type="file" id="fileIn" accept="image/*" multiple hidden onchange="addFiles(this.files)">
     <input id="inp" placeholder="Command dao… (e.g. notun client er jonno Meta ad plan koro)" autocomplete="off">
     <select class="lang" id="lang"><option value="bn-BD">বাংলা</option><option value="en-US">English</option><option value="hi-IN">हिन्दी</option><option value="ar-QA">العربية</option></select>
   </div>
+  <div id="atts" style="display:flex;gap:6px;justify-content:center;margin-top:4px"></div>
   <label style="font-size:11px;color:var(--mut)"><input type="checkbox" id="tts" checked> voice reply</label>
 </div>
 
@@ -130,8 +133,8 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <div style="display:flex;justify-content:space-between;margin-top:14px"><button class="btn" onclick="newWs()">+ New workspace</button><span><button class="btn" onclick="this.closest('dialog').close()">Close</button> <button class="btn go" onclick="saveWs()">Save</button></span></div>
 </dialog>
 
-<dialog id="dlgCtl" style="width:min(640px,94vw)"><h3>Control center</h3>
-  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button></div>
+<dialog id="dlgCtl" style="width:min(680px,94vw);max-height:88vh;overflow-y:auto;overflow-x:hidden"><h3>Control center</h3>
+  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('o',this)">Local AI</button></div>
   <div class="ctl" id="ctl"></div>
   <div style="text-align:right;margin-top:10px"><button class="btn" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script>
@@ -149,11 +152,12 @@ async function refresh(){
   S=await api('/api/state?ws='+WS);
   if(!S.workspaces.find(w=>w.id==WS)){WS=S.workspaces[0].id}
   $('wsbar').innerHTML=S.workspaces.map(w=>`<div class="pill ${w.id==WS?'on':''}" onclick="setWs(${w.id})">${esc(w.name)}</div>`).join('');
+  const ADM=S.me.role=='admin';$('who').textContent=S.me.name+(ADM?' (admin)':'');$('ctlBtn').style.display=ADM?'':'none';$('setBtn').style.display=ADM?'':'none';
   $('prov').innerHTML=Object.values(S.providers).map(p=>`<div class="row"><span><i class="dot ${p.connected?'on':''}"></i>${p.label}</span><span style="color:var(--mut)">${p.connected?esc(p.model):'not connected'}</span></div>`).join('');
   $('mem').innerHTML=S.memories.length?S.memories.map(m=>`<div class="mem"><span>${esc(m.text)}</span><button onclick="delMem(${m.id})">✕</button></div>`).join(''):'<div style="color:var(--mut);font-size:12px">Khali. "mone rakho: …" bolo.</div>';
   const w=S.workspaces.find(w=>w.id==WS);
   $('usage').innerHTML=`<div class="row"><span>${esc(w.name)}</span><span>$${w.spent} / $${w.monthly_budget}</span></div>`+S.stats.map(s=>`<div class="row"><span>${esc(s.model)}</span><span style="color:var(--mut)">${s.n} calls · $${s.cost}</span></div>`).join('');
-  $('apprBox').style.display=S.pending.length?'block':'none';
+  $('apprBox').dataset.n=S.pending.length;syncAppr();
   $('appr').innerHTML=S.pending.map(a=>`<div class="appr">#${a.id} ${esc(a.detail)}<div class="btns"><button class="btn go" onclick="decide(${a.id},1)">Approve</button><button class="btn no" onclick="decide(${a.id},0)">Reject</button></div></div>`).join('');
   $('log').innerHTML=S.history.map(m=>bubble(m)).join('');
   $('log').scrollTop=1e9;hydrateImages();
@@ -166,17 +170,22 @@ async function hydrateImages(){
 }
 function bubble(m){
   const fb=m.role=='assistant'&&m.id?`<button onclick="fb(${m.id},1)">👍</button><button onclick="fb(${m.id},-1)">👎</button>`:'';
-  const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}</div>`:'';
+  const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}${m.id&&m.content.length>120?` <button onclick="exportMsg(${m.id},'pdf')" title="PDF">📄</button><button onclick="exportMsg(${m.id},'docx')" title="Word">📝</button>`:''}</div>`:'';
   return `<div class="msg ${m.role}"><div class="b">${esc(m.content)}</div>${meta}</div>`;
 }
 function setWs(id){WS=id;localStorage.setItem('dos_ws',id);refresh()}
 function tog(s){$(s).classList.toggle('show')}
+let ATT=[];
+function addFiles(fl){for(const f of [...fl].slice(0,4-ATT.length)){if(!f.type.startsWith('image/'))continue;const rd=new FileReader();rd.onload=()=>{ATT.push({mime:f.type,b64:rd.result.split(',')[1],url:rd.result});drawAtt()};rd.readAsDataURL(f)}$('fileIn').value=''}
+function drawAtt(){$('atts').innerHTML=ATT.map((a,i)=>`<span style="position:relative"><img src="${a.url}" style="height:42px;border-radius:6px"><b onclick="ATT.splice(${i},1);drawAtt()" style="position:absolute;top:-6px;right:-6px;background:#000;border-radius:50%;width:16px;height:16px;text-align:center;font-size:11px;cursor:pointer">✕</b></span>`).join('')}
+addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(fs.length)addFiles(fs)});
 async function send(text){
-  text=text.trim();if(!text)return;$('inp').value='';
+  text=text.trim();if(!text&&!ATT.length)return;$('inp').value='';
+  const imgs=ATT.map(a=>({mime:a.mime,b64:a.b64}));if(imgs.length)text=(text||'Ei image ta dekhe bolo ki ase / ki korte hobe.');ATT=[];drawAtt();
   setMode('thinking');$('caption').textContent='…';
   $('log').insertAdjacentHTML('beforeend',bubble({role:'user',content:text}));$('log').scrollTop=1e9;
   try{
-    const r=await api('/api/chat',{ws:WS,text});
+    const r=await api('/api/chat',{ws:WS,text,images:imgs});
     if(r.run_id){trackRun(r.run_id,r.suggest_workflow,text);return}
     $('caption').textContent=r.reply.length>260?r.reply.slice(0,260)+'…':r.reply;
     $('status').textContent=(r.model+' · '+r.task_type).toUpperCase();
@@ -185,6 +194,10 @@ async function send(text){
 }
 $('inp').addEventListener('keydown',e=>{if(e.key=='Enter')send($('inp').value)});
 async function fb(id,s){let note='';if(s<0)note=prompt('Ki bhul chilo? (eta rule hishebe mone thakbe, khali rakhte paro)')||'';await api('/api/feedback',{msg_id:id,score:s,note});refresh()}
+async function exportMsg(id,fmt){const m=S.history.find(x=>x.id==id);if(!m)return;$('caption').textContent='Export hocche…';
+  const r=await api('/api/export',{ws:WS,title:m.content.split('\n')[0].replace(/[#*]/g,'').slice(0,60)||'Report',text:m.content,format:fmt});
+  if(!r.file){alert(r.detail||'Export fail');return}
+  const f=await fetch('/api/export/file/'+r.file,{headers:{'x-token':TOKEN}});const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=r.file;a.click();$('caption').textContent='✅ '+r.file}
 async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh()}
 async function addMem(){const t=prompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
@@ -320,8 +333,20 @@ let CT=null,ctabId='p';
 async function openCtl(){CT=await api('/api/control');ctabId='p';renderCtl();$('dlgCtl').showModal();await api('/api/notes/read',{});$('unread').style.display='none'}
 function ctab(id,b){ctabId=id;document.querySelectorAll('#dlgCtl .ctab .btn').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderCtl()}
 const T=t=>new Date(t*1000).toLocaleString();
-function renderCtl(){
+async function renderCtl(){
   const c=CT,el=$('ctl');
+  if(ctabId=='u'){const us=await api('/api/users');el.innerHTML='<h3>Team (operators)</h3>'+(us.length?us.map(u=>`<div class="row"><span>${esc(u.name)}<br><small style="color:var(--mut)">workspace: ${u.workspaces=='*'?'sob':esc(u.workspaces)}</small></span><span><button class="btn" onclick="resetTok(${u.id})">New token</button> <button class="btn no" onclick="delUser(${u.id})">✕</button></span></div>`).join(''):'<div style="color:var(--mut)">Kono operator nai. Noman er jonno ekta banao.</div>')+
+    `<h3 style="margin-top:12px">Notun operator</h3><input id="u_n" placeholder="Nam (e.g. Noman)" style="width:100%;margin:4px 0"><input id="u_w" placeholder="Workspace id (comma) — khali = sob. IDs: ${S.workspaces.map(w=>w.id+'='+esc(w.name)).join(', ')}" style="width:100%"><div style="margin-top:6px"><button class="btn go" onclick="addUser()">Create</button></div><div id="u_out" style="margin-top:8px;word-break:break-all"></div>
+    <p style="color:var(--mut);margin-top:8px">Operator chat/run korte pare, kintu Settings, permission grant, key, backup dekhte pare na. Permission lagle tomar kache (ei panel + ntfy push) approve er jonno ashe.</p>`;return}
+  if(ctabId=='r'){const rs=await api('/api/runs');el.innerHTML='<h3>Run history</h3>'+(rs.length?rs.map(r=>`<div class="row"><span>${r.status=='done'?'✅':r.status=='error'?'❌':'⏳'} <b>${esc(r.user)}</b> · ${esc(r.text.slice(0,80))}<br><small style="color:var(--mut);white-space:pre-wrap">${esc((r.result||'').slice(0,160))}</small></span><small style="color:var(--mut)">${T(r.ts)}</small></div>`).join(''):'<div style="color:var(--mut)">Kono run nai.</div>');return}
+  if(ctabId=='l'){const l=await api('/api/logs');el.innerHTML='<h3>Server log (last 300)</h3><pre style="white-space:pre-wrap;font-size:11px;max-height:50vh;overflow:auto;background:#050914;padding:8px;border-radius:8px">'+esc(l.log||'(khali — kono error nai)')+'</pre>';return}
+  if(ctabId=='o'){const o=await api('/api/ollama/status');
+    el.innerHTML='<h3>Local AI (Ollama) '+(o.running?'<b style="color:var(--ok)">● running</b>':'<b style="color:var(--bad)">● off</b>')+'</h3>'+(o.running?'':`<p style="color:var(--mut)">${esc(o.error)}</p>`)+
+    `<p style="color:var(--mut)">Default: <b>${esc(o.default)}</b> ${o.enabled?'(on)':'(off)'} · Vision: <b>${esc(o.vision||'-')}</b></p>`+
+    o.models.map(m=>`<div class="row"><span>${esc(m.name)} <small style="color:var(--mut)">${m.gb} GB</small></span><span><button class="btn go" onclick="olDef('${m.name}',0)">Default</button> <button class="btn" onclick="olDef('${m.name}',1)">Vision</button></span></div>`).join('')+
+    '<h3 style="margin-top:12px">Download (free)</h3>'+o.catalog.map(m=>{const p=o.pulls[m.name];return `<div class="row"><span>${esc(m.name)}<br><small style="color:var(--mut)">${esc(m.note)}</small></span><span>${p&&p.status!='done'&&p.status!='error'?p.pct+'%':`<button class="btn" onclick="olPull('${m.name}')">${p&&p.status=='done'?'✓ done':'Pull'}</button>`}</span></div>`}).join('')+
+    `<input id="ol_m" placeholder="onno model nam (e.g. mistral:7b)" style="width:100%;margin-top:8px"><div style="margin-top:6px"><button class="btn go" onclick="olPull($('ol_m').value)">Pull</button></div>`;
+    if(Object.values(o.pulls).some(p=>p.status!='done'&&p.status!='error'))setTimeout(()=>{if(ctabId=='o'&&$('dlgCtl').open)renderCtl()},2500);return}
   if(ctabId=='p'){
     el.innerHTML='<h3>Active permissions</h3>'+(c.grants.length?c.grants.map(g=>`<div class="row"><span>${esc(g.label)}<br><small style="color:var(--mut)">${esc(g.level)}${g.target?' · '+esc(g.target):''}</small></span><button class="btn no" onclick="revokeG(${g.id})">Revoke</button></div>`).join(''):'<div style="color:var(--mut)">Kono permission deya nai.</div>')+
     '<h3 style="margin-top:12px">Audit log (kon kaj kokhon holo)</h3>'+c.audit.map(a=>`<div class="row"><span>${a.ok?'✅':'⛔'} ${esc(a.scope)} <small style="color:var(--mut)">${esc(a.target)}</small></span><small style="color:var(--mut)">${T(a.ts)}</small></div>`).join('');
@@ -337,6 +362,10 @@ function renderCtl(){
       `<label>VIDEO TRANSCRIBE (local Whisper) — 1 = on</label><input id="i_transcribe" placeholder="0 or 1"><div style="margin-top:10px"><button class="btn go" onclick="saveInt()">Save</button></div>
        <hr style="border-color:var(--line);margin:12px 0"><label>BACKUP FOLDER (2nd disk / synced folder, optional)</label><input id="i_backup_dir" placeholder="D:\\DreamOS-backup">
        <div style="margin-top:8px;display:flex;gap:6px"><button class="btn" onclick="backupNow()">Backup ekhon</button><button class="btn" onclick="dlFt()">Learning data (JSONL) download</button></div>
+       <hr style="border-color:var(--line);margin:12px 0"><h3>Ei workspace (${esc(S.workspaces.find(w=>w.id==WS).name)}) er nijer key</h3><p style="color:var(--mut)">Client er alada Woo/Meta/AI key — ei workspace e ei key-i cholbe, onno client er data mishbe na. ${(c.ws_keys[WS]||[]).length?'<b style="color:var(--ok)">● set: '+c.ws_keys[WS].join(', ')+'</b>':''}</p>
+       <input id="wk_woo_url" placeholder="Woo URL" style="width:100%;margin:3px 0"><input id="wk_woo_key" type="password" placeholder="Woo key" style="width:100%;margin:3px 0"><input id="wk_woo_secret" type="password" placeholder="Woo secret" style="width:100%;margin:3px 0">
+       <input id="wk_meta_token" type="password" placeholder="Meta token" style="width:100%;margin:3px 0"><input id="wk_key_anthropic" type="password" placeholder="Claude key (client nije pay korle)" style="width:100%;margin:3px 0"><input id="wk_key_openai" type="password" placeholder="OpenAI key" style="width:100%;margin:3px 0"><input id="wk_key_gemini" type="password" placeholder="Gemini key" style="width:100%;margin:3px 0">
+       <div style="margin-top:6px"><button class="btn go" onclick="saveWsKeys()">Save for this workspace</button></div>
        <p style="color:var(--mut);margin-top:8px">ntfy shudhu choto title/summary pathay (third-party relay). Secret/token kokhono push e jay na.</p>`;
   }else{
     el.innerHTML=`<p>Secret voice phrase ${c.phrase_set?'<b style="color:var(--ok)">● set</b>':'<b style="color:var(--bad)">● not set</b>'}</p><p style="color:var(--mut)">High-risk permission (command chalano, file lekha, ad draft) ba 'Always' voice e dite hole ei phrase bolte hobe. Kom pokkhe 3 shobdo, onno keu na jante emon kichu.</p>
@@ -344,20 +373,31 @@ function renderCtl(){
     <p style="color:var(--bad);margin-top:10px"><b>Shotti kotha:</b> eta shudhu tomar boli shobdo milay — tomar <i>kontho</i> chine na (speaker verification na). Kew rikorde/video diye phrase bolle kaj kore. Tai high-risk e screen tap-o rakho, ar phrase kaoke bolo na.</p>`;
   }
 }
+async function addUser(){const r=await api('/api/users',{name:$('u_n').value,workspaces:$('u_w').value.trim()||'*'});if(!r.token){alert(r.detail||'fail');return}
+  $('u_out').innerHTML='<b>'+esc(r.name)+'</b> er token (ekbarই dekhabe, ekhoni pathao): <code style="color:var(--ok)">'+esc(r.token)+'</code>';}
+async function delUser(id){if(confirm('Delete?')){await api('/api/users/'+id,null,'DELETE');renderCtl()}}
+async function resetTok(id){const r=await api('/api/users/'+id,{reset_token:1});alert('Notun token: '+r.token)}
+async function olPull(m){m=m.trim();if(!m)return;await api('/api/ollama/pull',{model:m});renderCtl()}
+async function olDef(m,v){await api('/api/ollama/default',{model:m,vision:!!v});renderCtl()}
 async function revokeG(id){await api('/api/grants/'+id,null,'DELETE');CT=await api('/api/control');renderCtl()}
 async function addW(){const c=$('nw_c').value.trim(),s=$('nw_s').value.trim();if(!c||!s)return;await api('/api/workflows',{ws:WS,command:c,schedule:s});CT=await api('/api/control');renderCtl()}
 async function delW(id){await api('/api/workflows/'+id,null,'DELETE');CT=await api('/api/control');renderCtl()}
 async function runW(id){const r=await api('/api/workflows/'+id+'/run',{});$('dlgCtl').close();trackRun(r.run_id,false,'')}
 async function saveInt(){const b={};['woo_url','woo_key','woo_secret','meta_token','ntfy_topic','transcribe','backup_dir'].forEach(k=>{const v=$('i_'+k).value;if(v)b[k]=v});await api('/api/settings',b);CT=await api('/api/control');renderCtl()}
+async function saveWsKeys(){const b={ws:WS};['woo_url','woo_key','woo_secret','meta_token','key_anthropic','key_openai','key_gemini'].forEach(k=>{const v=$('wk_'+k).value;if(v)b[k]=v});await api('/api/settings',b);CT=await api('/api/control');renderCtl()}
 async function backupNow(){const r=await api('/api/backup',{});alert('Backup: '+(r.files.join('\n')||'fail'))}
 async function dlFt(){const r=await fetch('/api/export/finetune',{headers:{'x-token':TOKEN}});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='dreamos-finetune.jsonl';a.click()}
 async function savePh(){const r=await api('/api/passphrase',{phrase:$('ph').value});if(r.detail){alert(r.detail);return}CT=await api('/api/control');renderCtl()}
 // notifications (in-app + browser)
 let lastUnread=0;
-setInterval(async()=>{try{const c=await api('/api/control');const u=c.unread;$('unread').style.display=u?'block':'none';$('unread').textContent=u;
+setInterval(async()=>{try{if(!S||S.me.role!='admin')return;const c=await api('/api/control');const u=c.unread;$('unread').style.display=u?'block':'none';$('unread').textContent=u;
   if(u>lastUnread&&c.notes[0]){if(window.Notification&&Notification.permission=='granted')new Notification(c.notes[0].title,{body:c.notes[0].body.slice(0,140)});$('caption').textContent='🔔 '+c.notes[0].title}lastUnread=u}catch(e){}},20000);
 if(window.Notification&&Notification.permission=='default')document.addEventListener('click',()=>Notification.requestPermission(),{once:true});
 
+function syncAppr(){const n=+($('apprBox').dataset.n||0)+(+($('apprBox').dataset.w||0));$('apprBox').style.display=n?'block':'none'}
+setInterval(async()=>{if(!S||S.me.role!='admin')return;try{const w=await api('/api/runs/waiting');if(!Array.isArray(w))return;$('apprBox').dataset.w=w.length;
+  $('wait').innerHTML=w.map(r=>`<div class="appr"><b>${esc(r.user)}</b>: ${esc(r.text.slice(0,70))}<br>${esc(r.pending?r.pending.label:'')} — <small>${esc(r.pending?r.pending.why:'')}</small><div class="btns"><button class="btn go" onclick="decideOther('${r.id}',true)">Allow once</button><button class="btn no" onclick="decideOther('${r.id}',false)">Deny</button></div></div>`).join('');syncAppr()}catch(e){}},3000);
+async function decideOther(id,a){await api('/api/run/'+id+'/decide',{allow:a,level:'once',via:'tap'})}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 refresh().catch(e=>{$('caption').textContent=e.message});
 </script>

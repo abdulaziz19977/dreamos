@@ -36,6 +36,27 @@ def classify(text: str) -> str:
     return "simple" if len(t) < 80 else "write"
 
 
+def classify_smart(text: str, ws_id=0) -> str:
+    """Keyword classify first; if 'router_ai'=1 and the text is long/ambiguous, ask the cheapest model (costs a few tokens)."""
+    base = classify(text)
+    if db.get_setting("router_ai", "0") != "1" or base not in ("write", "simple") or len(text) < 60:
+        return base
+    for p in ("local", "gemini", "openai", "claude"):
+        if providers.available(p, ws_id):
+            try:
+                out, it, ot = providers.call(p, "Classify the user's request into ONE word from: code, ads, research, strategy, report, image, video, write, simple. "
+                                             "Reply with that single word only.", [{"role": "user", "content": text[:600]}], ws_id)
+                w = out.strip().lower().split()[0].strip(".,'\"")
+                db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)",
+                     (__import__("time").time(), ws_id, p, it, ot, providers.est_cost(p, it, ot)))
+                if w in PREFS:
+                    return w
+            except Exception:
+                pass
+            break
+    return base
+
+
 def feedback_bonus(task_type, provider):
     r = db.q("SELECT AVG(score) a, COUNT(*) n FROM feedback WHERE task_type=? AND model=?", (task_type, provider), one=True)
     if r and r["n"] >= 3 and r["a"] is not None:
@@ -43,14 +64,14 @@ def feedback_bonus(task_type, provider):
     return 0.0
 
 
-def choose(task_type, ws_id):
+def choose(task_type, ws_id, need_vision=False):
     """Return (provider|None, reason). None => demo mode (nothing connected)."""
     over_budget = False
     ws = db.q("SELECT monthly_budget FROM workspaces WHERE id=?", (ws_id,), one=True)
     if ws and db.month_spend(ws_id) >= ws["monthly_budget"]:
         over_budget = True
     order = PREFS.get(task_type, PREFS["write"])
-    cands = [p for p in order if providers.available(p)]
+    cands = [p for p in order if providers.available(p, ws_id) and (not need_vision or providers.vision(p))]
     if not cands:
         return None, f"কোনো provider connected নেই → demo mode (task: {task_type}; ideal: {order[0]})"
     if over_budget:
