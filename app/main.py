@@ -24,11 +24,23 @@ def _boot():
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 
+FAILS = {}  # ip -> [count, window_start]
+
+
 @app.middleware("http")
 async def auth(request: Request, call_next):
     p = request.url.path
-    if p.startswith("/api/") and not secrets.compare_digest(request.headers.get("x-token", ""), TOKEN):
-        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    if p.startswith("/api/"):
+        ip = request.client.host if request.client else "?"
+        f = FAILS.get(ip)
+        if f and time.time() - f[1] > 600:
+            FAILS.pop(ip, None); f = None
+        if f and f[0] >= 10:
+            return JSONResponse({"error": "too many wrong tokens, 10 minute por abar try koro"}, status_code=429)
+        if not secrets.compare_digest(request.headers.get("x-token", ""), TOKEN):
+            FAILS.setdefault(ip, [0, time.time()])[0] += 1
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        FAILS.pop(ip, None)
     return await call_next(request)
 
 
@@ -212,7 +224,7 @@ def del_memory(mid: int):
 async def settings(req: Request):
     d = await req.json()
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
-               "browser_headless", "whisper_model", "backup_dir", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
+               "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
                "model_local", "local_enabled", "local_host"}
     for k, v in d.items():
         if k in allowed and v is not None and v != "":
@@ -304,6 +316,14 @@ def run_workflow(wid: int):
         raise HTTPException(404)
     run = agent.start(w["ws_id"], w["command"], agent.detect(w["command"]) or ("plan",))
     return {"run_id": run.id}
+
+
+@app.get("/api/image/{name}")
+def get_image(name: str):
+    f = (db.DATA / "images" / Path(name).name)
+    if not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f)
 
 
 @app.get("/api/export/finetune")

@@ -12,6 +12,7 @@ SCOPES = {
     "shell.run":        {"label": "Computer e command chalano", "risk": "high", "once_only": True},
     "api.call":         {"label": "Connected account/API theke data ana (ShopNow, etc.)", "risk": "low"},
     "code.agent":       {"label": "Project folder e code likhte/bodlate (git snapshot shoho, deploy na)", "risk": "high", "per_target": True},
+    "ai.generate":      {"label": "Image generate korte (cloud API credit khoroch hoy)", "risk": "med"},
     "ads.draft":        {"label": "Meta e DRAFT/PAUSED ad banano (publish na)", "risk": "high"},
 }
 SESSION_SECS = 12 * 3600

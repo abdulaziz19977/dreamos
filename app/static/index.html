@@ -156,7 +156,13 @@ async function refresh(){
   $('apprBox').style.display=S.pending.length?'block':'none';
   $('appr').innerHTML=S.pending.map(a=>`<div class="appr">#${a.id} ${esc(a.detail)}<div class="btns"><button class="btn go" onclick="decide(${a.id},1)">Approve</button><button class="btn no" onclick="decide(${a.id},0)">Reject</button></div></div>`).join('');
   $('log').innerHTML=S.history.map(m=>bubble(m)).join('');
-  $('log').scrollTop=1e9;
+  $('log').scrollTop=1e9;hydrateImages();
+}
+async function hydrateImages(){
+  for(const el of document.querySelectorAll('#log .b')){
+    const m=el.textContent.match(/\[image:([\w.\-]+)\]/);if(!m||el.dataset.img)continue;el.dataset.img=1;
+    try{const r=await fetch('/api/image/'+m[1],{headers:{'x-token':TOKEN}});const u=URL.createObjectURL(await r.blob());
+      el.insertAdjacentHTML('beforeend','<br><img src="'+u+'" style="max-width:100%;border-radius:10px;margin-top:6px">')}catch(e){}}
 }
 function bubble(m){
   const fb=m.role=='assistant'&&m.id?`<button onclick="fb(${m.id},1)">👍</button><button onclick="fb(${m.id},-1)">👎</button>`:'';

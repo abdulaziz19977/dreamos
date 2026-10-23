@@ -29,6 +29,11 @@ With an AI key: free-form tasks use the planner (browser, files, shell) step by 
 - **Backup:** nightly 03:00 copy of the DB (14 kept; set a 2nd-disk folder in Control > Integrations). **setup-server.bat** (run once as Admin): auto-start + no sleep.
 - **Learning data:** thumbs-up answers export as JSONL (Control > Integrations) — the clean dataset for fine-tuning a local model later.
 
+## Also
+- `image banao: red sneakers banner` -> cloud image generation (needs OpenAI or Gemini key; asks `ai.generate` permission because it costs credit).
+- Login lockout: 10 wrong tokens from one IP -> 10 min block. Use Tailscale (each device has its own IP); behind a shared tunnel all visitors share one IP.
+- Planner treats web/video/file text as untrusted data; all actions still go through the permission engine.
+
 ## Permissions
 Every action asks first: Allow once / 12h / Always / Deny, by tap or voice ("allow", "deny").
 High-risk (shell, file write, ad draft) or "Always" by voice needs your secret phrase. Shell is always once-only.
