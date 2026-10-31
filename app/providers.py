@@ -4,7 +4,7 @@ from . import db
 
 PROVIDERS = {
     "claude": {"label": "Claude", "key": "key_anthropic", "model_key": "model_claude", "model_default": "claude-sonnet-5-5",
-               "price": (3.0, 15.0)},
+               "price": (2.0, 10.0)},  # Sonnet 5.5; Opus 5.5 = (4,20) via price_claude setting
     "openai": {"label": "GPT", "key": "key_openai", "model_key": "model_openai", "model_default": "gpt-4o-mini",
                "price": (0.15, 0.6)},
     "gemini": {"label": "Gemini", "key": "key_gemini", "model_key": "model_gemini", "model_default": "gemini-2.5-flash",
