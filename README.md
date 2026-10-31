@@ -87,3 +87,9 @@ Download the repo ZIP (or `dreamos-windows.zip`), extract, double-click **instal
 - Output: free Microsoft neural voices via `edge-tts` (Bangla Nabanita, Arabic, Hindi, English) – much more natural than browser voices. Falls back to the best browser voice.
 - Input: browser recognizer first; if it errors (common on Linux Chromium) it records audio and sends it to `/api/stt` (local faster-whisper, else Gemini/OpenAI key).
 - Control center > **Voice setup** > "Free voice install" (one click; first run downloads Whisper model ~0.5GB). Needs mic permission in the browser.
+
+## Extensions (HyperFrames, TradingAgents, MiroFish)
+Control center > **Extensions** > Install. They run as separate processes in `data/ext/`.
+- **HyperFrames** (Apache-2.0, needs Node 22+ and FFmpeg): chat `video banao: <brief>, portrait|landscape|square, 15 sec` -> AI writes HTML, HyperFrames renders MP4 (download button in chat). Telemetry disabled.
+- **TradingAgents** (Apache-2.0, Python 3.11+): chat `analyze NVDA` (optional date `2026-10-01`) -> multi-agent analysis using your existing Claude/GPT/Gemini/Ollama. **Research only; DreamOS never places trades.**
+- **MiroFish** (AGPL-3.0, Node + uv): Start/Stop button, UI at http://localhost:3000. Needs a GPT or Gemini key plus a free Zep key (`key_zep` setting).

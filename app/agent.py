@@ -3,7 +3,7 @@ goes through Run.need() -> permission engine. Runs live in background threads; t
 import json, re, threading, time, uuid
 import datetime as dt
 import httpx
-from . import db, perms, providers, router
+from . import db, perms, providers, router, ext
 from .log import log
 from .tools import files, browser, video, woo, meta, code, image, connect, seo
 
@@ -141,6 +141,14 @@ def detect(text):
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if m:
         return ("code", m.group(2), m.group(3))
+    mv = re.match(r"^\s*(make video|video banao|video toiri koro|reel banao|reel video|promo video)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mv:
+        fmt = "landscape" if re.search(r"landscape|youtube|16:9", mv.group(2), re.I) else "square" if re.search(r"square|1:1", mv.group(2), re.I) else "portrait"
+        sec = re.search(r"(\d{1,2})\s*(?:sec|second|s\b)", mv.group(2), re.I)
+        return ("hvideo", mv.group(2), fmt, max(3, min(int(sec.group(1)), 60)) if sec else 10)
+    ma = re.match(r"^\s*(?:stock |crypto |market )?analy[sz]e\s+([A-Za-z0-9.\-=^]{1,15})(?:\s+(\d{4}-\d{2}-\d{2}))?\s*$", text, re.I)
+    if ma:
+        return ("trading", ma.group(1), ma.group(2))
     mi = re.match(r"^\s*(image|chobi|ছবি|banner|poster)(\s+(banao|generate|toiri koro))?\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mi:
         return ("image", mi.group(4))
@@ -414,6 +422,8 @@ def _execute(run, intent):
         elif k == "files": res = flow_files(run, intent[1])
         elif k == "newclient": res = flow_newclient(run)
         elif k == "image": res = image.generate(run, intent[1])
+        elif k == "hvideo": res = ext.make_video(run, intent[1], intent[2], intent[3])
+        elif k == "trading": res = ext.analyze(run, intent[1], intent[2])
         elif k == "code": res = code.code_task(run, intent[1], intent[2])
         else: res = flow_plan(run)
         run.result, run.status = res, "done"

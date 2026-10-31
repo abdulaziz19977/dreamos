@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import hashlib
-from . import db, providers, router, agent, perms, learn, voice
+from . import db, providers, router, agent, perms, learn, voice, ext
 from .tools import connect
 from .log import log, tail
 
@@ -29,7 +29,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/approval", "/api/workspace")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace")
 
 
 def hash_tok(t):
@@ -299,7 +299,7 @@ async def settings(req: Request):
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini"}
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "stt_engine", "tts_engine", "tts_rate", "whisper_model"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:
@@ -593,6 +593,24 @@ async def connectors_add(req: Request):
 def connectors_del(cid: int):
     db.x("DELETE FROM connectors WHERE id=?", (cid,))
     return {"ok": True}
+
+
+@app.get("/api/ext/status")
+def ext_status():
+    return ext.status()
+
+
+@app.post("/api/ext/{name}/{action}")
+def ext_action(name: str, action: str):
+    if name not in ext.REG:
+        raise HTTPException(404)
+    if action == "install":
+        return {"started": ext.install_async(name)}
+    if name == "mirofish" and action == "start":
+        return {"msg": ext.mf_start()}
+    if name == "mirofish" and action == "stop":
+        return {"msg": ext.mf_stop()}
+    raise HTTPException(400)
 
 
 @app.get("/api/voice/status")

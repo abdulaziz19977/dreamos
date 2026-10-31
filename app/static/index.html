@@ -134,7 +134,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
 </dialog>
 
 <dialog id="dlgCtl" style="width:min(680px,94vw);max-height:88vh;overflow-y:auto;overflow-x:hidden"><h3>Control center</h3>
-  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('c',this)">Connectors</button><button class="btn" onclick="ctab('o',this)">Local AI</button><button class="btn" onclick="ctab('s',this)">Voice setup</button></div>
+  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('c',this)">Connectors</button><button class="btn" onclick="ctab('o',this)">Local AI</button><button class="btn" onclick="ctab('s',this)">Voice setup</button><button class="btn" onclick="ctab('x',this)">Extensions</button></div>
   <div class="ctl" id="ctl"></div>
   <div style="text-align:right;margin-top:10px"><button class="btn" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script>
@@ -171,7 +171,7 @@ async function hydrateImages(){
 function bubble(m){
   const fb=m.role=='assistant'&&m.id?`<button onclick="fb(${m.id},1)">👍</button><button onclick="fb(${m.id},-1)">👎</button>`:'';
   const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}${m.id&&m.content.length>120?` <button onclick="exportMsg(${m.id},'pdf')" title="PDF">📄</button><button onclick="exportMsg(${m.id},'docx')" title="Word">📝</button>`:''}</div>`:'';
-  return `<div class="msg ${m.role}"><div class="b">${esc(m.content)}</div>${meta}</div>`;
+  return `<div class="msg ${m.role}"><div class="b">${esc(m.content).replace(/\[\[file:([\w.\-]+)\]\]/g,(x,f)=>`<button class="btn" onclick="dlFile('${f}')">⬇ ${f}</button>`)}</div>${meta}</div>`;
 }
 function setWs(id){WS=id;localStorage.setItem('dos_ws',id);refresh()}
 function tog(s){$(s).classList.toggle('show')}
@@ -194,6 +194,7 @@ async function send(text){
 }
 $('inp').addEventListener('keydown',e=>{if(e.key=='Enter')send($('inp').value)});
 async function fb(id,s){let note='';if(s<0)note=prompt('Ki bhul chilo? (eta rule hishebe mone thakbe, khali rakhte paro)')||'';await api('/api/feedback',{msg_id:id,score:s,note});refresh()}
+async function dlFile(n){const f=await fetch('/api/export/file/'+n,{headers:{'x-token':TOKEN}});if(!f.ok){alert('File pawa jayni');return}const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=n;a.click()}
 async function exportMsg(id,fmt){const m=S.history.find(x=>x.id==id);if(!m)return;$('caption').textContent='Export hocche…';
   const r=await api('/api/export',{ws:WS,title:m.content.split('\n')[0].replace(/[#*]/g,'').slice(0,60)||'Report',text:m.content,format:fmt});
   if(!r.file){alert(r.detail||'Export fail');return}
@@ -396,6 +397,16 @@ async function renderCtl(){
     <label><input type="checkbox" id="cn_w" checked> Sudhu ei workspace er jonno (${esc(S.workspaces.find(w=>w.id==WS).name)})</label>
     <div style="margin-top:6px"><button class="btn go" onclick="addConn()">Save</button></div><p id="cn_note" style="color:var(--mut)"></p>
     <p style="color:var(--mut)">Key gulo shudhu ei PC te thake, AI k kokhono dekhano hoy na. Read (data ana) e ekbar permission; kichu bodlate (POST/PUT/DELETE) protibar high-risk permission. 'Publish/ENABLED/live' payload block — DreamOS shudhu draft/PAUSED banay.</p>`;cnFields();return}
+  if(ctabId=='x'){const x=await api('/api/ext/status');
+    const ex={hyperframes:'Chat e likho: <code>video banao: Al Masud Academy er 10 sec Reel intro, portrait</code>',tradingagents:'Chat e likho: <code>analyze NVDA</code> (shudhu analysis, DreamOS kokhono trade kore na)',mirofish:'Nijer web app (localhost:3000). GPT/Gemini key + Zep key (Settings: key_zep) lage.'};
+    el.innerHTML='<h3>Extensions</h3>'+Object.entries(x).map(([k,v])=>`<div class="row" style="display:block"><b>${esc(v.label)}</b> <small style="color:var(--mut)">${esc(v.license)}</small><br>
+      ${v.installed?'<b style="color:var(--ok)">● installed</b>':'<b style="color:var(--bad)">● install hoyni</b>'} ${v.job.status!='idle'?'· '+esc(v.job.status)+': '+esc(v.job.log):''}
+      ${v.missing.length?'<br><small style="color:var(--bad)">Age lagbe: '+v.missing.map(esc).join(' · ')+'</small>':''}<br>
+      ${v.installed?'':`<button class="btn go" onclick="api('/api/ext/${k}/install',{}).then(()=>renderCtl())">⬇ Install</button>`}
+      ${k=='mirofish'&&v.installed?(v.running?`<button class="btn" onclick="api('/api/ext/mirofish/stop',{}).then(()=>renderCtl())">■ Stop</button> <a href="http://localhost:3000" target="_blank">Open</a>`:`<button class="btn go" onclick="api('/api/ext/mirofish/start',{}).then(r=>{$('caption').textContent=r.msg;renderCtl()})">▶ Start</button>`):''}
+      <br><small style="color:var(--mut)">${ex[k]}</small></div>`).join('')+
+    '<p style="color:var(--mut)">Eigulo alada process e cholay (data/ext/). Install e internet + kichu minute lage. HyperFrames: Node 22+ ar FFmpeg lage. Telemetry bondho kora ache.</p>';
+    if(Object.values(x).some(v=>v.job.status=='running'))setTimeout(()=>{if(ctabId=='x'&&$('dlgCtl').open)renderCtl()},3000);return}
   if(ctabId=='s'){const v=await api('/api/voice/status'),dot=ok=>ok?'<b style="color:var(--ok)">● ready</b>':'<b style="color:var(--bad)">● nai</b>';
     el.innerHTML=`<h3>Voice setup</h3>
     <div class="row"><span>Shunbe (speech-to-text, free local Whisper)</span>${dot(v.stt.whisper)}</div>

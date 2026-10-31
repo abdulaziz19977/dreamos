@@ -1,0 +1,63 @@
+import subprocess, pytest
+from app import db, perms, agent, providers, ext
+
+
+def test_detect_new_intents():
+    d = agent.detect("video banao: Academy er 15 sec reel intro, landscape")
+    assert d[0] == "hvideo" and d[2] == "landscape" and d[3] == 15
+    assert agent.detect("make video: promo")[2] == "portrait"
+    assert agent.detect("analyze nvda") == ("trading", "nvda", None)
+    assert agent.detect("stock analyze AAPL 2026-10-01") == ("trading", "AAPL", "2026-10-01")
+    assert (agent.detect("analyze my sales report please") or ("none",))[0] != "trading"
+
+
+@pytest.fixture
+def setup(monkeypatch, tmp_path):
+    monkeypatch.setattr(ext, "EXT", tmp_path)
+    monkeypatch.setattr(ext, "dir_of", lambda n: tmp_path / n)
+    perms.grant("shell.run", "always")
+    db.set_setting("key_gemini", "K")
+    yield tmp_path
+
+
+def test_make_video_flow(setup, monkeypatch):
+    (setup / "hyperframes" / "repo" / "skills").mkdir(parents=True)
+    calls = []
+    def fake_run(cmd, cwd=None, env=None, timeout=0):
+        calls.append(cmd if isinstance(cmd, str) else " ".join(cmd))
+        c = cmd if isinstance(cmd, str) else " ".join(cmd)
+        if " init " in c:
+            p = setup / "videos" / ("vid_" + RID); p.mkdir(parents=True, exist_ok=True); (p / "index.html").write_text("<!doctype html><html></html>")
+        if " render " in c:
+            (setup / "videos" / ("vid_" + RID) / "out.mp4").write_bytes(b"x" * 2048)
+        return subprocess.CompletedProcess(c, 0, "", "")
+    monkeypatch.setattr(ext, "_run", fake_run)
+    monkeypatch.setattr(providers, "call", lambda p, s, m, w=0: ("```html\n<!doctype html><html><body>hi</body></html>\n```", 5, 5))
+    run = agent.Run(1, "video banao: x")
+    global RID; RID = run.id
+    res = ext.make_video(run, "test", "portrait", 5)
+    assert "Video ready" in res and "[[file:video_" in res
+    assert any("check" in c for c in calls) and any("render" in c for c in calls)
+    assert (db.DATA / "exports" / f"video_{run.id}.mp4").exists()
+
+
+def test_trading_requires_install_and_never_trades(setup, monkeypatch):
+    run = agent.Run(1, "analyze NVDA")
+    assert "install" in ext.analyze(run, "NVDA").lower()
+    (setup / "tradingagents" / "venv").mkdir(parents=True); (setup / "tradingagents" / "repo").mkdir(); (setup / "tradingagents" / ".ok").write_text("1")
+    seen = {}
+    def fake_run(cmd, cwd=None, env=None, timeout=0):
+        seen["env"] = env; return subprocess.CompletedProcess(cmd, 0, "log\n<<DECISION>>\nHOLD", "")
+    monkeypatch.setattr(ext, "_run", fake_run)
+    out = ext.analyze(run, "nvda", "2026-10-01")
+    assert "HOLD" in out and "financial advice" in out and seen["env"]["TRADINGAGENTS_LLM_PROVIDER"] == "google"
+    assert "Ticker" in ext.analyze(run, "NV;rm -rf")
+
+
+def test_ext_api_status_admin_only():
+    from fastapi.testclient import TestClient
+    from app import main
+    c = TestClient(main.app); c.headers["x-token"] = (db.DATA / ".token").read_text().strip()
+    st = c.get("/api/ext/status").json()
+    assert set(st) == {"hyperframes", "tradingagents", "mirofish"}
+    assert c.post("/api/ext/nope/install").status_code == 404
