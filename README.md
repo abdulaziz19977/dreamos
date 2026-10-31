@@ -93,3 +93,6 @@ Control center > **Extensions** > Install. They run as separate processes in `da
 - **HyperFrames** (Apache-2.0, needs Node 22+ and FFmpeg): chat `video banao: <brief>, portrait|landscape|square, 15 sec` -> AI writes HTML, HyperFrames renders MP4 (download button in chat). Telemetry disabled.
 - **TradingAgents** (Apache-2.0, Python 3.11+): chat `analyze NVDA` (optional date `2026-10-01`) -> multi-agent analysis using your existing Claude/GPT/Gemini/Ollama. **Research only; DreamOS never places trades.**
 - **MiroFish** (AGPL-3.0, Node + uv): Start/Stop button, UI at http://localhost:3000. Needs a GPT or Gemini key plus a free Zep key (`key_zep` setting).
+
+## Free services finder
+Chat: `free: email sending` / `free: postgres database` / `free: uptime monitoring` -> searches an offline copy of free-for-dev (CC BY 4.0, 1300+ services) and the AI picks the best fits with limits.

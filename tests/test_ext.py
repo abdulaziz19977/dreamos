@@ -61,3 +61,15 @@ def test_ext_api_status_admin_only():
     st = c.get("/api/ext/status").json()
     assert set(st) == {"hyperframes", "tradingagents", "mirofish"}
     assert c.post("/api/ext/nope/install").status_code == 404
+
+
+def test_freedev_search_and_intent(monkeypatch):
+    from app.tools import freedev
+    assert len(freedev.load()) > 500
+    assert any("brevo" in h["name"].lower() or "mailjet" in h["name"].lower() for h in freedev.search("email", 40))
+    assert agent.detect("free: postgres database") == ("freedev", "postgres database")
+    db.set_setting("key_gemini", "K")
+    seen = {}
+    monkeypatch.setattr(providers, "call", lambda p, s, m, w=0: (seen.setdefault("ctx", m[0]["content"]) and "PICK", 1, 1))
+    out = agent.flow_freedev(agent.Run(1, "x"), "email sending")
+    assert out.startswith("PICK") and "Candidates:" in seen["ctx"] and "CC BY" in out
