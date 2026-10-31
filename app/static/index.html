@@ -340,12 +340,24 @@ async function renderCtl(){
     <p style="color:var(--mut);margin-top:8px">Operator chat/run korte pare, kintu Settings, permission grant, key, backup dekhte pare na. Permission lagle tomar kache (ei panel + ntfy push) approve er jonno ashe.</p>`;return}
   if(ctabId=='r'){const rs=await api('/api/runs');el.innerHTML='<h3>Run history</h3>'+(rs.length?rs.map(r=>`<div class="row"><span>${r.status=='done'?'✅':r.status=='error'?'❌':'⏳'} <b>${esc(r.user)}</b> · ${esc(r.text.slice(0,80))}<br><small style="color:var(--mut);white-space:pre-wrap">${esc((r.result||'').slice(0,160))}</small></span><small style="color:var(--mut)">${T(r.ts)}</small></div>`).join(''):'<div style="color:var(--mut)">Kono run nai.</div>');return}
   if(ctabId=='l'){const l=await api('/api/logs');el.innerHTML='<h3>Server log (last 300)</h3><pre style="white-space:pre-wrap;font-size:11px;max-height:50vh;overflow:auto;background:#050914;padding:8px;border-radius:8px">'+esc(l.log||'(khali — kono error nai)')+'</pre>';return}
-  if(ctabId=='o'){const o=await api('/api/ollama/status');
+  if(ctabId=='o'){const o=await api('/api/ollama/status'),L=await api('/api/learn/status');
     el.innerHTML='<h3>Local AI (Ollama) '+(o.running?'<b style="color:var(--ok)">● running</b>':'<b style="color:var(--bad)">● off</b>')+'</h3>'+(o.running?'':`<p style="color:var(--mut)">${esc(o.error)}</p>`)+
     `<p style="color:var(--mut)">Default: <b>${esc(o.default)}</b> ${o.enabled?'(on)':'(off)'} · Vision: <b>${esc(o.vision||'-')}</b></p>`+
     o.models.map(m=>`<div class="row"><span>${esc(m.name)} <small style="color:var(--mut)">${m.gb} GB</small></span><span><button class="btn go" onclick="olDef('${m.name}',0)">Default</button> <button class="btn" onclick="olDef('${m.name}',1)">Vision</button></span></div>`).join('')+
     '<h3 style="margin-top:12px">Download (free)</h3>'+o.catalog.map(m=>{const p=o.pulls[m.name];return `<div class="row"><span>${esc(m.name)}<br><small style="color:var(--mut)">${esc(m.note)}</small></span><span>${p&&p.status!='done'&&p.status!='error'?p.pct+'%':`<button class="btn" onclick="olPull('${m.name}')">${p&&p.status=='done'?'✓ done':'Pull'}</button>`}</span></div>`}).join('')+
-    `<input id="ol_m" placeholder="onno model nam (e.g. mistral:7b)" style="width:100%;margin-top:8px"><div style="margin-top:6px"><button class="btn go" onclick="olPull($('ol_m').value)">Pull</button></div>`;
+    `<input id="ol_m" placeholder="onno model nam (e.g. mistral:7b)" style="width:100%;margin-top:8px"><div style="margin-top:6px"><button class="btn go" onclick="olPull($('ol_m').value)">Pull</button></div>
+    <hr style="border-color:var(--line);margin:12px 0"><h3>Local server type</h3>
+    <select id="lk" onchange="setKind(this.value)" style="width:100%;background:#050914;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px"><option value="ollama" ${o.kind=='ollama'?'selected':''}>Ollama (default, :11434)</option><option value="openai" ${o.kind=='openai'?'selected':''}>OpenAI-compatible: LM Studio / llama.cpp / vLLM / Jan</option></select>
+    <p style="color:var(--mut)">Onno server hole host o dao (e.g. http://127.0.0.1:1234 for LM Studio): <input id="lh" placeholder="http://127.0.0.1:1234" style="width:100%;margin-top:4px"><button class="btn" style="margin-top:4px" onclick="setHost()">Save host</button></p>
+    <hr style="border-color:var(--line);margin:12px 0"><h3>🧠 Self-learning</h3>
+    <div class="row"><span>Auto-memory (nijei kaj-er fact/preference mone rakhe)</span><button class="btn ${L.auto_learn?'go':''}" onclick="setLearn(${L.auto_learn?0:1})">${L.auto_learn?'ON':'OFF'}</button></div>
+    <div class="row"><span>Smart recall (meaning diye memory khuje) <small style="color:var(--mut)">model: ${esc(L.embed_model)}</small></span><b style="color:${L.embeddings_on?'var(--ok)':'var(--bad)'}">${L.embeddings_on?'● on':'● off — nomic-embed-text pull koro'}</b></div>
+    <div class="row"><span>Auto-learned fact</span><b>${L.learned}</b></div>
+    <div class="row"><span>👍 training data</span><b>${L.pairs} / ${L.threshold} ${L.ready?'<span style="color:var(--ok)">ready</span>':''}</b></div>
+    <p style="color:var(--mut)">👍 deya answer gulo prompt e example hishebe nijei jay (instant learning). ${L.threshold}+ hole nijer model train korar kit nao:</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn go" onclick="dlKit()">Training kit (zip) download</button></div>
+    <p style="color:var(--mut)">Train (GPU PC te): <code>python train_lora.py</code> → <code>ollama create dreamos-me -f Modelfile</code>. Tarpor:</p>
+    <input id="tm" placeholder="trained model nam (e.g. dreamos-me)" value="${esc(L.trained_model||'')}" style="width:100%"><div style="margin-top:6px"><button class="btn go" onclick="regModel()">Register & default koro</button></div>`;
     if(Object.values(o.pulls).some(p=>p.status!='done'&&p.status!='error'))setTimeout(()=>{if(ctabId=='o'&&$('dlgCtl').open)renderCtl()},2500);return}
   if(ctabId=='p'){
     el.innerHTML='<h3>Active permissions</h3>'+(c.grants.length?c.grants.map(g=>`<div class="row"><span>${esc(g.label)}<br><small style="color:var(--mut)">${esc(g.level)}${g.target?' · '+esc(g.target):''}</small></span><button class="btn no" onclick="revokeG(${g.id})">Revoke</button></div>`).join(''):'<div style="color:var(--mut)">Kono permission deya nai.</div>')+
@@ -377,6 +389,11 @@ async function addUser(){const r=await api('/api/users',{name:$('u_n').value,wor
   $('u_out').innerHTML='<b>'+esc(r.name)+'</b> er token (ekbarই dekhabe, ekhoni pathao): <code style="color:var(--ok)">'+esc(r.token)+'</code>';}
 async function delUser(id){if(confirm('Delete?')){await api('/api/users/'+id,null,'DELETE');renderCtl()}}
 async function resetTok(id){const r=await api('/api/users/'+id,{reset_token:1});alert('Notun token: '+r.token)}
+async function setKind(v){await api('/api/settings',{local_kind:v});renderCtl()}
+async function setHost(){const v=$('lh').value.trim();if(v){await api('/api/settings',{local_host:v});renderCtl()}}
+async function setLearn(v){await api('/api/settings',{auto_learn:String(v)});renderCtl()}
+async function dlKit(){const r=await fetch('/api/learn/kit',{headers:{'x-token':TOKEN}});const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='dreamos-training-kit.zip';a.click()}
+async function regModel(){const r=await api('/api/learn/register',{name:$('tm').value});alert(r.model?'Registered: '+r.model:(r.detail||'fail'));renderCtl()}
 async function olPull(m){m=m.trim();if(!m)return;await api('/api/ollama/pull',{model:m});renderCtl()}
 async function olDef(m,v){await api('/api/ollama/default',{model:m,vision:!!v});renderCtl()}
 async function revokeG(id){await api('/api/grants/'+id,null,'DELETE');CT=await api('/api/control');renderCtl()}

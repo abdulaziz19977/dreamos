@@ -57,6 +57,10 @@ DEFAULT_WORKSPACES = [
 def init():
     with _lock, conn() as c:
         c.executescript(SCHEMA)
+        try:
+            c.execute("ALTER TABLE memories ADD COLUMN emb TEXT")  # semantic-recall vector (JSON), filled lazily
+        except Exception:
+            pass
         if c.execute("SELECT COUNT(*) FROM workspaces").fetchone()[0] == 0:
             for n, v, r, b in DEFAULT_WORKSPACES:
                 c.execute("INSERT INTO workspaces(name,brand_voice,rules,monthly_budget,created) VALUES(?,?,?,?,?)",

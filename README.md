@@ -65,3 +65,11 @@ New-client flow now creates campaign → ad set → image upload → creative �
 
 ## Tests
 `pip install -r requirements-dev.txt && python -m pytest -q tests`
+
+## Local models & self-learning
+- **Control center → Local AI**: Ollama models (Llama, Qwen, Gemma, Phi, DeepSeek, Mistral, vision + embedding models) pull/default, or switch server type to OpenAI-compatible (LM Studio, llama.cpp, vLLM, Jan).
+- **Self-learning** (all optional, all local-friendly):
+  1. *Auto-memory* (`auto_learn`): facts/preferences YOU state are saved automatically (dedup'd; never learned from web pages or tool output).
+  2. *Smart recall*: memories found by meaning with `nomic-embed-text` (falls back to keywords).
+  3. *Learned examples*: your 👍 answers for the same kind of task are shown to the model as examples.
+  4. *Own model*: download the training kit (👍 dataset + Unsloth LoRA script + Modelfile), train on your GPU, then **Register** it — the router then prefers it where your ratings show it is good.

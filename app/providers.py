@@ -102,6 +102,15 @@ def call(p, system, messages, ws_id=0):
         text = "".join(pt.get("text", "") for pt in d["candidates"][0]["content"]["parts"])
         u = d.get("usageMetadata", {})
         return text, u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0)
+    if p == "local" and db.get_setting("local_kind", "ollama") == "openai":
+        # LM Studio (:1234), llama.cpp server (:8080), vLLM (:8000), Jan ... any OpenAI-compatible local server
+        host = db.get_setting("local_host", "http://127.0.0.1:1234").rstrip("/")
+        r = httpx.post(host + "/v1/chat/completions", timeout=300,
+                       json={"model": name, "messages": [{"role": "system", "content": system}] + [_openai_msg(m) for m in messages]})
+        r.raise_for_status()
+        d = r.json()
+        u = d.get("usage", {})
+        return d["choices"][0]["message"]["content"], u.get("prompt_tokens", 0), u.get("completion_tokens", 0)
     if p == "local":
         host = db.get_setting("local_host", "http://127.0.0.1:11434")
         r = httpx.post(host + "/api/chat", timeout=300, json={

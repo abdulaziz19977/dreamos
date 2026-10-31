@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import hashlib
-from . import db, providers, router, agent, perms
+from . import db, providers, router, agent, perms, learn
 from .log import log, tail
 
 BASE = Path(__file__).resolve().parent
@@ -28,7 +28,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/approval", "/api/workspace")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/approval", "/api/workspace")
 
 
 def hash_tok(t):
@@ -96,6 +96,10 @@ def stop_words(t):
 
 
 def relevant_memories(ws_id, text, limit=6):
+    return learn.recall(ws_id, text, limit)
+
+
+def _old_relevant_memories(ws_id, text, limit=6):
     words = stop_words(text)
     rows = db.q("SELECT * FROM memories WHERE ws_id=? OR ws_id=0 ORDER BY ts DESC LIMIT 300", (ws_id,))
     scored = []
@@ -210,6 +214,9 @@ async def chat(req: Request):
               "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use.\n")
     if mems:
         system += "Relevant memory:\n" + "\n".join("- " + r["text"] for r in mems)
+    ex = learn.examples(ws_id, task, text)
+    if ex:
+        system += "\n" + ex
 
     hist = db.q("SELECT role, content FROM messages WHERE ws_id=? AND role IN ('user','assistant') ORDER BY id DESC LIMIT 11", (ws_id,))[::-1]
     msgs = [{"role": h["role"], "content": h["content"]} for h in hist][-10:]
@@ -239,6 +246,8 @@ async def chat(req: Request):
         db.x("INSERT OR REPLACE INTO cache(hash,response,model,ts) VALUES(?,?,?,?)", (ck, reply, provider, time.time()))
     mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,cost,ts) VALUES(?,?,?,?,?,?,?)",
                (ws_id, "assistant", reply, provider, task, cost, time.time()))
+    if not imgs:
+        learn.learn_async(ws_id, text, agent.llm)
     return {"id": mid, "reply": reply, "model": provider, "task_type": task, "why": why, "cost": round(cost, 5)}
 
 
@@ -285,7 +294,7 @@ async def settings(req: Request):
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini"}
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:
@@ -538,6 +547,26 @@ async def ollama_default(req: Request):
 async def ollama_delete(req: Request):
     from .tools import ollama
     return {"ok": ollama.delete((await req.json())["model"])}
+
+
+@app.get("/api/learn/status")
+def learn_status():
+    return learn.status()
+
+
+@app.get("/api/learn/kit")
+def learn_kit():
+    from fastapi.responses import Response
+    return Response(learn.kit_zip(), media_type="application/zip", headers={"Content-Disposition": "attachment; filename=dreamos-training-kit.zip"})
+
+
+@app.post("/api/learn/register")
+async def learn_register(req: Request):
+    d = await req.json()
+    try:
+        return {"ok": True, "model": learn.register(d.get("name", "").strip(), d.get("modelfile") or None)}
+    except Exception as e:
+        raise HTTPException(400, f"Register fail: {e}")
 
 
 @app.get("/manifest.webmanifest")
