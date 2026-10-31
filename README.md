@@ -82,3 +82,8 @@ New-client flow now creates campaign → ad set → image upload → creative �
 
 ## Windows laptop
 Download the repo ZIP (or `dreamos-windows.zip`), extract, double-click **install-windows.bat**. It sets up Python venv, packages, Chromium, auto-start at login and prints the access token. Laptop mode listens on 127.0.0.1 only; for phone access set `DREAMOS_HOST=0.0.0.0` in start-windows.bat (+ Tailscale). Not tested on a real Windows machine yet.
+
+## Voice (natural speech + works when browser mic fails)
+- Output: free Microsoft neural voices via `edge-tts` (Bangla Nabanita, Arabic, Hindi, English) – much more natural than browser voices. Falls back to the best browser voice.
+- Input: browser recognizer first; if it errors (common on Linux Chromium) it records audio and sends it to `/api/stt` (local faster-whisper, else Gemini/OpenAI key).
+- Control center > **Voice setup** > "Free voice install" (one click; first run downloads Whisper model ~0.5GB). Needs mic permission in the browser.

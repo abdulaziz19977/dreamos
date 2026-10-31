@@ -134,7 +134,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
 </dialog>
 
 <dialog id="dlgCtl" style="width:min(680px,94vw);max-height:88vh;overflow-y:auto;overflow-x:hidden"><h3>Control center</h3>
-  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('c',this)">Connectors</button><button class="btn" onclick="ctab('o',this)">Local AI</button></div>
+  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('c',this)">Connectors</button><button class="btn" onclick="ctab('o',this)">Local AI</button><button class="btn" onclick="ctab('s',this)">Voice setup</button></div>
   <div class="ctl" id="ctl"></div>
   <div style="text-align:right;margin-top:10px"><button class="btn" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script>
@@ -185,7 +185,7 @@ async function send(text){
   setMode('thinking');$('caption').textContent='…';
   $('log').insertAdjacentHTML('beforeend',bubble({role:'user',content:text}));$('log').scrollTop=1e9;
   try{
-    const r=await api('/api/chat',{ws:WS,text,images:imgs});
+    const vm=fromMic;fromMic=false;const r=await api('/api/chat',{ws:WS,text,images:imgs,voice:vm,lang:$('lang').value});
     if(r.run_id){trackRun(r.run_id,r.suggest_workflow,text);return}
     $('caption').textContent=r.reply.length>260?r.reply.slice(0,260)+'…':r.reply;
     $('status').textContent=(r.model+' · '+r.task_type).toUpperCase();
@@ -209,20 +209,71 @@ async function saveWs(){await api('/api/workspace/'+WS,{brand_voice:$('w_v').val
 async function newWs(){const n=prompt('Notun client/workspace er nam:');if(n){const r=await api('/api/workspace',{name:n});if(r.id){WS=r.id;$('dlgWs').close();refresh()}}}
 
 // ---------- voice ----------
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
-function toggleMic(){
-  if(!SR){alert('Ei browser e voice input nai. Chrome/Edge use koro.');return}
-  if(rec){rec.stop();return}
-  rec=new SR();rec.lang=$('lang').value;rec.interimResults=true;
-  rec.onstart=()=>{$('mic').classList.add('rec');setMode('listening');$('caption').textContent='Shunchi…'};
-  rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('inp').value=t;if(e.results[e.results.length-1].isFinal){rec.stop();send(t)}};
-  rec.onend=()=>{$('mic').classList.remove('rec');rec=null;if(mode=='listening')setMode('idle')};
-  rec.onerror=()=>{};rec.start();
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,mrec=null,curAudio=null,fromMic=false;
+const safe=f=>{try{return f()}catch(e){return null}};
+// Listen once. Uses the browser recognizer when it works, otherwise records audio and sends it to the server (/api/stt).
+function listenOnce({onText,onStart,onEnd,onInterim}){
+  const useBrowser=SR&&safe(()=>localStorage.srBad)!='1';
+  const fail=m=>{$('caption').textContent='🎙 '+m};
+  const viaServer=async()=>{
+    let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+    catch(e){fail('Mic permission paini. Browser address bar er 🔒 e Microphone Allow koro, abar chapo.');onEnd&&onEnd();return}
+    const chunks=[];const mr=new MediaRecorder(stream);mrec=mr;
+    const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(stream).connect(an);
+    const buf=new Uint8Array(an.fftSize);let talked=false,quiet=0,t0=Date.now(),iv;
+    mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+    mr.onstop=async()=>{clearInterval(iv);stream.getTracks().forEach(t=>t.stop());ac.close();mrec=null;
+      if(!talked){fail('Kono kotha shunte pelam na — mic er kache boro kore bolo.');onEnd&&onEnd();return}
+      $('caption').textContent='Bujhchi…';
+      try{const r=await fetch('/api/stt?lang='+encodeURIComponent($('lang').value)+'&ws='+WS,{method:'POST',headers:{'x-token':TOKEN},body:new Blob(chunks,{type:mr.mimeType||'audio/webm'})});
+        const j=await r.json();if(!r.ok)throw new Error(j.detail||r.status);
+        if(j.text){onText(j.text)}else fail('Bujhte parlam na, abar bolo.')}
+      catch(e){fail(e.message+' — Control center > Voice setup dekho.')}
+      onEnd&&onEnd()};
+    mr.start();onStart&&onStart();
+    iv=setInterval(()=>{an.getByteTimeDomainData(buf);let m=0;for(const v of buf)m=Math.max(m,Math.abs(v-128));
+      if(m>14){talked=true;quiet=0}else if(talked)quiet++;
+      if((talked&&quiet>14)||Date.now()-t0>25000)mr.stop()},100);
+  };
+  if(!useBrowser)return viaServer();
+  const r=new SR();rec=r;r.lang=$('lang').value;r.interimResults=true;let got=false;
+  r.onstart=()=>onStart&&onStart();
+  r.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript;onInterim&&onInterim(t);if(e.results[e.results.length-1].isFinal){got=true;onText(t)}};
+  r.onerror=e=>{
+    if(['network','service-not-allowed','language-not-supported'].includes(e.error)){safe(()=>localStorage.srBad='1');rec=null;fail('Browser er mic recognition kaj korche na, server mode e jacchi…');viaServer();return}
+    if(e.error=='not-allowed')fail('Mic permission paini. 🔒 e Microphone Allow koro.');
+    else if(e.error=='no-speech'){}else fail('Mic error: '+e.error)};
+  r.onend=()=>{if(rec===r){rec=null;onEnd&&onEnd()}};
+  try{r.start()}catch(e){rec=null;safe(()=>localStorage.srBad='1');viaServer()}
 }
-function speak(t){
-  if(!$('tts').checked||!window.speechSynthesis){setMode('idle');return}
-  const u=new SpeechSynthesisUtterance(t.slice(0,600));u.lang=$('lang').value;
-  u.onstart=()=>setMode('speaking');u.onend=()=>setMode('idle');speechSynthesis.cancel();speechSynthesis.speak(u);
+function toggleMic(){
+  if(curAudio){curAudio.pause();curAudio=null}safe(()=>speechSynthesis.cancel());
+  if(rec){rec.stop();return}
+  if(mrec){mrec.stop();return}
+  listenOnce({onStart:()=>{$('mic').classList.add('rec');setMode('listening');$('caption').textContent='Shunchi…'},
+    onInterim:t=>{$('inp').value=t},
+    onText:t=>{$('inp').value=t;fromMic=true;send(t)},
+    onEnd:()=>{$('mic').classList.remove('rec');if(mode=='listening')setMode('idle')}});
+}
+let voices=[];safe(()=>{speechSynthesis.onvoiceschanged=()=>{voices=speechSynthesis.getVoices()};voices=speechSynthesis.getVoices()});
+function browserSpeak(t,done){
+  if(!window.speechSynthesis){done&&done();return}
+  const L=$('lang').value,u=new SpeechSynthesisUtterance(t);u.lang=L;
+  const vs=voices.filter(v=>v.lang.replace('_','-').toLowerCase().startsWith(L.slice(0,2).toLowerCase()));
+  const v=vs.find(v=>/natural|neural|online|google/i.test(v.name))||vs[0];if(v)u.voice=v;
+  u.rate=.97;u.onstart=()=>setMode('speaking');u.onend=u.onerror=()=>{setMode('idle');done&&done()};speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+// Natural voice from the server (edge neural voices); falls back to the best browser voice.
+async function speak(t,done){
+  if(!$('tts').checked){setMode('idle');done&&done();return}
+  t=t.replace(/```[\s\S]*?```/g,' ').replace(/[*#`_>|]/g,'').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim().slice(0,700);
+  if(!t){setMode('idle');return}
+  try{
+    const r=await fetch('/api/tts',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({text:t,lang:$('lang').value,ws:WS})});
+    if(!r.ok)throw 0;
+    const a=new Audio(URL.createObjectURL(await r.blob()));curAudio=a;
+    a.onplay=()=>setMode('speaking');a.onended=a.onerror=()=>{curAudio=null;setMode('idle');done&&done()};await a.play();
+  }catch(e){browserSpeak(t,done)}
 }
 function setMode(m){mode=m;if(m=='idle')$('status').textContent='STANDBY';if(m=='listening')$('status').textContent='LISTENING';if(m=='thinking')$('status').textContent='THINKING';if(m=='speaking')$('status').textContent='SPEAKING'}
 
@@ -308,25 +359,23 @@ async function decideRun(allow,level,via,transcript){
   return r;
 }
 async function sendAns(){const v=$('ai').value;await api('/api/run/'+RUN+'/answer',{text:v});$('runAct').innerHTML=''}
-function dictate(){if(!SR){alert('Chrome/Edge lagbe');return}const r=new SR();r.lang=$('lang').value;r.onresult=e=>{$('ai').value=e.results[0][0].transcript};r.start()}
+function dictate(){listenOnce({onText:t=>{$('ai').value=t}})}
 async function loginReady(){await api('/api/run/'+RUN+'/ready',{});$('runAct').innerHTML=''}
-function stopPerm(){try{permRec&&permRec.stop()}catch(e){}permRec=null}
+function stopPerm(){safe(()=>rec&&rec.stop());safe(()=>mrec&&mrec.stop());permRec=null}
 function listenDecision(){
-  if(!SR||!RUN||permRec||speechSynthesis.speaking){if(RUN&&SR&&!permRec)setTimeout(listenDecision,1200);return}
-  const r=new SR();permRec=r;r.lang=$('lang').value;r.interimResults=false;
-  r.onresult=async e=>{
-    const t=e.results[0][0].transcript, low=t.toLowerCase();
+  const busy=curAudio||safe(()=>speechSynthesis.speaking);
+  if(!RUN||permRec||busy){if(RUN&&!permRec)setTimeout(listenDecision,1200);return}
+  permRec=true;
+  const decide=async t=>{const low=t.toLowerCase();
     const yes=/\b(allow|approve|yes|ok|okay|accept|ha|haan|han|hya|done|login hoye gese|logged in|peyechi|ready|access)\b|হ্যাঁ|হা|অনুমতি|দিলাম|ঠিক আছে|হয়ে গেছে/.test(low);
     const no=/\b(deny|reject|no|na|nai|cancel|stop)\b|না|নাই|বন্ধ/.test(low);
     const st=$('runSt').textContent;
     if(st=='NEEDS_LOGIN'){if(yes)loginReady();return}
     if(yes&&!no){const lvl=/\balways\b|সবসময়/.test(low)?'always':/\b(12|hours?|session)\b|ঘণ্টা/.test(low)?'session':'once';await decideRun(true,lvl,'voice',t)}
-    else if(no)await decideRun(false,'once','voice',t);
-  };
-  r.onend=()=>{permRec=null;if(RUN&&['NEEDS_PERMISSION','NEEDS_LOGIN'].includes($('runSt').textContent))setTimeout(listenDecision,600)};
-  r.onerror=()=>{permRec=null};try{r.start()}catch(e){permRec=null}
+    else if(no)await decideRun(false,'once','voice',t)};
+  listenOnce({onText:decide,onEnd:()=>{permRec=null;if(RUN&&['NEEDS_PERMISSION','NEEDS_LOGIN'].includes($('runSt').textContent))setTimeout(listenDecision,900)}});
 }
-function speakShort(t){if(!$('tts').checked||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang=$('lang').value;speechSynthesis.speak(u)}
+function speakShort(t){speak(t)}
 
 // ================= control center =================
 let CT=null,ctabId='p';
@@ -347,6 +396,16 @@ async function renderCtl(){
     <label><input type="checkbox" id="cn_w" checked> Sudhu ei workspace er jonno (${esc(S.workspaces.find(w=>w.id==WS).name)})</label>
     <div style="margin-top:6px"><button class="btn go" onclick="addConn()">Save</button></div><p id="cn_note" style="color:var(--mut)"></p>
     <p style="color:var(--mut)">Key gulo shudhu ei PC te thake, AI k kokhono dekhano hoy na. Read (data ana) e ekbar permission; kichu bodlate (POST/PUT/DELETE) protibar high-risk permission. 'Publish/ENABLED/live' payload block — DreamOS shudhu draft/PAUSED banay.</p>`;cnFields();return}
+  if(ctabId=='s'){const v=await api('/api/voice/status'),dot=ok=>ok?'<b style="color:var(--ok)">● ready</b>':'<b style="color:var(--bad)">● nai</b>';
+    el.innerHTML=`<h3>Voice setup</h3>
+    <div class="row"><span>Shunbe (speech-to-text, free local Whisper)</span>${dot(v.stt.whisper)}</div>
+    <div class="row"><span>Kotha bolbe (natural neural voice)</span>${dot(v.tts.edge)}</div>
+    <div class="row"><span>Cloud STT: Gemini ${v.stt.gemini?'✅':'—'} · OpenAI ${v.stt.openai?'✅':'—'}</span><small style="color:var(--mut)">key thakle auto fallback</small></div>
+    <p style="color:var(--mut)">Install status: ${esc(v.install.status)} ${esc(v.install.log||'')}</p>
+    <button class="btn go" onclick="api('/api/voice/install',{}).then(()=>renderCtl())">⬇ Free voice install (edge-tts + Whisper)</button>
+    <button class="btn" onclick="speak('Assalamu alaikum, ami DreamOS. Ekhon ami shundor kore kotha bolte pari.')">🔊 Voice test</button>
+    <button class="btn" onclick="safe(()=>localStorage.removeItem('srBad'));$('caption').textContent='Browser mic abar try hobe'">Browser mic reset</button>
+    <p style="color:var(--mut)">Prothom bar Whisper model (~0.5GB) download hoy, kichu minute lage. Install shesh hole kono restart lage na. Model: ${esc(v.stt.model)} — baro/choto korte Settings e whisper_model (tiny/base/small/medium).</p>`;return}
   if(ctabId=='o'){const o=await api('/api/ollama/status'),L=await api('/api/learn/status');
     el.innerHTML='<h3>Local AI (Ollama) '+(o.running?'<b style="color:var(--ok)">● running</b>':'<b style="color:var(--bad)">● off</b>')+'</h3>'+(o.running?'':`<p style="color:var(--mut)">${esc(o.error)}</p>`)+
     `<p style="color:var(--mut)">Default: <b>${esc(o.default)}</b> ${o.enabled?'(on)':'(off)'} · Vision: <b>${esc(o.vision||'-')}</b></p>`+

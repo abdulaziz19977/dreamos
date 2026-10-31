@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import hashlib
-from . import db, providers, router, agent, perms, learn
+from . import db, providers, router, agent, perms, learn, voice
 from .tools import connect
 from .log import log, tail
 
@@ -29,7 +29,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/approval", "/api/workspace")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/approval", "/api/workspace")
 
 
 def hash_tok(t):
@@ -215,6 +215,10 @@ async def chat(req: Request):
               "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use.\n")
     if mems:
         system += "Relevant memory:\n" + "\n".join("- " + r["text"] for r in mems)
+    if d.get("voice"):
+        system += ("\nThe user spoke this by voice and your answer will be READ ALOUD. Reply in short natural spoken sentences (max ~4), no markdown, no lists, "
+                   "no emojis, no URLs. " + ("Write in natural spoken Bangla script (বাংলা), not Latin letters." if str(d.get("lang", "")).startswith("bn") else
+                   "Use the user's language.") + "\n")
     ex = learn.examples(ws_id, task, text)
     if ex:
         system += "\n" + ex
@@ -295,7 +299,7 @@ async def settings(req: Request):
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini"}
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "stt_engine", "tts_engine", "tts_rate", "whisper_model"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:
@@ -589,6 +593,44 @@ async def connectors_add(req: Request):
 def connectors_del(cid: int):
     db.x("DELETE FROM connectors WHERE id=?", (cid,))
     return {"ok": True}
+
+
+@app.get("/api/voice/status")
+def voice_status():
+    return voice.status()
+
+
+@app.post("/api/voice/install")
+def voice_install():
+    return {"started": voice.install_async()}
+
+
+@app.post("/api/stt")
+async def stt(req: Request, lang: str = "en-US", ws: int = 1):
+    from starlette.concurrency import run_in_threadpool
+    audio = await req.body()
+    if len(audio) < 800:
+        return {"text": "", "engine": "", "note": "audio onek chhoto"}
+    if len(audio) > 12_000_000:
+        raise HTTPException(413, "audio onek boro")
+    try:
+        text, eng = await run_in_threadpool(voice.transcribe, audio, lang, ws)
+    except Exception as e:
+        log.warning("stt failed: %s", e)
+        raise HTTPException(503, str(e))
+    return {"text": text, "engine": eng}
+
+
+@app.post("/api/tts")
+async def tts(req: Request):
+    from fastapi.responses import Response
+    from starlette.concurrency import run_in_threadpool
+    d = await req.json()
+    try:
+        data, eng = await run_in_threadpool(voice.synth, d.get("text", ""), d.get("lang", "en-US"), int(d.get("ws", 1)))
+    except Exception as e:
+        raise HTTPException(501, str(e))
+    return Response(data, media_type="audio/mpeg")
 
 
 @app.get("/manifest.webmanifest")
