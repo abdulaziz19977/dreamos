@@ -79,3 +79,6 @@ New-client flow now creates campaign → ad set → image upload → creative �
 - Software with no API: the planner drives it through the logged-in browser (you log in yourself).
 - `seo audit https://site.com` → on-page audit (title/meta/H1/alt/canonical/schema/robots/sitemap/speed) + prioritized fix plan.
 - Websites / SaaS / plugins: `code <folder>: <instruction>` runs the Claude Code agent with a git snapshot first; `planner_steps` setting (max 40) lets the planner run longer jobs.
+
+## Windows laptop
+Download the repo ZIP (or `dreamos-windows.zip`), extract, double-click **install-windows.bat**. It sets up Python venv, packages, Chromium, auto-start at login and prints the access token. Laptop mode listens on 127.0.0.1 only; for phone access set `DREAMOS_HOST=0.0.0.0` in start-windows.bat (+ Tailscale). Not tested on a real Windows machine yet.
