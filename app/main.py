@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 import hashlib
 from . import db, providers, router, agent, perms, learn
+from .tools import connect
 from .log import log, tail
 
 BASE = Path(__file__).resolve().parent
@@ -28,7 +29,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/approval", "/api/workspace")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/approval", "/api/workspace")
 
 
 def hash_tok(t):
@@ -294,7 +295,7 @@ async def settings(req: Request):
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini"}
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:
@@ -567,6 +568,27 @@ async def learn_register(req: Request):
         return {"ok": True, "model": learn.register(d.get("name", "").strip(), d.get("modelfile") or None)}
     except Exception as e:
         raise HTTPException(400, f"Register fail: {e}")
+
+
+@app.get("/api/connectors")
+def connectors_list():
+    return {"items": [connect.public(r) for r in db.q("SELECT * FROM connectors ORDER BY ws_id, name")],
+            "presets": {k: {"label": v["label"], "base_url": v["base_url"], "fields": v["fields"], "note": v.get("note", "")} for k, v in connect.PRESETS.items()}}
+
+
+@app.post("/api/connectors")
+async def connectors_add(req: Request):
+    d = await req.json()
+    try:
+        return {"id": connect.add(int(d.get("ws", 0)), d.get("name", ""), d.get("preset", "custom"), d.get("base_url", ""), d.get("secrets") or {})}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/connectors/{cid}")
+def connectors_del(cid: int):
+    db.x("DELETE FROM connectors WHERE id=?", (cid,))
+    return {"ok": True}
 
 
 @app.get("/manifest.webmanifest")

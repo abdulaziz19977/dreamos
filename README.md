@@ -73,3 +73,9 @@ New-client flow now creates campaign → ad set → image upload → creative �
   2. *Smart recall*: memories found by meaning with `nomic-embed-text` (falls back to keywords).
   3. *Learned examples*: your 👍 answers for the same kind of task are shown to the model as examples.
   4. *Own model*: download the training kit (👍 dataset + Unsloth LoRA script + Modelfile), train on your GPU, then **Register** it — the router then prefers it where your ratings show it is good.
+
+## Any software, ads, SEO, development
+- **Connectors** (Control center → Connectors): Google Ads, Search Console, GA4, WordPress, Shopify, GitHub or any REST API. Keys stay on this PC and are never shown to the AI. Reads ask once; any change (POST/PUT/DELETE) asks high-risk approval each target; "go live" payloads (Google Ads `ENABLED`, WordPress `publish`, Shopify `published:true`) are blocked — drafts/PAUSED only.
+- Software with no API: the planner drives it through the logged-in browser (you log in yourself).
+- `seo audit https://site.com` → on-page audit (title/meta/H1/alt/canonical/schema/robots/sitemap/speed) + prioritized fix plan.
+- Websites / SaaS / plugins: `code <folder>: <instruction>` runs the Claude Code agent with a git snapshot first; `planner_steps` setting (max 40) lets the planner run longer jobs.

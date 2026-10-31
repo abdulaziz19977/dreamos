@@ -134,7 +134,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
 </dialog>
 
 <dialog id="dlgCtl" style="width:min(680px,94vw);max-height:88vh;overflow-y:auto;overflow-x:hidden"><h3>Control center</h3>
-  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('o',this)">Local AI</button></div>
+  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('c',this)">Connectors</button><button class="btn" onclick="ctab('o',this)">Local AI</button></div>
   <div class="ctl" id="ctl"></div>
   <div style="text-align:right;margin-top:10px"><button class="btn" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script>
@@ -340,6 +340,13 @@ async function renderCtl(){
     <p style="color:var(--mut);margin-top:8px">Operator chat/run korte pare, kintu Settings, permission grant, key, backup dekhte pare na. Permission lagle tomar kache (ei panel + ntfy push) approve er jonno ashe.</p>`;return}
   if(ctabId=='r'){const rs=await api('/api/runs');el.innerHTML='<h3>Run history</h3>'+(rs.length?rs.map(r=>`<div class="row"><span>${r.status=='done'?'✅':r.status=='error'?'❌':'⏳'} <b>${esc(r.user)}</b> · ${esc(r.text.slice(0,80))}<br><small style="color:var(--mut);white-space:pre-wrap">${esc((r.result||'').slice(0,160))}</small></span><small style="color:var(--mut)">${T(r.ts)}</small></div>`).join(''):'<div style="color:var(--mut)">Kono run nai.</div>');return}
   if(ctabId=='l'){const l=await api('/api/logs');el.innerHTML='<h3>Server log (last 300)</h3><pre style="white-space:pre-wrap;font-size:11px;max-height:50vh;overflow:auto;background:#050914;padding:8px;border-radius:8px">'+esc(l.log||'(khali — kono error nai)')+'</pre>';return}
+  if(ctabId=='c'){const cn=await api('/api/connectors');window.CN=cn;
+    el.innerHTML='<h3>Connected software</h3>'+(cn.items.length?cn.items.map(i=>`<div class="row"><span>${esc(i.name)} <small style="color:var(--mut)">${esc(i.preset)} · ${esc(i.base_url)} · ${i.ws_id?'workspace '+i.ws_id:'sob workspace'} · keys: ${esc(i.fields_set.join(', ')||'-')}</small></span><button class="btn no" onclick="delConn(${i.id})">✕</button></div>`).join(''):'<div style="color:var(--mut)">Kono connector nai.</div>')+
+    `<h3 style="margin-top:12px">Notun connector</h3><select id="cn_p" onchange="cnFields()" style="width:100%;background:#050914;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px">${Object.entries(cn.presets).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('')}</select>
+    <input id="cn_n" placeholder="naam (e.g. gads, wp, shopify)" style="width:100%;margin:4px 0"><input id="cn_u" placeholder="base URL" style="width:100%"><div id="cn_f"></div>
+    <label><input type="checkbox" id="cn_w" checked> Sudhu ei workspace er jonno (${esc(S.workspaces.find(w=>w.id==WS).name)})</label>
+    <div style="margin-top:6px"><button class="btn go" onclick="addConn()">Save</button></div><p id="cn_note" style="color:var(--mut)"></p>
+    <p style="color:var(--mut)">Key gulo shudhu ei PC te thake, AI k kokhono dekhano hoy na. Read (data ana) e ekbar permission; kichu bodlate (POST/PUT/DELETE) protibar high-risk permission. 'Publish/ENABLED/live' payload block — DreamOS shudhu draft/PAUSED banay.</p>`;cnFields();return}
   if(ctabId=='o'){const o=await api('/api/ollama/status'),L=await api('/api/learn/status');
     el.innerHTML='<h3>Local AI (Ollama) '+(o.running?'<b style="color:var(--ok)">● running</b>':'<b style="color:var(--bad)">● off</b>')+'</h3>'+(o.running?'':`<p style="color:var(--mut)">${esc(o.error)}</p>`)+
     `<p style="color:var(--mut)">Default: <b>${esc(o.default)}</b> ${o.enabled?'(on)':'(off)'} · Vision: <b>${esc(o.vision||'-')}</b></p>`+
@@ -389,6 +396,11 @@ async function addUser(){const r=await api('/api/users',{name:$('u_n').value,wor
   $('u_out').innerHTML='<b>'+esc(r.name)+'</b> er token (ekbarই dekhabe, ekhoni pathao): <code style="color:var(--ok)">'+esc(r.token)+'</code>';}
 async function delUser(id){if(confirm('Delete?')){await api('/api/users/'+id,null,'DELETE');renderCtl()}}
 async function resetTok(id){const r=await api('/api/users/'+id,{reset_token:1});alert('Notun token: '+r.token)}
+function cnFields(){const p=window.CN.presets[$('cn_p').value];$('cn_u').value=p.base_url;$('cn_n').value=$('cn_p').value=='custom'?'':({google_ads:'gads',search_console:'gsc'}[$('cn_p').value]||$('cn_p').value);$('cn_note').textContent=p.note||'';
+  $('cn_f').innerHTML=p.fields.map(f=>`<input id="cf_${f}" type="password" placeholder="${f}" style="width:100%;margin:3px 0">`).join('')}
+async function addConn(){const p=window.CN.presets[$('cn_p').value],sec={};p.fields.forEach(f=>sec[f]=$('cf_'+f).value);
+  const r=await api('/api/connectors',{ws:$('cn_w').checked?WS:0,name:$('cn_n').value,preset:$('cn_p').value,base_url:$('cn_u').value,secrets:sec});if(r.detail){alert(r.detail);return}renderCtl()}
+async function delConn(id){await api('/api/connectors/'+id,null,'DELETE');renderCtl()}
 async function setKind(v){await api('/api/settings',{local_kind:v});renderCtl()}
 async function setHost(){const v=$('lh').value.trim();if(v){await api('/api/settings',{local_host:v});renderCtl()}}
 async function setLearn(v){await api('/api/settings',{auto_learn:String(v)});renderCtl()}

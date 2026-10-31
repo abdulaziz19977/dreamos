@@ -44,6 +44,9 @@ CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, role TEXT DEFAULT 'operator', token_hash TEXT, workspaces TEXT DEFAULT '*', created REAL);
 CREATE TABLE IF NOT EXISTS runs(
   id TEXT PRIMARY KEY, ts REAL, ws_id INTEGER, user TEXT, text TEXT, status TEXT, result TEXT);
+CREATE TABLE IF NOT EXISTS connectors(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ws_id INTEGER DEFAULT 0, name TEXT, preset TEXT, base_url TEXT, auth_type TEXT,
+  secret_json TEXT DEFAULT '{}', created REAL, UNIQUE(ws_id, name));
 CREATE TABLE IF NOT EXISTS cmdcount(norm TEXT, ws_id INTEGER, n INTEGER DEFAULT 0, PRIMARY KEY(norm, ws_id));
 """
 
