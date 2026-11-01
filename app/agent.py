@@ -141,6 +141,12 @@ def detect(text):
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if m:
         return ("code", m.group(2), m.group(3))
+    me = re.match(r"^\s*(?:ecc|laravel pack|install pack)(?:\s+install)?\s*[:\-]\s*(\S+)\s*$", text, re.I)
+    if me:
+        return ("eccpack", me.group(1))
+    mr = re.match(r"^\s*review\s+(\S*[/~\\]\S*)\s*(?:[:\-]\s*(.*))?$", text, re.I | re.S)
+    if mr:
+        return ("review", mr.group(1), (mr.group(2) or "").strip())
     mf = re.match(r"^\s*(free tool|free service|free)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mf:
         return ("freedev", mf.group(2).strip())
@@ -440,6 +446,8 @@ def _execute(run, intent):
         elif k == "files": res = flow_files(run, intent[1])
         elif k == "newclient": res = flow_newclient(run)
         elif k == "image": res = image.generate(run, intent[1])
+        elif k == "eccpack": res = code.install_pack(run, intent[1])
+        elif k == "review": res = code.review(run, intent[1], intent[2])
         elif k == "freedev": res = flow_freedev(run, intent[1])
         elif k == "hvideo": res = ext.make_video(run, intent[1], intent[2], intent[3])
         elif k == "trading": res = ext.analyze(run, intent[1], intent[2])

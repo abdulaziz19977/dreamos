@@ -73,3 +73,24 @@ def test_freedev_search_and_intent(monkeypatch):
     monkeypatch.setattr(providers, "call", lambda p, s, m, w=0: (seen.setdefault("ctx", m[0]["content"]) and "PICK", 1, 1))
     out = agent.flow_freedev(agent.Run(1, "x"), "email sending")
     assert out.startswith("PICK") and "Candidates:" in seen["ctx"] and "CC BY" in out
+
+
+def test_ecc_pack_and_review(tmp_path, monkeypatch):
+    from app.tools import code
+    assert agent.detect("ecc: ~/Projects/ecomsuite") == ("eccpack", "~/Projects/ecomsuite")
+    assert agent.detect("review ~/Projects/ecomsuite: tenant isolation") == ("review", "~/Projects/ecomsuite", "tenant isolation")
+    assert (agent.detect("review my sales") or ("x",))[0] != "review"
+    perms.grant("files.write", "always"); perms.grant("code.agent", "always")
+    (tmp_path / ".claude" / "skills" / "laravel-tdd").mkdir(parents=True)
+    (tmp_path / ".claude" / "skills" / "laravel-tdd" / "SKILL.md").write_text("MINE")
+    run = agent.Run(1, "x")
+    out = code.install_pack(run, str(tmp_path))
+    assert "✅" in out
+    assert (tmp_path / ".claude" / "skills" / "laravel-tdd" / "SKILL.md").read_text() == "MINE"   # never overwritten
+    assert (tmp_path / ".claude" / "agents" / "php-reviewer.md").exists() and (tmp_path / ".claude" / "ECC-LICENSE-MIT.txt").exists()
+    assert not (tmp_path / ".claude" / "settings.json").exists()
+    seen = {}
+    monkeypatch.setattr(code.shutil, "which", lambda n: "/bin/claude")
+    monkeypatch.setattr(code.subprocess, "run", lambda cmd, **kw: seen.setdefault("cmd", cmd) and subprocess.CompletedProcess(cmd, 0, "REPORT", ""))
+    rep = code.review(run, str(tmp_path), "tenant isolation")
+    assert "REPORT" in rep and "--disallowedTools" in seen["cmd"] and "Edit,Write,Bash,NotebookEdit" in seen["cmd"] and "tenant isolation" in seen["cmd"][2]

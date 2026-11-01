@@ -96,3 +96,8 @@ Control center > **Extensions** > Install. They run as separate processes in `da
 
 ## Free services finder
 Chat: `free: email sending` / `free: postgres database` / `free: uptime monitoring` -> searches an offline copy of free-for-dev (CC BY 4.0, 1300+ services) and the AI picks the best fits with limits.
+
+## Laravel pack + code review (ECC, MIT)
+- Chat `ecc: ~/Projects/ecomsuite` -> copies 5 Laravel/security skills, 4 reviewer agents and PHP rules into that project's `.claude/` (adds only, never overwrites, no hooks/settings). Needs `files.write` permission.
+- Chat `review ~/Projects/ecomsuite: tenant isolation` -> read-only security/code review by the Claude Code CLI (Edit/Write/Bash disabled). Needs `code.agent` permission and the `claude` CLI logged in.
+- Source: github.com/affaan-m/ECC (MIT), copy in `app/data/ecc-laravel-pack/`.
