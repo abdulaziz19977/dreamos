@@ -295,9 +295,9 @@ async def settings(req: Request):
     d = await req.json()
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
                "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
-               "model_local", "local_enabled", "local_host"}
+               "model_local", "local_enabled", "local_host", "key_cloud", "model_cloud", "cloud_base", "cloud_first", "cloud_vision", "price_cloud"}
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
-    scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini"}
+    scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud"}
     for k, v in d.items():
         if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model"} and v is not None and v != "":
             if ws and k in scoped:

@@ -120,6 +120,9 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <label>OPENAI KEY</label><input id="s_o" type="password" placeholder="sk-…">
   <label>GEMINI KEY</label><input id="s_g" type="password" placeholder="AI…">
   <label>LOCAL MODEL (OLLAMA) — enable korte 1 likho</label><input id="s_l" placeholder="1 = on">
+  <label>OPEN CLOUD MODEL (OpenRouter / DeepSeek / Kimi / Qwen — OpenAI-compatible)</label>
+  <input id="s_cb" placeholder="API base URL, e.g. https://openrouter.ai/api/v1"><input id="s_ck" type="password" placeholder="API key"><input id="s_cm" placeholder="model name, e.g. deepseek/deepseek-chat">
+  <label style="font-size:11px;color:var(--mut)"><input type="checkbox" id="s_cf"> Boro kaj e Claude er age eta use koro (shosta)</label>
   <label>LOCAL MODEL NAME</label><input id="s_lm" placeholder="qwen2.5:7b">
   <label>MODEL OVERRIDES (optional): claude / openai / gemini</label>
   <div style="display:flex;gap:6px"><input id="m_c" placeholder="claude model"><input id="m_o" placeholder="openai model"><input id="m_g" placeholder="gemini model"></div>
@@ -203,8 +206,8 @@ async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh
 async function addMem(){const t=prompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
-  await api('/api/settings',{key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value});
-  ['s_a','s_o','s_g'].forEach(i=>$(i).value='');$('dlgSet').close();refresh()}
+  await api('/api/settings',{key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0'});
+  ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('dlgSet').close();refresh()}
 function openWs(){const w=S.workspaces.find(w=>w.id==WS);$('wsT').textContent='Workspace: '+w.name;$('w_v').value=w.brand_voice;$('w_r').value=w.rules;$('w_b').value=w.monthly_budget;$('dlgWs').showModal()}
 async function saveWs(){await api('/api/workspace/'+WS,{brand_voice:$('w_v').value,rules:$('w_r').value,monthly_budget:$('w_b').value});$('dlgWs').close();refresh()}
 async function newWs(){const n=prompt('Notun client/workspace er nam:');if(n){const r=await api('/api/workspace',{name:n});if(r.id){WS=r.id;$('dlgWs').close();refresh()}}}

@@ -41,7 +41,7 @@ def classify_smart(text: str, ws_id=0) -> str:
     base = classify(text)
     if db.get_setting("router_ai", "0") != "1" or base not in ("write", "simple") or len(text) < 60:
         return base
-    for p in ("local", "gemini", "openai", "claude"):
+    for p in ("local", "cloud", "gemini", "openai", "claude"):
         if providers.available(p, ws_id):
             try:
                 out, it, ot = providers.call(p, "Classify the user's request into ONE word from: code, ads, research, strategy, report, image, video, write, simple. "
@@ -70,12 +70,17 @@ def choose(task_type, ws_id, need_vision=False):
     ws = db.q("SELECT monthly_budget FROM workspaces WHERE id=?", (ws_id,), one=True)
     if ws and db.month_spend(ws_id) >= ws["monthly_budget"]:
         over_budget = True
-    order = PREFS.get(task_type, PREFS["write"])
+    order = list(PREFS.get(task_type, PREFS["write"]))
+    if "cloud" not in order:   # open cloud model (Kimi/DeepSeek/Qwen via OpenAI-compatible API): after Claude by default, first if cloud_first=1
+        if db.get_setting("cloud_first", "0") == "1" and task_type != "action":
+            order.insert(0, "cloud")
+        else:
+            order.insert(order.index("claude") + 1 if "claude" in order else 0, "cloud")
     cands = [p for p in order if providers.available(p, ws_id) and (not need_vision or providers.vision(p))]
     if not cands:
         return None, f"কোনো provider connected নেই → demo mode (task: {task_type}; ideal: {order[0]})"
     if over_budget:
-        cheap = [p for p in ["local", "gemini", "openai", "claude"] if p in cands]
+        cheap = [p for p in ["local", "cloud", "gemini", "openai", "claude"] if p in cands]
         return cheap[0], "monthly budget শেষ → সবচেয়ে সস্তা model"
     # preference rank, nudged by learned feedback
     scored = []

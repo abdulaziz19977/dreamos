@@ -9,6 +9,8 @@ PROVIDERS = {
                "price": (0.15, 0.6)},
     "gemini": {"label": "Gemini", "key": "key_gemini", "model_key": "model_gemini", "model_default": "gemini-2.5-flash",
                "price": (0.3, 2.5)},
+    "cloud": {"label": "Open cloud model", "key": "key_cloud", "model_key": "model_cloud", "model_default": "deepseek/deepseek-chat",
+              "price": (0.5, 2.0)},  # any OpenAI-compatible cloud API (OpenRouter, DeepSeek, Moonshot/Kimi, Alibaba Qwen...); price via price_cloud "in,out"
     "local": {"label": "Local (Ollama)", "key": None, "model_key": "model_local", "model_default": "qwen2.5:7b",
               "price": (0.0, 0.0)},
 }
@@ -27,6 +29,8 @@ def key(p, ws_id=0):
 def available(p, ws_id=0):
     if p == "local":
         return db.get_setting("local_enabled", "0") == "1"
+    if p == "cloud":
+        return bool(key(p, ws_id) and db.get_setting("cloud_base"))
     return bool(key(p, ws_id))
 
 
@@ -34,6 +38,8 @@ def vision(p):
     """Can this provider take images? (local only if a vision model is configured, e.g. llava / qwen2.5vl)"""
     if p == "local":
         return bool(db.get_setting("model_local_vision"))
+    if p == "cloud":
+        return db.get_setting("cloud_vision", "0") == "1"
     return True
 
 
@@ -102,6 +108,14 @@ def call(p, system, messages, ws_id=0):
         text = "".join(pt.get("text", "") for pt in d["candidates"][0]["content"]["parts"])
         u = d.get("usageMetadata", {})
         return text, u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0)
+    if p == "cloud":
+        base = db.get_setting("cloud_base").rstrip("/")
+        r = httpx.post(base + "/chat/completions", timeout=300, headers={"Authorization": "Bearer " + key("cloud", ws_id)},
+                       json={"model": name, "messages": [{"role": "system", "content": system}] + [_openai_msg(m) for m in messages]})
+        r.raise_for_status()
+        d = r.json()
+        u = d.get("usage", {})
+        return d["choices"][0]["message"]["content"] or "", u.get("prompt_tokens", 0), u.get("completion_tokens", 0)
     if p == "local" and db.get_setting("local_kind", "ollama") == "openai":
         # LM Studio (:1234), llama.cpp server (:8080), vLLM (:8000), Jan ... any OpenAI-compatible local server
         host = db.get_setting("local_host", "http://127.0.0.1:1234").rstrip("/")

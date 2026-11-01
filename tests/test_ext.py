@@ -94,3 +94,27 @@ def test_ecc_pack_and_review(tmp_path, monkeypatch):
     monkeypatch.setattr(code.subprocess, "run", lambda cmd, **kw: seen.setdefault("cmd", cmd) and subprocess.CompletedProcess(cmd, 0, "REPORT", ""))
     rep = code.review(run, str(tmp_path), "tenant isolation")
     assert "REPORT" in rep and "--disallowedTools" in seen["cmd"] and "Edit,Write,Bash,NotebookEdit" in seen["cmd"] and "tenant isolation" in seen["cmd"][2]
+
+
+def test_open_cloud_provider(monkeypatch):
+    from app import router
+    assert not providers.available("cloud", 0)
+    db.set_setting("key_cloud", "K"); db.set_setting("cloud_base", "https://openrouter.ai/api/v1/"); db.set_setting("model_cloud", "moonshotai/kimi-k3")
+    try:
+        assert providers.available("cloud", 0) and not providers.vision("cloud")
+        seen = {}
+        class R:
+            def raise_for_status(self): pass
+            def json(self): return {"choices": [{"message": {"content": "OK"}}], "usage": {"prompt_tokens": 3, "completion_tokens": 2}}
+        def fake_post(url, **kw): seen.update(url=url, auth=kw["headers"]["Authorization"], model=kw["json"]["model"]); return R()
+        monkeypatch.setattr(providers.httpx, "post", fake_post)
+        assert providers.call("cloud", "sys", [{"role": "user", "content": "hi"}], 0) == ("OK", 3, 2)
+        assert seen == {"url": "https://openrouter.ai/api/v1/chat/completions", "auth": "Bearer K", "model": "moonshotai/kimi-k3"}
+        assert router.choose("code", 0)[0] == "cloud"                       # only provider connected
+        db.set_setting("key_gemini", "G")
+        assert router.choose("code", 0)[0] == "cloud"                       # default order: after Claude, before Gemini
+        db.set_setting("cloud_first", "1")
+        assert router.choose("research", 0)[0] == "cloud"
+    finally:
+        for k in ("key_cloud", "cloud_base", "model_cloud", "cloud_first", "key_gemini"):
+            db.x("DELETE FROM settings WHERE key=?", (k,))
