@@ -45,7 +45,7 @@ def install_pack(ctx, folder):
     if not ctx.need("files.write", str(p), f"'{p}/.claude' e Laravel skill/reviewer pack (ECC, MIT) copy korte"):
         return "DENIED"
     added, skipped = [], []
-    src = PACK / ".claude"
+    src = PACK / "claude"  # no leading dot: dot-folders are blocked by some sync tools; installed as .claude
     for f in sorted(src.rglob("*")):
         if not f.is_file():
             continue
