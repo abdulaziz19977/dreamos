@@ -5,7 +5,7 @@ import datetime as dt
 import httpx
 from . import db, perms, providers, router, ext
 from .log import log
-from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev
+from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev, devloop
 
 RUNS = {}
 BD = dt.timezone(dt.timedelta(hours=6))
@@ -141,6 +141,10 @@ def detect(text):
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if m:
         return ("code", m.group(2), m.group(3))
+    md = re.match(r"^\s*dev\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if md:
+        body, _, tc = md.group(2).partition("| test:")
+        return ("dev", md.group(1), body.strip(), tc.strip() or None)
     me = re.match(r"^\s*(?:ecc|laravel pack|install pack)(?:\s+install)?\s*[:\-]\s*(\S+)\s*$", text, re.I)
     if me:
         return ("eccpack", me.group(1))
@@ -385,6 +389,7 @@ Tools:
  {"tool":"shell","command":"..."}  {"tool":"collect_video","url":"..."}  {"tool":"woo_report"}
  {"tool":"image","prompt":"..."}  (cloud image generation, costs credit)
  {"tool":"code_task","folder":"...","instruction":"..."}  (real coding agent for websites/SaaS/plugins; takes git snapshot first)
+ {"tool":"dev_task","folder":"...","instruction":"...","test":"optional test command"}  (build + run tests + fix loop on the connected AI; snapshot first, never deploys)
  {"tool":"ask_login","message":"..."}   (use when a page shows a login form: the HUMAN logs in, never type passwords)
  {"tool":"api","connector":"name","method":"GET|POST|PUT|PATCH|DELETE","path":"/...","params":{},"body":{}}  (any connected software: Google Ads, Search Console, GA4, WordPress, Shopify, GitHub, custom. Secrets are hidden from you; writes need the user's approval; only draft/PAUSED, never live)
  {"tool":"seo_audit","url":"..."}  (on-page SEO check of any URL)
@@ -426,6 +431,7 @@ def flow_plan(run):
             elif tool == "list_connectors":
                 r = json.dumps([{"name": c["name"], "preset": c["preset"], "base_url": c["base_url"]} for c in db.q("SELECT * FROM connectors WHERE ws_id IN (?,0)", (run.ws_id,))])
             elif tool == "code_task": r = code.code_task(run, a["folder"], a["instruction"])
+            elif tool == "dev_task": r = devloop.dev_task(run, a["folder"], a["instruction"], a.get("test"))
             elif tool == "ask_login":
                 run.wait_login(a.get("message", "Login koro")); r = "user says logged in"
             else: r = "unknown tool"
@@ -451,7 +457,14 @@ def _execute(run, intent):
         elif k == "freedev": res = flow_freedev(run, intent[1])
         elif k == "hvideo": res = ext.make_video(run, intent[1], intent[2], intent[3])
         elif k == "trading": res = ext.analyze(run, intent[1], intent[2])
-        elif k == "code": res = code.code_task(run, intent[1], intent[2])
+        elif k == "dev": res = devloop.dev_task(run, intent[1], intent[2], intent[3])
+        elif k == "code":
+            import shutil
+            eng = db.get_setting("code_engine", "auto")
+            if eng == "dreamos" or (eng == "auto" and not shutil.which("claude")):
+                res = devloop.dev_task(run, intent[1], intent[2])
+            else:
+                res = code.code_task(run, intent[1], intent[2])
         else: res = flow_plan(run)
         run.result, run.status = res, "done"
     except ImportError as e:

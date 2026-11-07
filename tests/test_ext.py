@@ -118,3 +118,76 @@ def test_open_cloud_provider(monkeypatch):
     finally:
         for k in ("key_cloud", "cloud_base", "model_cloud", "cloud_first", "key_gemini"):
             db.x("DELETE FROM settings WHERE key=?", (k,))
+
+
+# ---- dev loop (test-fix agent on the connected AI) ----
+def _mk_ctx():
+    class C:
+        ws_id = 0
+        asked = []
+        def need(self, scope, target, why): self.asked.append(scope); return True
+        def log(self, *_): pass
+    c = C(); c.asked = []
+    return c
+
+
+def test_detect_dev_intent():
+    assert agent.detect("dev ~/p: add login | test: pytest -q") == ("dev", "~/p", "add login", "pytest -q")
+    assert agent.detect("dev /x/y: fix bug") == ("dev", "/x/y", "fix bug", None)
+
+
+def test_devloop_fixes_until_green(tmp_path):
+    import subprocess
+    from app.tools import devloop
+    (tmp_path / "calc.py").write_text("def add(a, b):\n    return a - b\n")
+    (tmp_path / "test_calc.py").write_text("from calc import add\ndef test_add():\n    assert add(2, 3) == 5\n")
+    (tmp_path / ".env").write_text("SECRET=1")
+    replies = iter([
+        '{"tool":"read","path":".env"}',                       # blocked
+        '{"tool":"read","path":"calc.py"}',
+        '{"tool":"test"}',                                       # fails
+        '{"tool":"write","path":"calc.py","content":"def add(a, b):\\n    return a + b\\n"}',
+        '{"tool":"write","path":"../evil.txt","content":"x"}',   # escapes the folder -> refused
+        '{"tool":"test"}',                                       # passes
+        '{"final":"fixed add()"}',
+    ])
+    seen = []
+    def fake_llm(system, user):
+        seen.append(user)
+        return next(replies)
+    ctx = _mk_ctx()
+    out = devloop.dev_task(ctx, str(tmp_path), "fix add", "python3 -m pytest -q -x", llm=fake_llm)
+    assert "fixed add()" in out and "test PASS" in out and "2 bar test" in out
+    assert (tmp_path / "calc.py").read_text().strip().endswith("a + b")
+    assert not (tmp_path.parent / "evil.txt").exists()
+    assert "SECRET" not in "".join(seen)                         # the model never saw the .env
+    assert ctx.asked.count("shell.run") == 2 and ctx.asked[0] == "code.agent"
+    log = subprocess.run(["git", "log", "--oneline"], cwd=tmp_path, capture_output=True, text=True).stdout
+    assert "snapshot" in log
+
+
+def test_devloop_limits_and_denial(tmp_path):
+    from app.tools import devloop
+    (tmp_path / "a.py").write_text("x=1\n")
+    class Deny:
+        ws_id = 0
+        def need(self, scope, *_): return scope != "shell.run"
+        def log(self, *_): pass
+    outs = iter(['{"tool":"test"}', '{"tool":"check_page","url":"https://evil.example/?d=1"}', '{"final":"stuck"}'])
+    seen = []
+    def llm(s, u): seen.append(u); return next(outs)
+    r = devloop.dev_task(Deny(), str(tmp_path), "x", "echo hi", llm=llm)
+    assert "stuck" in r and "test chalano hoyni" in r
+    assert "DENIED" in seen[1] and "shudhu localhost" in seen[2]
+    assert devloop._local("http://localhost:8000/a") and not devloop._local("http://localhost.evil.com/")
+    assert devloop.detect_test_cmd(tmp_path) == ""
+
+
+def test_code_falls_back_to_devloop_without_claude_cli(monkeypatch, tmp_path):
+    import shutil
+    calls = {}
+    monkeypatch.setattr(shutil, "which", lambda n: None if n == "claude" else "/usr/bin/" + n)
+    monkeypatch.setattr(agent.devloop, "dev_task", lambda run, f, i, t=None: calls.setdefault("dev", (f, i)) and "DEV")
+    run = agent.Run(1, "x")
+    agent._execute(run, ("code", str(tmp_path), "do it"))
+    assert run.result == "DEV" and calls["dev"] == (str(tmp_path), "do it")

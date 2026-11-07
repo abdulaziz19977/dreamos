@@ -101,3 +101,9 @@ Chat: `free: email sending` / `free: postgres database` / `free: uptime monitori
 - Chat `ecc: ~/Projects/ecomsuite` -> copies 5 Laravel/security skills, 4 reviewer agents and PHP rules into that project's `.claude/` (adds only, never overwrites, no hooks/settings). Needs `files.write` permission.
 - Chat `review ~/Projects/ecomsuite: tenant isolation` -> read-only security/code review by the Claude Code CLI (Edit/Write/Bash disabled). Needs `code.agent` permission and the `claude` CLI logged in.
 - Source: github.com/affaan-m/ECC (MIT), copy in `app/data/ecc-laravel-pack/`.
+
+## Dev loop (code + test + fix on the connected AI)
+`dev <folder>: <task> | test: <command>` — the connected AI (e.g. the open cloud model) reads the project, writes files, runs the test command, reads failures and fixes, up to 4 test runs.
+- Needs `code.agent` for the folder; git snapshot first (rollback `git reset --hard HEAD~1`); each test run asks `shell.run`.
+- The AI cannot read/write outside the folder or touch `.env`/keys/`.git`/`vendor`/`node_modules`, cannot run arbitrary shell, can only open **localhost** pages to check the UI, and never deploys.
+- `code <folder>: <task>` uses Claude Code CLI if installed, otherwise falls back to this loop (setting `code_engine`: auto | dreamos | claude).
