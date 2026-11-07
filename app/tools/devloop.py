@@ -6,10 +6,11 @@ Safety (the model is NOT trusted):
  - the model cannot run arbitrary shell: it can only trigger the ONE test command (user-given or auto-detected), each run asks 'shell.run'
  - it can look at a LOCAL page (localhost/127.0.0.1) in the browser to check the UI, nothing else
  - it never deploys. Deploy is done by the human."""
-import json, re, subprocess
+import json, os, re, subprocess
 from pathlib import Path
 from urllib.parse import urlparse
 from . import code, browser
+from .. import lessons
 
 BLOCK_DIRS = {".git", "vendor", "node_modules", "storage", ".venv", "__pycache__", ".idea"}
 BLOCK_NAMES = re.compile(r"(^\.env|\.pem$|\.key$|id_rsa|id_ed25519|credentials|secrets?\.|\.sqlite$|\.db$)", re.I)
@@ -77,8 +78,23 @@ def _local(url):
         return False
 
 
-def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, max_tests=4):
-    """llm(system, user) -> text. Injected so tests can mock it; defaults to the connected AI."""
+def _default_teacher(ws_id):
+    """A DIFFERENT, stronger connected AI that takes over when the main one is stuck (setting teacher_provider: auto | off | claude|openai|gemini|cloud)."""
+    from .. import providers, router, agent, db
+    pref = db.get_setting("teacher_provider", "auto")
+    if pref == "off":
+        return None
+    student, _ = router.choose("code", ws_id)
+    cands = [pref] if pref in providers.PROVIDERS else ["claude", "openai", "gemini"]
+    for c in cands:
+        if c != student and providers.available(c, ws_id):
+            return lambda s, u, c=c: agent.llm_with(ws_id, c, s, u)
+    return None
+
+
+def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, max_tests=4, teacher=None):
+    """llm(system, user) -> text. Injected so tests can mock it; defaults to the connected AI.
+    teacher(system, user) -> text: a stronger AI that takes over after 2 failed test runs; what fixes the problem is saved as a lesson."""
     p = Path(folder).expanduser()
     if not p.is_dir():
         return f"Folder nai: {p}"
@@ -95,9 +111,25 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
     code._git(["add", "-A"], p)
     code._git(["-c", "user.name=DreamOS", "-c", "user.email=dreamos@local", "commit", "-m", "DreamOS snapshot before dev loop", "--allow-empty"], p)
     ctx.log("📸 git snapshot niyechi (rollback: git reset --hard HEAD~1)")
-    test_cmd = (test_cmd or detect_test_cmd(p) or "").strip()
-    hist = f"Task: {instruction}\nTest command: {test_cmd or '(none found — tell the user to give one)'}\nProject files:\n{_tree(p)}\n"
+    test_cmd = (test_cmd or detect_test_cmd(p) or lessons.project_test_cmd(p) or "").strip()
+    try:
+        lessons.scan_basic(ctx.ws_id, p)
+    except Exception:
+        pass
+    used = lessons.for_task(ctx.ws_id, instruction, str(p))
+    used_ids = [r["id"] for r in used]
+    if used:
+        ctx.log(f"🧠 {len(used)} ta ager lesson kaje lagachhi")
+    hist = (f"Task: {instruction}\nTest command: {test_cmd or '(none found — tell the user to give one)'}\nProject files:\n{_tree(p)}\n"
+            + lessons.render(used))
+    base_llm = llm
     tests_run, last_test, passed, summary = 0, "", False, ""
+    pending, first_fail, fail_streak, teaching, learned = {}, None, 0, False, 0
+    if teacher is None:
+        try:
+            teacher = _default_teacher(ctx.ws_id)
+        except Exception:
+            teacher = None
     for step in range(max_steps):
         out = llm(SYS, hist)
         if out is None:
@@ -126,6 +158,9 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
                 if why:
                     r = why
                 else:
+                    rel = str(q.relative_to(p.resolve()))
+                    if rel not in pending:
+                        pending[rel] = q.read_text(errors="replace") if q.is_file() else None
                     q.parent.mkdir(parents=True, exist_ok=True)
                     q.write_text(str(a.get("content", "")))
                     r = f"written {q.relative_to(p.resolve())}"
@@ -139,10 +174,31 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
                 else:
                     tests_run += 1
                     try:
-                        x = subprocess.run(test_cmd, shell=True, cwd=p, capture_output=True, text=True, timeout=300)
+                        x = subprocess.run(test_cmd, shell=True, cwd=p, capture_output=True, text=True, timeout=300, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
                         last_test = (x.stdout + ("\n[stderr]\n" + x.stderr if x.stderr else ""))[-3500:]
                         passed = x.returncode == 0
                         r = f"exit {x.returncode} ({'PASS' if passed else 'FAIL'})\n{last_test}"
+                        if not passed:
+                            fail_streak += 1
+                            if first_fail is None:
+                                first_fail = last_test
+                                pending.clear()          # from now on, writes are the FIX
+                            if fail_streak >= 2 and teacher and not teaching:
+                                teaching, llm = True, teacher
+                                ctx.log("🎓 ekta shoktishali AI kaj niyechhe (shikhbo)")
+                                r += "\n[a stronger model now takes over this task]"
+                        else:
+                            fail_streak = 0
+                            if first_fail is not None and pending:
+                                dtxt = lessons.diff_text(pending, p)
+                                if dtxt:
+                                    pr, fx = lessons.distill(llm, first_fail, dtxt)
+                                    lessons.add(ctx.ws_id, "fix", str(p), pr, fx, "teacher" if teaching else "self")
+                                    learned += 1
+                            first_fail, pending, teaching = None, {}, False
+                            llm = base_llm
+                            if test_cmd:
+                                lessons.add(ctx.ws_id, "project", str(p), "test command that worked", test_cmd, "self")
                     except subprocess.TimeoutExpired:
                         passed, r = False, "Test 5 minute e shesh hoyni (timeout)"
             elif tool == "check_page":
@@ -161,6 +217,15 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
     else:
         summary = "Step limit e pouchay gelam, kaj shesh hoyni."
     changed = code._git(["status", "--short"], p).stdout.strip()
+    try:
+        lessons.outcome(used_ids, passed)
+        newf = [ln[3:].strip() for ln in changed.splitlines() if ln.startswith("??")][:15]
+        if newf or (passed and changed):
+            lessons.add(ctx.ws_id, "build", str(p), instruction, f"{summary[:300]} | files: {', '.join(newf or [ln[3:].strip() for ln in changed.splitlines()][:15])} | tests {'pass' if passed else 'not passing'}", "teacher" if teaching else "self")
+    except Exception:
+        pass
     status = "✅ test PASS" if passed else ("❌ test FAIL (last run)" if tests_run else "⚠️ test chalano hoyni")
+    if learned:
+        summary += f"\n🧠 {learned} ta notun lesson shikhlam (dekhte: `lessons`)"
     return (f"{summary}\n\n{status} — {tests_run} bar test chalano hoyeche\n\n--- Changed files ---\n{changed or '(kono file bodlayni)'}\n"
             f"(Rollback: git reset --hard HEAD~1. Deploy tumi korba — ami kori na.)")

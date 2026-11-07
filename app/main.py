@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import hashlib
-from . import db, providers, router, agent, perms, learn, voice, ext
+from . import db, providers, router, agent, perms, learn, voice, ext, lessons
 from .tools import connect
 from .log import log, tail
 
@@ -557,6 +557,18 @@ async def ollama_delete(req: Request):
 @app.get("/api/learn/status")
 def learn_status():
     return learn.status()
+
+
+@app.get("/api/learn/lessons")
+def learn_lessons(ws: int = 0):
+    lessons.ensure()
+    return {"lessons": db.q("SELECT id,kind,project,problem,fix,src,wins,fails,seen,ts FROM lessons WHERE ws_id=? OR ws_id=0 ORDER BY ts DESC LIMIT 200", (ws,))}
+
+
+@app.delete("/api/learn/lessons/{lid}")
+def learn_lesson_delete(lid: int):
+    lessons.forget(lid)
+    return {"ok": True}
 
 
 @app.get("/api/learn/kit")

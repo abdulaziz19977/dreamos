@@ -5,6 +5,7 @@ import datetime as dt
 import httpx
 from . import db, perms, providers, router, ext
 from .log import log
+from . import lessons
 from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev, devloop
 
 RUNS = {}
@@ -36,6 +37,14 @@ def llm(ws_id, system, user, task="research", images=None):
     text, it, ot = providers.call(p, system, [msg], ws_id)
     db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)",
          (time.time(), ws_id, p, it, ot, providers.est_cost(p, it, ot)))
+    return text
+
+
+def llm_with(ws_id, provider, system, user, task="code"):
+    """Call ONE specific provider (used for the 'teacher' AI)."""
+    text, it, ot = providers.call(provider, system, [{"role": "user", "content": user}], ws_id)
+    db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)",
+         (time.time(), ws_id, provider, it, ot, providers.est_cost(provider, it, ot)))
     return text
 
 
@@ -141,6 +150,14 @@ def detect(text):
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if m:
         return ("code", m.group(2), m.group(3))
+    if re.match(r"^\s*(lessons?|ki ki shikhecho|ki shikhechi)\s*\??\s*$", text, re.I):
+        return ("lessons",)
+    mfl = re.match(r"^\s*forget lesson\s+#?(\d+)\s*$", text, re.I)
+    if mfl:
+        return ("forget_lesson", int(mfl.group(1)))
+    ml = re.match(r"^\s*learn\s+(\S*[/~\\]\S*)\s*$", text, re.I)
+    if ml:
+        return ("learn_project", ml.group(1))
     md = re.match(r"^\s*dev\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if md:
         body, _, tc = md.group(2).partition("| test:")
@@ -457,6 +474,9 @@ def _execute(run, intent):
         elif k == "freedev": res = flow_freedev(run, intent[1])
         elif k == "hvideo": res = ext.make_video(run, intent[1], intent[2], intent[3])
         elif k == "trading": res = ext.analyze(run, intent[1], intent[2])
+        elif k == "lessons": res = lessons.listing(run.ws_id)
+        elif k == "forget_lesson": res = lessons.forget(intent[1])
+        elif k == "learn_project": res = lessons.scan_project(run, intent[1], lambda s, u: llm(run.ws_id, s, u, "simple"))
         elif k == "dev": res = devloop.dev_task(run, intent[1], intent[2], intent[3])
         elif k == "code":
             import shutil
@@ -465,6 +485,10 @@ def _execute(run, intent):
                 res = devloop.dev_task(run, intent[1], intent[2])
             else:
                 res = code.code_task(run, intent[1], intent[2])
+                try:
+                    lessons.note_build(run.ws_id, intent[1], intent[2], res, "claude-cli")
+                except Exception:
+                    pass
         else: res = flow_plan(run)
         run.result, run.status = res, "done"
     except ImportError as e:

@@ -107,3 +107,10 @@ Chat: `free: email sending` / `free: postgres database` / `free: uptime monitori
 - Needs `code.agent` for the folder; git snapshot first (rollback `git reset --hard HEAD~1`); each test run asks `shell.run`.
 - The AI cannot read/write outside the folder or touch `.env`/keys/`.git`/`vendor`/`node_modules`, cannot run arbitrary shell, can only open **localhost** pages to check the UI, and never deploys.
 - `code <folder>: <task>` uses Claude Code CLI if installed, otherwise falls back to this loop (setting `code_engine`: auto | dreamos | claude).
+
+## Lessons (DreamOS learns from real work)
+- Dev loop: test fails -> fix -> test passes => the real diff becomes a **fix lesson**; what was built becomes a **build lesson**; the test command that worked is remembered per project.
+- Next task: matching lessons are put in the prompt (as DATA). Lessons whose task passed get +1 win, failed +1 fail; lessons that keep failing stop being used.
+- **Teacher**: if the main AI fails 2 test runs and another stronger AI is connected (setting `teacher_provider`: auto | off | claude | openai | gemini | cloud), the teacher takes over and what it fixes is saved as a lesson (tagged `teacher`).
+- `learn <folder>`: learn a project built by anyone (stack, structure, conventions; secrets never read). `lessons` lists, `forget lesson <id>` deletes. API: `GET /api/learn/lessons`.
+- This is memory + retrieval. It does not change model weights; for that use the training kit (Control center > Learn).
