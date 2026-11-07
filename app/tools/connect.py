@@ -7,7 +7,7 @@ import httpx
 from .. import db
 
 PRESETS = {
-    "google_ads": {"label": "Google Ads (REST)", "base_url": "https://googleads.googleapis.com/v17", "auth": "oauth2",
+    "google_ads": {"label": "Google Ads (REST)", "base_url": "https://googleads.googleapis.com/v26", "auth": "oauth2",
                    "fields": ["client_id", "client_secret", "refresh_token", "developer_token", "login_customer_id"],
                    "forbid": r'"status"\s*:\s*"ENABLED"',
                    "note": "Reports: POST /customers/<id>/googleAds:searchStream. Create campaigns only as PAUSED (ENABLED is blocked)."},

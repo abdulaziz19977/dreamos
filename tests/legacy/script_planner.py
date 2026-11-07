@@ -6,7 +6,7 @@ ok = lambda n, c: print(("PASS " if c else "FAIL ") + n)
 os.makedirs("/tmp/pl", exist_ok=True); open("/tmp/pl/a.txt", "w").write("hello")
 
 script = []
-def fake_call(p, system, messages, ws_id=0):
+def fake_call(p, system, messages, ws_id=0, task=None):
     out = script.pop(0)
     return out, 100, 50
 providers.call = fake_call

@@ -123,6 +123,11 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <label>OPEN CLOUD MODEL (OpenRouter / DeepSeek / Kimi / Qwen — OpenAI-compatible)</label>
   <input id="s_cb" placeholder="API base URL, e.g. https://openrouter.ai/api/v1"><input id="s_ck" type="password" placeholder="API key"><input id="s_cm" placeholder="model name, e.g. deepseek/deepseek-chat">
   <label style="font-size:11px;color:var(--mut)"><input type="checkbox" id="s_cf"> Boro kaj e Claude er age eta use koro (shosta)</label>
+  <div style="font-size:11px;color:var(--mut);margin-top:6px">Kaj onujayi cloud model (khali = upore-r model):</div>
+  <input id="s_mc_code" placeholder="code model, e.g. glm-5.3"><input id="s_mc_ads" placeholder="ads/marketing model, e.g. kimi-k3">
+  <input id="s_mc_research" placeholder="research/SEO model, e.g. mimo-v2.6-pro"><input id="s_mc_write" placeholder="lekha (post/caption) model">
+  <label style="font-size:11px;color:var(--mut)">Teacher (cloud model atke gele ke kaj nibe): <select id="s_teach"><option value="">(bodlabo na)</option><option value="auto">auto</option><option value="claude">Claude</option><option value="openai">GPT</option><option value="gemini">Gemini</option><option value="off">off</option></select></label>
+  <input id="s_gcid" placeholder="Google Ads customer ID (10 digit)"><input id="s_gmax" placeholder="Google Ads max budget/day (default 20)">
   <label>LOCAL MODEL NAME</label><input id="s_lm" placeholder="qwen2.5:7b">
   <label>MODEL OVERRIDES (optional): claude / openai / gemini</label>
   <div style="display:flex;gap:6px"><input id="m_c" placeholder="claude model"><input id="m_o" placeholder="openai model"><input id="m_g" placeholder="gemini model"></div>
@@ -137,7 +142,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
 </dialog>
 
 <dialog id="dlgCtl" style="width:min(680px,94vw);max-height:88vh;overflow-y:auto;overflow-x:hidden"><h3>Control center</h3>
-  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('c',this)">Connectors</button><button class="btn" onclick="ctab('o',this)">Local AI</button><button class="btn" onclick="ctab('s',this)">Voice setup</button><button class="btn" onclick="ctab('x',this)">Extensions</button></div>
+  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('c',this)">Connectors</button><button class="btn" onclick="ctab('o',this)">Local AI</button><button class="btn" onclick="ctab('s',this)">Voice setup</button><button class="btn" onclick="ctab('x',this)">Extensions</button><button class="btn" onclick="ctab('d',this)">Deploy</button></div>
   <div class="ctl" id="ctl"></div>
   <div style="text-align:right;margin-top:10px"><button class="btn" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script>
@@ -206,7 +211,7 @@ async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh
 async function addMem(){const t=prompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
-  await api('/api/settings',{key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0'});
+  await api('/api/settings',{key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value});
   ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('dlgSet').close();refresh()}
 function openWs(){const w=S.workspaces.find(w=>w.id==WS);$('wsT').textContent='Workspace: '+w.name;$('w_v').value=w.brand_voice;$('w_r').value=w.rules;$('w_b').value=w.monthly_budget;$('dlgWs').showModal()}
 async function saveWs(){await api('/api/workspace/'+WS,{brand_voice:$('w_v').value,rules:$('w_r').value,monthly_budget:$('w_b').value});$('dlgWs').close();refresh()}
@@ -384,6 +389,8 @@ function speakShort(t){speak(t)}
 // ================= control center =================
 let CT=null,ctabId='p';
 async function openCtl(){CT=await api('/api/control');ctabId='p';renderCtl();$('dlgCtl').showModal();await api('/api/notes/read',{});$('unread').style.display='none'}
+async function addDep(){try{const r=await fetch('/api/deploy/targets',{method:'POST',headers:{'Content-Type':'application/json','x-token':TOKEN},body:JSON.stringify({name:$('dp_n').value,env:$('dp_e').value,host:$('dp_h').value,port:$('dp_p').value||22,user:$('dp_u').value,key_path:$('dp_k').value,remote_path:$('dp_r').value,local_path:$('dp_l').value,branch:$('dp_b').value||'main',post_cmd:$('dp_c').value,health_url:$('dp_hu').value,pair:$('dp_pr').value})});const j=await r.json();if(!r.ok){$('dp_out').textContent=j.detail||'error';return}renderCtl()}catch(e){$('dp_out').textContent=String(e)}}
+async function delDep(n){if(!confirm('Delete '+n+'?'))return;await fetch('/api/deploy/targets/'+encodeURIComponent(n),{method:'DELETE',headers:{'x-token':TOKEN}});renderCtl()}
 function ctab(id,b){ctabId=id;document.querySelectorAll('#dlgCtl .ctab .btn').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderCtl()}
 const T=t=>new Date(t*1000).toLocaleString();
 async function renderCtl(){
@@ -400,6 +407,18 @@ async function renderCtl(){
     <label><input type="checkbox" id="cn_w" checked> Sudhu ei workspace er jonno (${esc(S.workspaces.find(w=>w.id==WS).name)})</label>
     <div style="margin-top:6px"><button class="btn go" onclick="addConn()">Save</button></div><p id="cn_note" style="color:var(--mut)"></p>
     <p style="color:var(--mut)">Key gulo shudhu ei PC te thake, AI k kokhono dekhano hoy na. Read (data ana) e ekbar permission; kichu bodlate (POST/PUT/DELETE) protibar high-risk permission. 'Publish/ENABLED/live' payload block — DreamOS shudhu draft/PAUSED banay.</p>`;cnFields();return}
+  if(ctabId=='d'){const d=await api('/api/deploy/targets');
+    el.innerHTML='<h3>Deploy targets</h3>'+(d.targets.length?d.targets.map(t=>`<div class="row"><span><b>${esc(t.name)}</b> [${esc(t.env)}] ${esc(t.user)}@${esc(t.host)}:${esc(t.remote_path)}<br><small style="color:var(--mut)">local: ${esc(t.local_path)} · branch ${esc(t.branch)}${t.pair?' · pair: '+esc(t.pair):''}</small></span><button class="btn no" onclick="delDep('${esc(t.name)}')">✕</button></div>`).join(''):'<div style="color:var(--mut)">Kono target nai.</div>')+
+    (d.recent.length?'<h3 style="margin-top:10px">Recent</h3>'+d.recent.map(r=>`<div class="row"><span>${r.status=='ok'?'✅':'↩️'} ${esc(r.target)} [${esc(r.env)}] ${esc(r.sha.slice(0,8))} · ${esc(r.status)}</span><small style="color:var(--mut)">${T(r.ts)}</small></div>`).join(''):'')+
+    `<h3 style="margin-top:12px">Notun target</h3>
+    <input id="dp_n" placeholder="naam (e.g. ecom-staging)" style="width:100%;margin:2px 0"><select id="dp_e" style="width:100%;margin:2px 0"><option value="staging">staging (test site)</option><option value="production">production (live)</option></select>
+    <input id="dp_h" placeholder="server host / IP" style="width:100%;margin:2px 0"><input id="dp_p" placeholder="SSH port (22)" style="width:100%;margin:2px 0"><input id="dp_u" placeholder="SSH user" style="width:100%;margin:2px 0">
+    <input id="dp_k" placeholder="SSH private key file, e.g. ~/.ssh/id_ed25519" style="width:100%;margin:2px 0"><input id="dp_r" placeholder="server e project folder, e.g. /home/site/htdocs/app" style="width:100%;margin:2px 0">
+    <input id="dp_l" placeholder="ei PC te project folder (git repo)" style="width:100%;margin:2px 0"><input id="dp_b" placeholder="branch (main)" style="width:100%;margin:2px 0">
+    <input id="dp_c" placeholder="deploy er por command, e.g. composer install --no-dev && php artisan migrate --force && php artisan optimize" style="width:100%;margin:2px 0">
+    <input id="dp_hu" placeholder="health URL (200 dile thik), e.g. https://staging.site.com" style="width:100%;margin:2px 0"><input id="dp_pr" placeholder="production hole: tar staging target er naam" style="width:100%;margin:2px 0">
+    <div style="margin-top:6px"><button class="btn go" onclick="addDep()">Save</button> <span id="dp_out" style="color:var(--mut)"></span></div>
+    <p style="color:var(--mut);margin-top:8px">Chat e: <code>deploy ecom-staging</code>, <code>rollback ecom-staging</code>, <code>ship ~/proj: kaj | test: php artisan test | staging: ecom-staging</code>. Production e jabe shudhu oi commit staging e shofol hole, ar proti bar tomar approval lagbe. SSH key file ei PC tei thake.</p>`;return}
   if(ctabId=='x'){const x=await api('/api/ext/status');
     const ex={hyperframes:'Chat e likho: <code>video banao: Al Masud Academy er 10 sec Reel intro, portrait</code>',tradingagents:'Chat e likho: <code>analyze NVDA</code> (shudhu analysis, DreamOS kokhono trade kore na)',mirofish:'Nijer web app (localhost:3000). GPT/Gemini key + Zep key (Settings: key_zep) lage.'};
     el.innerHTML='<h3>Extensions</h3>'+Object.entries(x).map(([k,v])=>`<div class="row" style="display:block"><b>${esc(v.label)}</b> <small style="color:var(--mut)">${esc(v.license)}</small><br>

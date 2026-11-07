@@ -29,7 +29,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy")
 
 
 def hash_tok(t):
@@ -238,7 +238,7 @@ async def chat(req: Request):
         return {"id": mid, "reply": reply, "model": "demo", "task_type": task, "why": why, "cost": 0}
 
     try:
-        reply, it, ot = providers.call(provider, system, msgs, ws_id)
+        reply, it, ot = providers.call(provider, system, msgs, ws_id, task)
     except Exception as e:
         err = f"❌ {providers.PROVIDERS[provider]['label']} call fail: {e}"
         mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
@@ -295,9 +295,10 @@ async def settings(req: Request):
     d = await req.json()
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
                "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
-               "model_local", "local_enabled", "local_host", "key_cloud", "model_cloud", "cloud_base", "cloud_first", "cloud_vision", "price_cloud", "code_engine"}
+               "model_local", "local_enabled", "local_host", "key_cloud", "model_cloud", "cloud_base", "cloud_first", "cloud_vision", "price_cloud", "code_engine",
+               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily"}
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
-    scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud"}
+    scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud", "gads_customer_id", "gads_max_daily"}
     for k, v in d.items():
         if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model"} and v is not None and v != "":
             if ws and k in scoped:
@@ -568,6 +569,30 @@ def learn_lessons(ws: int = 0):
 @app.delete("/api/learn/lessons/{lid}")
 def learn_lesson_delete(lid: int):
     lessons.forget(lid)
+    return {"ok": True}
+
+
+@app.get("/api/deploy/targets")
+def deploy_targets():
+    from .tools import deploy
+    deploy.ensure()
+    return {"targets": deploy.targets(), "recent": db.q("SELECT id,ts,target,env,sha,status FROM deploys ORDER BY id DESC LIMIT 20")}
+
+
+@app.post("/api/deploy/targets")
+async def deploy_target_save(req: Request):
+    from .tools import deploy
+    d = await req.json()
+    try:
+        return {"ok": True, "name": deploy.save_target(int(d.get("ws") or 0), d)}
+    except Exception as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/deploy/targets/{name}")
+def deploy_target_delete(name: str):
+    from .tools import deploy
+    deploy.delete_target(name)
     return {"ok": True}
 
 

@@ -32,7 +32,7 @@ def test_make_video_flow(setup, monkeypatch):
             (setup / "videos" / ("vid_" + RID) / "out.mp4").write_bytes(b"x" * 2048)
         return subprocess.CompletedProcess(c, 0, "", "")
     monkeypatch.setattr(ext, "_run", fake_run)
-    monkeypatch.setattr(providers, "call", lambda p, s, m, w=0: ("```html\n<!doctype html><html><body>hi</body></html>\n```", 5, 5))
+    monkeypatch.setattr(providers, "call", lambda p, s, m, w=0, t=None: ("```html\n<!doctype html><html><body>hi</body></html>\n```", 5, 5))
     run = agent.Run(1, "video banao: x")
     global RID; RID = run.id
     res = ext.make_video(run, "test", "portrait", 5)
@@ -70,7 +70,7 @@ def test_freedev_search_and_intent(monkeypatch):
     assert agent.detect("free: postgres database") == ("freedev", "postgres database")
     db.set_setting("key_gemini", "K")
     seen = {}
-    monkeypatch.setattr(providers, "call", lambda p, s, m, w=0: (seen.setdefault("ctx", m[0]["content"]) and "PICK", 1, 1))
+    monkeypatch.setattr(providers, "call", lambda p, s, m, w=0, t=None: (seen.setdefault("ctx", m[0]["content"]) and "PICK", 1, 1))
     out = agent.flow_freedev(agent.Run(1, "x"), "email sending")
     assert out.startswith("PICK") and "Candidates:" in seen["ctx"] and "CC BY" in out
 

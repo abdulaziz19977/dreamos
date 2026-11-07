@@ -9,7 +9,7 @@ def env(monkeypatch):
         perms.grant(sc, "always")
     db.set_setting("key_gemini", "K")
     seen = {}
-    def fake_call(p, system, messages, ws_id=0):
+    def fake_call(p, system, messages, ws_id=0, task=None):
         seen["p"], seen["imgs"] = p, sum(len(m.get("images", [])) for m in messages)
         seen["sys"] = system
         return "REPORT", 10, 5

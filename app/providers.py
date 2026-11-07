@@ -78,9 +78,19 @@ def _ollama_msg(m):
     return d
 
 
-def call(p, system, messages, ws_id=0):
-    """messages: [{'role','content', optional 'images':[{'mime','b64'}]}]. Returns (text, in_tok, out_tok)."""
-    name = model_name(p)
+TASK_MODELS = ("code", "ads", "research", "write")   # per-task cloud model: setting model_cloud_<task>
+
+
+def model_for(p, task=None):
+    if p == "cloud" and task in TASK_MODELS and db.get_setting(f"model_cloud_{task}"):
+        return db.get_setting(f"model_cloud_{task}")
+    return model_name(p)
+
+
+def call(p, system, messages, ws_id=0, task=None):
+    """messages: [{'role','content', optional 'images':[{'mime','b64'}]}]. Returns (text, in_tok, out_tok).
+    task: lets the open cloud provider use a different model per kind of work (code -> GLM, ads -> Kimi ...)."""
+    name = model_for(p, task)
     if p == "local" and any(m.get("images") for m in messages) and db.get_setting("model_local_vision"):
         name = db.get_setting("model_local_vision")
     if p == "claude":

@@ -6,7 +6,7 @@ import httpx
 from . import db, perms, providers, router, ext
 from .log import log
 from . import lessons
-from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev, devloop
+from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev, devloop, deploy, gads, seoflow, ship
 
 RUNS = {}
 BD = dt.timezone(dt.timedelta(hours=6))
@@ -34,7 +34,7 @@ def llm(ws_id, system, user, task="research", images=None):
     msg = {"role": "user", "content": user}
     if images:
         msg["images"] = images
-    text, it, ot = providers.call(p, system, [msg], ws_id)
+    text, it, ot = providers.call(p, system, [msg], ws_id, task)
     db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)",
          (time.time(), ws_id, p, it, ot, providers.est_cost(p, it, ot)))
     return text
@@ -42,7 +42,7 @@ def llm(ws_id, system, user, task="research", images=None):
 
 def llm_with(ws_id, provider, system, user, task="code"):
     """Call ONE specific provider (used for the 'teacher' AI)."""
-    text, it, ot = providers.call(provider, system, [{"role": "user", "content": user}], ws_id)
+    text, it, ot = providers.call(provider, system, [{"role": "user", "content": user}], ws_id, task)
     db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)",
          (time.time(), ws_id, provider, it, ot, providers.est_cost(provider, it, ot)))
     return text
@@ -150,6 +150,26 @@ def detect(text):
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if m:
         return ("code", m.group(2), m.group(3))
+    if re.match(r"^\s*deploy\s+targets?\s*$", text, re.I):
+        return ("deploy_list",)
+    mdp = re.match(r"^\s*(deploy|rollback)\s+([a-z0-9][a-z0-9_\-]{1,30})\s*$", text, re.I)
+    if mdp:
+        return (mdp.group(1).lower(), mdp.group(2).lower())
+    msh = re.match(r"^\s*ship\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if msh:
+        body = msh.group(2)
+        tc = re.search(r"\|\s*test:\s*([^|]+)", body)
+        st = re.search(r"\|\s*staging:\s*([a-z0-9_\-]+)", body, re.I)
+        return ("ship", msh.group(1), body.split("|")[0].strip(), tc.group(1).strip() if tc else None, st.group(1).lower() if st else None)
+    mg = re.match(r"^\s*(google ads?|google ad banao|gads)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mg:
+        return ("gads", mg.group(2).strip())
+    msp = re.match(r"^\s*seo plan\s*[:\-]?\s*(\S+)\s*$", text, re.I)
+    if msp:
+        return ("seo_plan", msp.group(1))
+    mpo = re.match(r"^\s*(seo post|blog post|blog likho)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mpo:
+        return ("seo_post", mpo.group(2).strip())
     if re.match(r"^\s*(lessons?|ki ki shikhecho|ki shikhechi)\s*\??\s*$", text, re.I):
         return ("lessons",)
     mfl = re.match(r"^\s*forget lesson\s+#?(\d+)\s*$", text, re.I)
@@ -474,6 +494,13 @@ def _execute(run, intent):
         elif k == "freedev": res = flow_freedev(run, intent[1])
         elif k == "hvideo": res = ext.make_video(run, intent[1], intent[2], intent[3])
         elif k == "trading": res = ext.analyze(run, intent[1], intent[2])
+        elif k == "deploy_list": res = deploy.listing(run.ws_id)
+        elif k == "deploy": res = deploy.deploy(run, intent[1])
+        elif k == "rollback": res = deploy.rollback(run, intent[1])
+        elif k == "ship": res = ship.ship(run, intent[1], intent[2], intent[3], intent[4])
+        elif k == "gads": res = gads.make(run, intent[1], llm)
+        elif k == "seo_plan": res = seoflow.plan(run, intent[1], llm)
+        elif k == "seo_post": res = seoflow.post(run, intent[1], llm)
         elif k == "lessons": res = lessons.listing(run.ws_id)
         elif k == "forget_lesson": res = lessons.forget(intent[1])
         elif k == "learn_project": res = lessons.scan_project(run, intent[1], lambda s, u: llm(run.ws_id, s, u, "simple"))

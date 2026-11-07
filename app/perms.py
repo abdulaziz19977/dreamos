@@ -14,6 +14,8 @@ SCOPES = {
     "api.write":        {"label": "Connected software e CHANGE korte (POST/PUT/DELETE — draft only, publish na)", "risk": "high", "per_target": False},
     "code.agent":       {"label": "Project folder e code likhte/bodlate (git snapshot shoho, deploy na)", "risk": "high", "per_target": True},
     "ai.generate":      {"label": "Image generate korte (cloud API credit khoroch hoy)", "risk": "med"},
+    "deploy.staging":   {"label": "STAGING server e deploy (test site)", "risk": "high"},
+    "deploy.production": {"label": "PRODUCTION (live site) e deploy", "risk": "high", "once_only": True},
     "ads.draft":        {"label": "Meta e DRAFT/PAUSED ad banano (publish na)", "risk": "high"},
 }
 SESSION_SECS = 12 * 3600

@@ -114,3 +114,22 @@ Chat: `free: email sending` / `free: postgres database` / `free: uptime monitori
 - **Teacher**: if the main AI fails 2 test runs and another stronger AI is connected (setting `teacher_provider`: auto | off | claude | openai | gemini | cloud), the teacher takes over and what it fixes is saved as a lesson (tagged `teacher`).
 - `learn <folder>`: learn a project built by anyone (stack, structure, conventions; secrets never read). `lessons` lists, `forget lesson <id>` deletes. API: `GET /api/learn/lessons`.
 - This is memory + retrieval. It does not change model weights; for that use the training kit (Control center > Learn).
+
+## Deploy (staging first)
+Control center > Deploy: add a staging target and a production target (production needs `pair` = its staging target). SSH key stays a file on this PC.
+- `deploy <target>`: push local HEAD, on the server `git reset --hard <sha>` + your post command, health check, auto rollback if unhealthy (DB migrations are not undone).
+- Production only accepts a commit that deployed OK to its staging pair in the last 7 days, and asks `deploy.production` every time.
+- `rollback <target>`, `deploy targets`. The AI planner cannot deploy.
+
+## Ship (one command)
+`ship <folder>: <task> | test: <cmd> | staging: <target>` = dev loop (build/test/fix) -> commit if tests pass -> deploy to STAGING. Never production.
+
+## Google Ads
+`google ad banao: <product, link, location, budget, customer 123-456-7890>` -> plan + Responsive Search Ad + keywords, then ONE `googleAds:mutate` that creates budget/campaign/ad group/keywords/ad, all PAUSED (connector blocks ENABLED). Budget capped by `gads_max_daily` (default 20). Connector base URL: `https://googleads.googleapis.com/v26` (v17-v22 are sunset; check Google's release notes).
+
+## SEO
+- `seo plan <site>`: Search Console (28 days: top queries/pages) + homepage audit -> prioritized plan, quick wins, content ideas.
+- `blog likho: <topic>`: SEO article -> WordPress DRAFT (connector blocks publish).
+
+## Per-task cloud models
+Settings: separate cloud model for code / ads / research / writing (e.g. glm-5.3 for code, kimi-k3 for ads), and the Teacher provider.
