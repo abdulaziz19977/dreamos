@@ -40,7 +40,7 @@ def llm(ws_id, system, user, task="research", images=None):
     msg = {"role": "user", "content": user}
     if images:
         msg["images"] = images
-    text, it, ot = providers.call(p, system, [msg], ws_id, task)
+    text, it, ot, p, _notes = providers.call_with_fallback(p, system, [msg], ws_id, task)
     db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)",
          (time.time(), ws_id, p, it, ot, providers.est_cost(p, it, ot)))
     return text

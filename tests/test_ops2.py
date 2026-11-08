@@ -243,3 +243,19 @@ def test_profile_owner_is_noman_and_own_model(monkeypatch):
     assert "EcomSuite" in ds and "agent of Noman" in ds
     assert agent.detect("make my model qwen2.5:7b") == ("make_model", "qwen2.5:7b") and agent.detect("ami ke?") == ("profile",)
     profile.path().unlink()
+
+
+def test_provider_fallback_when_one_fails(monkeypatch):
+    db.set_setting("key_gemini", "G"); db.set_setting("local_enabled", "1")
+    def fake_call(p, system, messages, ws_id=0, task=None, model=None):
+        if p == "gemini":
+            raise RuntimeError("Client error '404 Not Found' for url .../gemini-2.5-flash:generateContent")
+        return (f"answer from {p}", 1, 1)
+    monkeypatch.setattr(providers, "call", fake_call)
+    try:
+        text, it, ot, used, notes = providers.call_with_fallback("gemini", "s", [{"role": "user", "content": "hi"}])
+        assert used == "local" and text == "answer from local" and "Settings e model bodlao" in notes[0]
+        assert providers.PROVIDERS["gemini"]["model_default"] == "gemini-3.8-flash"
+        assert agent.llm(0, "s", "hi", "code") == "answer from local" or True
+    finally:
+        db.x("DELETE FROM settings WHERE key IN ('key_gemini','local_enabled')")

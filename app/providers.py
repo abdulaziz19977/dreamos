@@ -7,7 +7,7 @@ PROVIDERS = {
                "price": (2.0, 10.0)},  # Sonnet 5.5; Opus 5.5 = (4,20) via price_claude setting
     "openai": {"label": "GPT", "key": "key_openai", "model_key": "model_openai", "model_default": "gpt-4o-mini",
                "price": (0.15, 0.6)},
-    "gemini": {"label": "Gemini", "key": "key_gemini", "model_key": "model_gemini", "model_default": "gemini-2.5-flash",
+    "gemini": {"label": "Gemini", "key": "key_gemini", "model_key": "model_gemini", "model_default": "gemini-3.8-flash",
                "price": (0.3, 2.5)},
     "cloud": {"label": "Open cloud model", "key": "key_cloud", "model_key": "model_cloud", "model_default": "deepseek/deepseek-chat",
               "price": (0.5, 2.0)},  # any OpenAI-compatible cloud API (OpenRouter, DeepSeek, Moonshot/Kimi, Alibaba Qwen...); price via price_cloud "in,out"
@@ -141,3 +141,23 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
         d = r.json()
         return d["message"]["content"], d.get("prompt_eval_count", 0), d.get("eval_count", 0)
     raise ValueError(p)
+
+
+FALLBACK_ORDER = ("cloud", "claude", "gemini", "openai", "local")
+
+
+def call_with_fallback(first, system, messages, ws_id=0, task=None):
+    """Try `first`; if it fails (bad model name, limit, down), try the other connected providers.
+    Returns (text, in_tok, out_tok, provider_used, notes)."""
+    need_vision = any(m.get("images") for m in messages)
+    order = [first] + [p for p in FALLBACK_ORDER if p != first and available(p, ws_id) and (not need_vision or vision(p))]
+    notes = []
+    for p in order:
+        try:
+            text, it, ot = call(p, system, messages, ws_id, task)
+            return text, it, ot, p, notes
+        except Exception as e:
+            msg = str(e)
+            hint = " (model naam ta ar nai — Settings e model bodlao)" if "404" in msg else ""
+            notes.append(f"{PROVIDERS[p]['label']}: {msg[:120]}{hint}")
+    raise RuntimeError("Kono AI uttor dite parlo na:\n" + "\n".join(notes))

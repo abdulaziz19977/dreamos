@@ -259,9 +259,13 @@ async def chat(req: Request):
         return {"id": mid, "reply": reply, "model": "demo", "task_type": task, "why": why, "cost": 0}
 
     try:
-        reply, it, ot = providers.call(provider, system, msgs, ws_id, task)
+        reply, it, ot, used, notes = providers.call_with_fallback(provider, system, msgs, ws_id, task)
+        if used != provider:
+            why = f"{why} → {providers.PROVIDERS[provider]['label']} fail, {providers.PROVIDERS[used]['label']} diye uttor dilam"
+            log.info("fallback %s -> %s: %s", provider, used, notes)
+            provider = used
     except Exception as e:
-        err = f"❌ {providers.PROVIDERS[provider]['label']} call fail: {e}"
+        err = f"❌ {e}"
         mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
                    (ws_id, "assistant", err, provider, task, time.time()))
         return {"id": mid, "reply": err, "model": provider, "task_type": task, "why": why, "cost": 0}
