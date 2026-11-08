@@ -10,7 +10,7 @@ import json, os, re, subprocess
 from pathlib import Path
 from urllib.parse import urlparse
 from . import code, browser
-from .. import lessons, blueprints
+from .. import lessons, blueprints, skills
 
 BLOCK_DIRS = {".git", "vendor", "node_modules", "storage", ".venv", "__pycache__", ".idea"}
 BLOCK_NAMES = re.compile(r"(^\.env|\.pem$|\.key$|id_rsa|id_ed25519|credentials|secrets?\.|\.sqlite$|\.db$)", re.I)
@@ -121,7 +121,7 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
     if used:
         ctx.log(f"🧠 {len(used)} ta ager lesson kaje lagachhi")
     hist = (f"Task: {instruction}\nTest command: {test_cmd or '(none found — tell the user to give one)'}\nProject files:\n{_tree(p)}\n"
-            + lessons.render(used) + blueprints.render(instruction))
+            + lessons.render(used) + blueprints.render(instruction) + skills.render(instruction, k=2, budget=3500))
     base_llm = llm
     tests_run, last_test, passed, summary = 0, "", False, ""
     pending, first_fail, fail_streak, teaching, learned = {}, None, 0, False, 0

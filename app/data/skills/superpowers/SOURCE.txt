@@ -1,0 +1,4 @@
+https://github.com/obra/superpowers
+commit 22f0b463e7a5e579904dd6211a520321035526f7
+license MIT
+Only SKILL.md files copied, unchanged. Scripts are NOT included and are never run by DreamOS.

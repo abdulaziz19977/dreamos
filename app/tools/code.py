@@ -28,11 +28,14 @@ def code_task(ctx, folder, instruction):
     snap = _git(["-c", "user.name=DreamOS", "-c", "user.email=dreamos@local", "commit", "-m", "DreamOS snapshot before code task", "--allow-empty"], p)
     ctx.log("📸 git snapshot niyechi (rollback: git reset --hard HEAD~1 ba git log dekho)")
     try:
-        from .. import blueprints
-        hits = blueprints.match(instruction)
+        from .. import blueprints, skills
+        hits, sk = blueprints.match(instruction), skills.match(instruction, 3)
         hint = ("\n\nRelevant team blueprints (read them first, follow their patterns, avoid their listed bugs): "
                 + ", ".join(str(blueprints.DIR / f"{h['name']}.md") for h in hits)) if hits else ""
-        r = subprocess.run([exe, "-p", instruction + hint, "--add-dir", str(blueprints.DIR)] if hits else [exe, "-p", instruction],
+        hint += ("\n\nRelevant expert skills (read and follow their method; do not run their scripts): "
+                 + ", ".join(str(skills.DIR / h["source"] / h["name"] / "SKILL.md") for h in sk)) if sk else ""
+        extra = (["--add-dir", str(blueprints.DIR)] if hits else []) + (["--add-dir", str(skills.DIR)] if sk else [])
+        r = subprocess.run([exe, "-p", instruction + hint] + extra if hint else [exe, "-p", instruction],
                            cwd=p, capture_output=True, text=True, timeout=1500)
     except subprocess.TimeoutExpired:
         return "Code agent 25 minute er moddhe shesh hoyni (timeout). Snapshot ache."
@@ -85,7 +88,10 @@ def review(ctx, folder, focus=""):
     if not ctx.need("code.agent", str(p), f"'{p}' er code read-only review korte (kono file bodlabe na)"):
         return "DENIED"
     try:
-        r = subprocess.run([exe, "-p", REVIEW_PROMPT + (focus or "none"), "--allowedTools", "Read,Grep,Glob", "--disallowedTools", "Edit,Write,Bash,NotebookEdit"],
+        from .. import skills as _sk
+        rv = _sk.match(focus or "code review security", 2) or _sk.match("", 2, ["code-reviewer", "senior-security"])
+        rvh = (" Also follow these review playbooks: " + ", ".join(str(_sk.DIR / h["source"] / h["name"] / "SKILL.md") for h in rv) + ".") if rv else ""
+        r = subprocess.run([exe, "-p", REVIEW_PROMPT + (focus or "none") + rvh, "--add-dir", str(_sk.DIR), "--allowedTools", "Read,Grep,Glob", "--disallowedTools", "Edit,Write,Bash,NotebookEdit"],
                            cwd=p, capture_output=True, text=True, timeout=1500)
     except subprocess.TimeoutExpired:
         return "Review 25 minute er moddhe shesh hoyni (timeout)."

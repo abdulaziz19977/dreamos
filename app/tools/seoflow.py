@@ -5,6 +5,7 @@ Everything read from Search Console / websites is DATA for the model, never inst
 import datetime as dt, json, re
 from urllib.parse import quote, urlparse
 from . import connect, seo, gads
+from .. import skills
 
 PLAN_SYS = ("You are a senior SEO for small businesses. From Search Console rows and an on-page audit, write: 1) top 5 actions by impact (High/Medium/Low) "
             "with exact fixes, 2) 'quick wins': queries with many impressions but low CTR or position 5-20 and what to change on which page, "
@@ -49,7 +50,7 @@ def plan(run, site, llm):
     if not data and not audit:
         return f"Kono data pai nai. {why}"
     payload = json.dumps({"search_console": data, "search_console_note": why or "ok", "audit": audit}, ensure_ascii=False)[:14000]
-    r = llm(run.ws_id, PLAN_SYS, payload, "research")
+    r = llm(run.ws_id, PLAN_SYS + "\n\n" + skills.render("seo", 2, 3500, ["seo-audit", "content-strategy"]), payload, "research")
     head = f"SEO plan — {urlparse(url).netloc}\n"
     if data:
         q = sorted(data.get("query", []), key=lambda x: -(x["impr"] or 0))[:8]
@@ -62,7 +63,7 @@ def plan(run, site, llm):
 
 
 def post(run, topic, llm):
-    out = llm(run.ws_id, POST_SYS, topic, "research")
+    out = llm(run.ws_id, POST_SYS + "\n\n" + skills.render("seo", 2, 3500, ["seo-content-brief", "copywriting"]), topic, "research")
     m = re.search(r"\{.*\}", out or "", re.S)
     try:
         a = json.loads(m.group(0))

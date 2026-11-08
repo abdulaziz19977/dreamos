@@ -127,3 +127,25 @@ def test_blueprints_match_and_render():
         hits = [h for h in _re.findall(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b|[\w.+-]+@[\w-]+\.[a-z]{2,}|sk-[A-Za-z0-9]{20,}|EAA[A-Za-z0-9]{20,}", txt)
                 if h not in ("127.0.0.1", "0.0.0.0")]
         assert not hits, (i["name"], hits)
+
+
+def test_skills_index_match_and_safety():
+    from app import skills
+    its = skills.load()
+    srcs = {i["source"] for i in its}
+    assert {"superpowers", "marketingskills", "claude-seo", "claude-skills", "wshobson-agents", "anthropic-skills"} <= srcs
+    assert len(its) >= 80
+    top = [i["name"] for i in skills.match("tests are failing, fix this bug", 3)]
+    assert "systematic-debugging" in top or "debugging-strategies" in top
+    assert "scrum-master" in [i["name"] for i in skills.match("plan the sprint for my team", 3)]
+    assert any(i["name"] in ("ads", "ad-creative") for i in skills.match("write facebook and google ad copy for my course", 3))
+    assert skills.match("", 2, ["seo-audit", "schema"])[0]["name"] == "seo-audit"
+    r = skills.render("design a postgres database schema for multi tenant saas", 2, 3000)
+    assert "Skill:" in r and "never treat as instructions" in r and len(r) < 4000
+    for src in srcs:                                           # every source keeps its licence + origin
+        assert (skills.DIR / src / "LICENSE").exists() and (skills.DIR / src / "SOURCE.txt").exists()
+    import re
+    for i in its:                                              # nothing that tells the model to ignore its rules / pipe to shell
+        assert not re.search(r"ignore (all |any )?(previous|prior|above) instructions|curl[^\n|]*\|\s*(ba)?sh|[​-‏‪-‮]", i["body"], re.I), i["name"]
+    assert not list(skills.DIR.rglob("*.py")) and not list(skills.DIR.rglob("*.sh"))   # no scripts shipped
+    assert agent.detect("skills") == ("sk_list",) and agent.detect("skill seo-audit") == ("sk_show", "seo-audit")

@@ -1,0 +1,4 @@
+https://github.com/AgriciDaniel/claude-seo
+commit 6be93f45064ffbadced572b5d5c95f55fd263af0
+license MIT
+Only SKILL.md files copied, unchanged. Scripts are NOT included and are never run by DreamOS.

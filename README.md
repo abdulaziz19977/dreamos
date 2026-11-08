@@ -147,3 +147,6 @@ Yoast / Rank Math fields need the small **DreamOS SEO Bridge** plugin: `app/data
 
 ## Blueprints
 `app/data/blueprints/*.md`: how the DreamLance IT products were built (EcomSuite, AI inbox, OMP, WordPress plugin patterns, WooCommerce theme, DreamSchool, LMS, DreamPay, DreamCheck, DreamSocial, delivery app, security playbook, house rules). The dev loop / ship / code commands put the best matching blueprints in the AI prompt automatically. `blueprints`, `blueprint <name>`. Add your own .md in the same format.
+
+## Expert skills (open-source, vetted)
+`app/data/skills/`: 87 SKILL.md playbooks from obra/superpowers (TDD, systematic debugging, plans, code review), coreyhaines31/marketingskills (SEO, ads, CRO, copy, pricing, email, launch), AgriciDaniel/claude-seo (technical/local/e-commerce/schema SEO), alirezarezvani/claude-skills (SaaS scaffold, backend/frontend/security, DB, CI/CD, incidents, product/project management), wshobson/agents (API design, migrations, SQL, billing, testing, deploy pipelines) and anthropics/skills (frontend-design, webapp-testing). MIT / Apache-2.0, licences kept (see NOTICE.md). Only the text is used: the best 1-3 skills for a job go into the AI prompt (dev loop, ship, code, review, SEO, ads, planner, chat). Scripts are not shipped or run. `skills`, `skill <name>`. Add your own in `app/data/skills/custom/<name>/SKILL.md`.

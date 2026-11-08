@@ -222,6 +222,11 @@ async def chat(req: Request):
     ex = learn.examples(ws_id, task, text)
     if ex:
         system += "\n" + ex
+    if task in ("code", "ads", "research", "strategy", "write", "report"):
+        from . import skills
+        sk = skills.render(text, 2, 2500)
+        if sk:
+            system += "\n" + sk
 
     hist = db.q("SELECT role, content FROM messages WHERE ws_id=? AND role IN ('user','assistant') ORDER BY id DESC LIMIT 11", (ws_id,))[::-1]
     msgs = [{"role": h["role"], "content": h["content"]} for h in hist][-10:]

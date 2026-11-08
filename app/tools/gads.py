@@ -3,7 +3,7 @@ budget + campaign + ad group + keywords + ad, everything PAUSED. Nothing spends 
 Uses the 'google_ads' connector (OAuth + developer token). The connector blocks any payload with "status":"ENABLED"."""
 import json, re
 from urllib.parse import urlparse
-from .. import db
+from .. import db, skills
 from . import connect
 
 COPY_SYS = """You are a senior Google Ads (Search) strategist for small businesses (often Bangladesh / Gulf). From the brief, reply with ONE JSON object only:
@@ -61,7 +61,7 @@ def build_ops(cid, c, max_budget):
 
 
 def make(run, brief, llm):
-    out = llm(run.ws_id, COPY_SYS, brief, "ads")
+    out = llm(run.ws_id, COPY_SYS + "\n\n" + skills.render("ads", 2, 3500, ["ads", "ad-creative"]), brief, "ads")
     if out is None:
         return "AI connect nai. Settings e model dao."
     m = re.search(r"\{.*\}", out, re.S)

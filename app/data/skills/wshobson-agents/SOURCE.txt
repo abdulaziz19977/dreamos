@@ -1,0 +1,4 @@
+https://github.com/wshobson/agents
+commit 4bde3168b43c0655c4d00ea2726e631719908a6d
+license MIT
+Only SKILL.md files copied, unchanged. Scripts are NOT included and are never run by DreamOS.

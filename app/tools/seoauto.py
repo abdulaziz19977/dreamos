@@ -10,7 +10,7 @@ SEO title/meta go into Yoast or Rank Math fields through the small 'DreamOS SEO 
 import json, re, time
 from urllib.parse import urlparse, quote
 import httpx
-from .. import db
+from .. import db, skills
 from . import seo, connect, gads, seoflow
 
 DDL = """CREATE TABLE IF NOT EXISTS seo_changes(
@@ -109,7 +109,7 @@ def auto(ctx, site, llm, n=15, drafts=2):
             ctx.log(f"skip {u}: {type(e).__name__}")
     if not audits:
         return f"{host} er kono page poRte parini."
-    out = llm(ctx.ws_id, FIX_SYS, json.dumps(audits, ensure_ascii=False)[:16000], "research")
+    out = llm(ctx.ws_id, FIX_SYS + "\n\n" + skills.render("seo", 3, 4000, ["seo-audit", "seo-page", "schema"]), json.dumps(audits, ensure_ascii=False)[:16000], "research")
     m = re.search(r"\{.*\}", out or "", re.S)
     try:
         fx = json.loads(m.group(0))
