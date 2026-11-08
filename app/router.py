@@ -77,6 +77,8 @@ def choose(task_type, ws_id, need_vision=False):
         else:
             order.insert(order.index("claude") + 1 if "claude" in order else 0, "cloud")
     cands = [p for p in order if providers.available(p, ws_id) and (not need_vision or providers.vision(p))]
+    if "local" in cands and len(cands) > 1 and providers.local_is_slow():
+        cands = [p for p in cands if p != "local"] + ["local"]     # slow CPU-only local model: use it only as a backup
     if not cands:
         return None, f"কোনো provider connected নেই → demo mode (task: {task_type}; ideal: {order[0]})"
     if over_budget:

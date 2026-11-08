@@ -270,3 +270,25 @@ def test_local_enabled_accepts_on():
     TestClient(m.app).post("/api/settings", json={"local_enabled": "on"}, headers={"x-token": m.TOKEN})
     assert db.get_setting("local_enabled") == "1"
     db.x("DELETE FROM settings WHERE key='local_enabled'")
+
+
+def test_slow_cpu_local_becomes_backup_and_gemini_low_thinking(monkeypatch):
+    from app import router
+    import httpx
+    db.set_setting("local_enabled", "1"); db.set_setting("key_gemini", "G")
+    try:
+        assert router.choose("simple", 1)[0] == "local"
+        db.set_setting("local_tps", "4.5")                     # CPU-only speed measured
+        assert providers.local_is_slow() and router.choose("simple", 1)[0] == "gemini"
+        sent = []
+        class R:
+            status_code = 200
+            def raise_for_status(self): pass
+            def json(self): return {"candidates": [{"content": {"parts": [{"text": "hi"}]}}], "usageMetadata": {}}
+        monkeypatch.setattr(providers.httpx, "post", lambda url, **k: sent.append(k["json"]) or R())
+        providers.call("gemini", "s", [{"role": "user", "content": "hello"}], 0, "simple")
+        assert sent[-1]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "low"
+        providers.call("gemini", "s", [{"role": "user", "content": "build"}], 0, "code")
+        assert "generationConfig" not in sent[-1]
+    finally:
+        db.x("DELETE FROM settings WHERE key IN ('local_enabled','key_gemini','local_tps','speed_local')")

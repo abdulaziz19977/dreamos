@@ -89,9 +89,20 @@ def _telegram(rows):
         rows.append(("Telegram bot", "❌", type(e).__name__))
 
 
+def _speed(rows):
+    for p in providers.PROVIDERS:
+        s = db.get_setting(f"speed_{p}")
+        if s:
+            rows.append((f"Speed {providers.PROVIDERS[p]['label']}", "✅" if float(s) < 10 else "⚠️", f"gorr {s}s proti uttor"))
+    tps = db.get_setting("local_tps")
+    if tps:
+        slow = providers.local_is_slow()
+        rows.append(("Local model speed", "⚠️" if slow else "✅", f"{tps} token/s" + (" — CPU te cholchhe (GPU nai): boro kaj cloud e jabe, local shudhu backup" if slow else "")))
+
+
 def run(ctx):
     rows = []
-    for part in (_ai, _deps, _telegram, _ssh):
+    for part in (_ai, _speed, _deps, _telegram, _ssh):
         try:
             part(rows)
         except Exception as e:

@@ -112,9 +112,17 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
         return d["choices"][0]["message"]["content"], d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
     if p == "gemini":
         contents = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}] + [{"inline_data": {"mime_type": i["mime"], "data": i["b64"]}} for i in m.get("images", [])]} for m in messages]
-        r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{name}:generateContent", timeout=120,
-                       headers={"x-goog-api-key": key("gemini", ws_id)},
-                       json={"systemInstruction": {"parts": [{"text": system}]}, "contents": contents})
+        body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents}
+        lvl = db.get_setting("gemini_thinking", "auto")
+        if lvl == "auto":                       # quick chat = little thinking (much faster); code/plans keep the model default
+            lvl = "low" if task in (None, "simple", "write", "report", "vision") else ""
+        if lvl in ("minimal", "low", "medium", "high") and name.startswith("gemini-3"):
+            body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": lvl}}
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{name}:generateContent"
+        r = httpx.post(url, timeout=httpx.Timeout(90, connect=10), headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
+        if r.status_code == 400 and "generationConfig" in body:      # model does not accept that level: retry plain
+            body.pop("generationConfig")
+            r = httpx.post(url, timeout=httpx.Timeout(90, connect=10), headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
         r.raise_for_status()
         d = r.json()
         text = "".join(pt.get("text", "") for pt in d["candidates"][0]["content"]["parts"])
@@ -139,6 +147,13 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
             "model": name, "stream": False, "messages": [{"role": "system", "content": system}] + [_ollama_msg(m) for m in messages]})
         r.raise_for_status()
         d = r.json()
+        try:
+            if d.get("eval_count") and d.get("eval_duration"):
+                tps = d["eval_count"] / (d["eval_duration"] / 1e9)
+                old = float(db.get_setting("local_tps", "0") or 0)
+                db.set_setting("local_tps", f"{(tps if not old else old * 0.7 + tps * 0.3):.1f}")
+        except Exception:
+            pass
         return d["message"]["content"], d.get("prompt_eval_count", 0), d.get("eval_count", 0)
     raise ValueError(p)
 
@@ -152,12 +167,33 @@ def call_with_fallback(first, system, messages, ws_id=0, task=None):
     need_vision = any(m.get("images") for m in messages)
     order = [first] + [p for p in FALLBACK_ORDER if p != first and available(p, ws_id) and (not need_vision or vision(p))]
     notes = []
+    import time as _t
     for p in order:
         try:
+            t0 = _t.time()
             text, it, ot = call(p, system, messages, ws_id, task)
+            record_speed(p, _t.time() - t0)
             return text, it, ot, p, notes
         except Exception as e:
             msg = str(e)
             hint = " (model naam ta ar nai — Settings e model bodlao)" if "404" in msg else ""
             notes.append(f"{PROVIDERS[p]['label']}: {msg[:120]}{hint}")
     raise RuntimeError("Kono AI uttor dite parlo na:\n" + "\n".join(notes))
+
+
+def record_speed(p, secs):
+    try:
+        old = float(db.get_setting(f"speed_{p}", "0") or 0)
+        db.set_setting(f"speed_{p}", f"{(secs if not old else old * 0.7 + secs * 0.3):.1f}")
+    except Exception:
+        pass
+
+
+def local_is_slow():
+    """CPU-only Ollama (no GPU) is slow with long prompts. Measured from real answers (tokens/sec, seconds per reply)."""
+    tps = float(db.get_setting("local_tps", "0") or 0)
+    secs = float(db.get_setting("speed_local", "0") or 0)
+    forced = db.get_setting("local_speed", "auto")
+    if forced in ("fast", "slow"):
+        return forced == "slow"
+    return (tps and tps < 12) or secs > 15

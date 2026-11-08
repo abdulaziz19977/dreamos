@@ -258,6 +258,11 @@ async def chat(req: Request):
                    (ws_id, "assistant", reply, "demo", task, time.time()))
         return {"id": mid, "reply": reply, "model": "demo", "task_type": task, "why": why, "cost": 0}
 
+    if provider == "local":     # small local model: short prompt = much faster (no skills, short profile, last 4 messages)
+        system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}. Workspace: {ws['name']}.\n" + profile.prompt_block(600)
+                  + "Reply in the user's language/style (Banglish/Bangla/English), short and practical.\n"
+                  + ("Relevant memory:\n" + "\n".join("- " + mm["text"] for mm in mems[:3]) + "\n" if mems else ""))
+        msgs = msgs[-4:]
     try:
         reply, it, ot, used, notes = providers.call_with_fallback(provider, system, msgs, ws_id, task)
         if used != provider:
@@ -321,7 +326,7 @@ async def settings(req: Request):
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
                "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
                "model_local", "local_enabled", "local_host", "key_cloud", "model_cloud", "cloud_base", "cloud_first", "cloud_vision", "price_cloud", "code_engine",
-               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time", "telegram_token", "max_parallel", "git_mode", "compare_models", "ads_roas_target", "ads_week_cap", "key_jina", "owner_name"}
+               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time", "telegram_token", "max_parallel", "git_mode", "compare_models", "ads_roas_target", "ads_week_cap", "key_jina", "owner_name", "gemini_thinking", "local_speed"}
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud", "gads_customer_id", "gads_max_daily"}
     if "local_enabled" in d and str(d["local_enabled"]).strip() != "":
