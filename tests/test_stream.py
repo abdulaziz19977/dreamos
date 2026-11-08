@@ -119,3 +119,16 @@ def test_gemini_slow_model_switches_and_no_repeat(monkeypatch):
         assert got == ["half"] and len(calls) == 1     # no second model, no repeated text
     finally:
         db.x("DELETE FROM settings WHERE key='key_gemini'")
+
+
+def test_help_is_instant_and_lists_everything():
+    from fastapi.testclient import TestClient
+    import app.main as m
+    c = TestClient(m.app)
+    for q in ("help", "tmi ki ki korte paro?", "tumi ki ki kaj korte paro", "what can you do"):
+        r = c.post("/api/chat", json={"ws": 1, "text": q}, headers={"x-token": m.TOKEN}).json()
+        assert r["model"] == "system" and r["task_type"] == "help", q
+        for k in ("seo auto", "ship", "google ad", "monitor add", "Telegram", "make my model", "PAUSED"):
+            assert k in r["reply"], k
+    assert not m.HELP_RE.match("ki ki korte paro amar site e")       # longer sentences still go to the AI
+    assert c.get("/api/help", headers={"x-token": m.TOKEN}).json()["text"].startswith("# DreamOS")

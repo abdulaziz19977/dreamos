@@ -165,6 +165,19 @@ def _say(ws_id, reply, model, task, why, cost=0, **extra):
     return {"id": mid, "reply": reply, "model": model, "task_type": task, "why": why, "cost": cost, **extra}
 
 
+HELP_RE = re.compile(r"^\s*(help|/help|commands?|menu|\?|ki ki (kaj )?korte paro|tumi ki ki (kaj )?korte paro|tmi ki ki (kaj )?korte paro|"
+                     r"ki ki paro|tomar (ki ki )?(khomota|feature|kaj)( ki ki)?|what can you do|তুমি কি কি (কাজ )?করতে পারো)\s*[?.!]*\s*$", re.I)
+
+
+def help_text():
+    return (Path(__file__).parent / "data" / "help.md").read_text(encoding="utf-8")
+
+
+@app.get("/api/help")
+async def api_help():
+    return {"text": help_text()}
+
+
 def _prepare(d, user):
     """Everything before the AI call. Returns {"done": response} for instant answers, or a context dict for the AI."""
     ws_id, text = int(d["ws"]), (d.get("text") or "").strip()
@@ -181,6 +194,10 @@ def _prepare(d, user):
     if m:
         db.x("INSERT INTO memories(ws_id,kind,text,ts) VALUES(?,?,?,?)", (ws_id, "fact", m.group(2).strip(), time.time()))
         return {"done": _say(ws_id, "✅ Mone rekhe dilam (" + ws["name"] + " workspace e).", "system", "memory", "memory command")}
+
+    # help: instant, no AI call
+    if HELP_RE.match(text):
+        return {"done": _say(ws_id, help_text(), "system", "help", "help command — AI call lage nai")}
 
     # repeated-command detector -> suggest turning it into a workflow
     nrm = perms.norm(text)[:120]

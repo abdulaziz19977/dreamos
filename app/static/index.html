@@ -85,6 +85,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <div class="tabs"><button class="icon" onclick="tog('left')">🧠</button><button class="icon" onclick="tog('right')">💬</button></div>
   <button class="icon" title="Workspace settings" onclick="openWs()">🗂</button>
   <span id="who" style="font-size:11px;color:var(--mut);align-self:center"></span>
+  <button class="icon" title="Help: ami ki ki korte pari" onclick="send('help')">❓</button>
   <button class="icon badge" id="ctlBtn" title="Control: permissions, workflows, notifications" onclick="openCtl()">🛡<i id="unread" style="display:none">0</i></button>
   <button class="icon" id="setBtn" title="Settings" onclick="document.getElementById('dlgSet').showModal()">⚙</button>
 </header>
@@ -185,8 +186,11 @@ async function hydrateImages(){
 function bubble(m){
   const fb=m.role=='assistant'&&m.id?`<button onclick="fb(${m.id},1)">👍</button><button onclick="fb(${m.id},-1)">👎</button>`:'';
   const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}${m.id&&m.content.length>120?` <button onclick="exportMsg(${m.id},'pdf')" title="PDF">📄</button><button onclick="exportMsg(${m.id},'docx')" title="Word">📝</button>`:''}</div>`:'';
-  return `<div class="msg ${m.role}"><div class="b">${esc(m.content).replace(/\[\[file:([\w.\-]+)\]\]/g,(x,f)=>`<button class="btn" onclick="dlFile('${f}')">⬇ ${f}</button>`)}</div>${meta}</div>`;
+  return `<div class="msg ${m.role}"><div class="b">${md(m.content).replace(/\[\[file:([\w.\-]+)\]\]/g,(x,f)=>`<button class="btn" onclick="dlFile('${f}')">⬇ ${f}</button>`)}</div>${meta}</div>`;
 }
+// light markdown (after escaping, so no HTML from the AI ever runs)
+function md(t){return esc(t).replace(/^#{1,6}\s+(.+)$/gm,'<b style="font-size:1.05em">$1</b>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>')
+  .replace(/`([^`\n]+)`/g,'<code style="background:rgba(127,127,127,.18);padding:0 4px;border-radius:4px">$1</code>').replace(/^(\s*)[-*]\s+/gm,'$1• ').replace(/^---+$/gm,'')}
 function setWs(id){WS=id;localStorage.setItem('dos_ws',id);refresh()}
 function tog(s){$(s).classList.toggle('show')}
 let ATT=[];
@@ -214,9 +218,11 @@ async function send(text){
     B.removeAttribute('id');$('liveM')?.removeAttribute('id');
     if(!r)throw new Error('uttor shesh hoy nai');
     if(r.run_id){trackRun(r.run_id,r.suggest_workflow,text);return}
-    $('caption').textContent=r.reply.length>260?r.reply.slice(0,260)+'…':r.reply;
+    if(r.task_type=='help'){$('caption').textContent='Puro list Mission Log e dilam 👉';setMode('idle');await refresh();return}
+    const plain=r.reply.replace(/^#{1,6}\s+/gm,'').replace(/\*\*|`/g,'');
+    $('caption').textContent=plain.length>260?plain.slice(0,260)+'…':plain;
     $('status').textContent=(r.model+' · '+r.task_type).toUpperCase();
-    speak(r.reply);await refresh();
+    speak(plain);await refresh();
   }catch(e){$('caption').textContent='Error: '+e.message;setMode('idle')}
 }
 $('inp').addEventListener('keydown',e=>{if(e.key=='Enter')send($('inp').value)});

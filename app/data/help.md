@@ -1,0 +1,77 @@
+# DreamOS — ami ki ki korte pari
+
+Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujhe nibo. Neeche command gulo shortcut.
+
+## 1. Chat ar AI assistant
+- Banglish / Bangla / English e uttor, ChatGPT er moto live lekha
+- DreamLance IT, tomar product ar team somporke jani
+- Chobi pathale dekhe boli ki ase
+- Voice: mic e bolo, ami pore shonai
+- `mone rakho: ...` — kichu mone rakhte
+
+## 2. Nijer theke bujhe plan kore kaj
+- Boro kaj e age plan dekhai, tumi approve korle kaj kori
+- `goal: ...` — boro lokkho chhoto step e bhag kore kori
+- `brief` — aj ki kaj, ki pending, ki problem
+
+## 3. Software development (SaaS, website, plugin)
+- `code <folder>: <kaj>` — code likhi, test chalai, fail hole fix kori
+- `ship <folder>: <kaj>` — build → test → fix → commit → staging deploy → report
+- `review <folder>` — code review, bug ar security problem
+- `learn project <folder>` — tomar purono project theke shikhe style follow kori
+- `skills`, `blueprints` — Laravel / WordPress / SaaS er ready naksha ar GitHub skill
+- `api: <ki lagbe>` — 1400+ free API theke khuje dei
+
+## 4. Deploy (server)
+- `deploy targets`, `deploy <target>`, `rollback <target>`
+- Age staging, tarpor production; health check fail hole nijei rollback
+
+## 5. SEO (kaj-o kori, shudhu plan na)
+- `seo auto <site>` — puro site crawl, protiti page er title/meta/H1/link/schema fix ready
+- `seo changes` — ki ready ase dekho; `seo apply 1,2,5` — tumi bolle WordPress e boshai
+- `seo plan <site>` — Search Console data theke priority plan
+- `seo post: <topic>` — SEO article draft
+
+## 6. Ads
+- `google ad: <brief>` — campaign + ad group + keyword + ad, shob PAUSED
+- Facebook / Meta ad — campaign → ad set → creative → ad, shob PAUSED draft
+- `ads report` — performance ar ki bodlano uchit
+- Publish ar taka khoroch shob somoy TUMI koro — ami publish/pay/boost click kori na
+
+## 7. Computer ar browser control
+- Browser e site e kaj kori (login tumi nije koro, ami password type kori na)
+- Desktop app e screen dekhe mouse/keyboard chalai (permission dile)
+- File pora/lekha, command chalano — protibar permission chai
+
+## 8. Business management
+- `client add: ...`, `project add: ...`, `invoice add: ...`
+- `clients`, `projects`, `invoices`, `project done #2`, `invoice paid #3`
+- `report client <naam>` — client report (PDF / Word)
+- ShopNow BD WooCommerce sales report
+- Alada client er jonno alada workspace (brand voice, rule, budget)
+
+## 9. Pahara ar alert
+- `monitor add <site>` — down / slow / SSL shesh hole alert + fix plan (`fix #1`)
+- `monitors`, `monitor remove #1`
+- `doctor` — puro system check (AI, key, speed, Telegram, SSH)
+- Protidin nijei backup
+
+## 10. Telegram theke control
+- Phone theke chat, plan approve, report, daily brief — PC te kono port khulte hoy na
+
+## 11. Content ar onnanno
+- Chobi banano (Gemini/OpenAI key lage), HTML theke video, video link theke transcript
+- Competitor site analysis, trading analysis
+- Je kono uttor PDF / Word e download (uttorer niche 📄 📝)
+
+## 12. Shikhte thaki
+- 👎 diye bhul dhoriye dile rule hishebe mone rakhi
+- Kaj fix / build korle lesson jomai, porer bar kaje lagai — `lessons`
+- `make my model` — tomar tottho diye nijer local model "dreamlance-noman"
+- `profile` — ami tomar somporke ki jani
+- `compare models` — kon AI tomar kaje bhalo
+- Ek AI fail korle onno AI te chole jai (Gemini → Groq/Ollama Cloud → Claude → OpenAI → local)
+
+## Mone rakho
+- Google Ads, Meta, Search Console, WordPress, server SSH — access/key connect korle tobe chalu hoy (Control center)
+- Druto ar bhalo uttorer jonno Control center → Cloud AI te Groq ba Ollama Cloud key add koro
