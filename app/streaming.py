@@ -27,19 +27,23 @@ def gemini_models(task):
 
 
 def _gemini(system, messages, ws_id, task):
+    """Chat is interactive: little thinking, and if a model sends nothing within FIRST_WAIT seconds (overloaded),
+    the next Gemini model is tried right away instead of waiting 90s."""
     contents = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}] +
                  [{"inline_data": {"mime_type": i["mime"], "data": i["b64"]}} for i in m.get("images", [])]} for m in messages]
+    first_wait = float(db.get_setting("gemini_first_wait", "25") or 25)
     last = None
     for model in gemini_models(task):
         body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents}
         lvl = db.get_setting("gemini_thinking", "auto")
-        if lvl == "auto":                   # quick chat = little thinking (fast); lite models already think minimally
-            lvl = "low" if (task in QUICK and "lite" not in model) else ""
+        if lvl == "auto":                   # chat = little thinking (fast); lite models already think minimally
+            lvl = "" if "lite" in model else "low"
         if lvl in ("minimal", "low", "medium", "high") and model.startswith("gemini-3"):
             body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": lvl}}
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
+        got = False
         try:
-            with httpx.stream("POST", url, json=body, timeout=httpx.Timeout(90, connect=10),
+            with httpx.stream("POST", url, json=body, timeout=httpx.Timeout(connect=10, read=first_wait, write=30, pool=10),
                               headers={"x-goog-api-key": providers.key("gemini", ws_id)}) as r:
                 if r.status_code >= 400:
                     r.read()
@@ -47,7 +51,6 @@ def _gemini(system, messages, ws_id, task):
                     if r.status_code in (401, 403):
                         break         # bad key: other Gemini models won't help
                     continue          # busy / closed model / unsupported setting -> next Gemini model
-                got = False
                 for data in _sse_lines(r):
                     try:
                         d = json.loads(data)
@@ -61,7 +64,9 @@ def _gemini(system, messages, ws_id, task):
                     return
                 last = RuntimeError(f"Gemini {model}: khali uttor")
         except httpx.HTTPError as e:
-            last = RuntimeError(f"Gemini {model}: {type(e).__name__}")
+            if got:                   # already showing words: don't restart with another model (would repeat text)
+                raise RuntimeError(f"Gemini {model}: {type(e).__name__}")
+            last = RuntimeError(f"Gemini {model}: {'uttor dite deri korchhe (' + str(int(first_wait)) + 's)' if isinstance(e, httpx.TimeoutException) else type(e).__name__}")
     raise last or RuntimeError("Gemini fail")
 
 

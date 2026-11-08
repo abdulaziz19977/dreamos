@@ -112,6 +112,122 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
         return d["choices"][0]["message"]["content"], d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
     if p == "gemini":
         contents = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}] + [{"inline_data": {"mime_type": i["mime"], "data": i["b64"]}} for i in m.get("images", [])]} for m in messages]
+        quick = task in (None, "simple", "write", "report", "vision")
+        if model:
+            chain = [name]
+        else:   # quick jobs (understand / classify / chat) start on the fast model; busy or slow model -> next Gemini model
+            fast = db.get_setting("model_gemini_fast", "gemini-3.5-flash-lite") if task == "simple" else ""
+            chain = list(dict.fromkeys(m for m in (fast, name, "gemini-3.6-flash", "gemini-3.5-flash-lite") if m))
+        wait = 45 if quick else 150
+        last = None
+        for nm in chain:
+            body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents}
+            lvl = db.get_setting("gemini_thinking", "auto")
+            if lvl == "auto":                   # quick chat = little thinking (much faster); code/plans keep the model default
+                lvl = "low" if (quick and "lite" not in nm) else ""
+            if lvl in ("minimal", "low", "medium", "high") and nm.startswith("gemini-3"):
+                body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": lvl}}
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{nm}:generateContent"
+            try:
+                r = httpx.post(url, timeout=httpx.Timeout(wait, connect=10), headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
+                if r.status_code == 400 and "generationConfig" in body:      # model does not accept that level: retry plain
+                    body.pop("generationConfig")
+                    r = httpx.post(url, timeout=httpx.Timeout(wait, connect=10), headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
+            except httpx.TimeoutException:
+                last = RuntimeError(f"Gemini {nm}: {wait}s e uttor dilo na (Google busy)")
+                continue
+            if r.status_code in (404, 429, 500, 503) and nm != chain[-1]:
+                last = RuntimeError(f"Gemini {nm}: HTTP {r.status_code}")
+                continue
+            r.raise_for_status()
+            d = r.json()
+            text = "".join(pt.get("text", "") for pt in d["candidates"][0]["content"]["parts"] if not pt.get("thought"))
+            u = d.get("usageMetadata", {})
+            return text, u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0)
+        raise last or RuntimeError("Gemini fail")
+    if p == "cloud":
+        from . import cloudslots
+        return bool(cloudslots.slots(ws_id))
+    return bool(key(p, ws_id))
+
+
+def vision(p):
+    """Can this provider take images? (local only if a vision model is configured, e.g. llava / qwen2.5vl)"""
+    if p == "local":
+        return bool(db.get_setting("model_local_vision"))
+    if p == "cloud":
+        from . import cloudslots
+        return any(s["vision"] for s in cloudslots.slots())
+    return True
+
+
+def est_cost(p, in_tok, out_tok):
+    over = db.get_setting(f"price_{p}")  # optional override "in,out" USD per 1M tokens
+    try:
+        pi, po = [float(x) for x in over.split(",")] if over else PROVIDERS[p]["price"]
+    except Exception:
+        pi, po = PROVIDERS[p]["price"]
+    return (in_tok * pi + out_tok * po) / 1_000_000
+
+
+def rough_tokens(text):
+    return max(1, len(text) // 4)
+
+
+def _claude_msg(m):
+    if not m.get("images"):
+        return {"role": m["role"], "content": m["content"]}
+    parts = [{"type": "image", "source": {"type": "base64", "media_type": i["mime"], "data": i["b64"]}} for i in m["images"]]
+    return {"role": m["role"], "content": parts + [{"type": "text", "text": m["content"]}]}
+
+
+def _openai_msg(m):
+    if not m.get("images"):
+        return {"role": m["role"], "content": m["content"]}
+    parts = [{"type": "text", "text": m["content"]}] + [
+        {"type": "image_url", "image_url": {"url": f"data:{i['mime']};base64,{i['b64']}"}} for i in m["images"]]
+    return {"role": m["role"], "content": parts}
+
+
+def _ollama_msg(m):
+    d = {"role": m["role"], "content": m["content"]}
+    if m.get("images"):
+        d["images"] = [i["b64"] for i in m["images"]]
+    return d
+
+
+TASK_MODELS = ("code", "ads", "research", "write")   # per-task cloud model: setting model_cloud_<task>
+
+
+def model_for(p, task=None):
+    if p == "cloud" and task in TASK_MODELS and db.get_setting(f"model_cloud_{task}"):
+        return db.get_setting(f"model_cloud_{task}")
+    return model_name(p)
+
+
+def call(p, system, messages, ws_id=0, task=None, model=None):
+    """messages: [{'role','content', optional 'images':[{'mime','b64'}]}]. Returns (text, in_tok, out_tok).
+    task: lets the open cloud provider use a different model per kind of work (code -> GLM, ads -> Kimi ...)."""
+    name = model or model_for(p, task)
+    if p == "local" and any(m.get("images") for m in messages) and db.get_setting("model_local_vision"):
+        name = db.get_setting("model_local_vision")
+    if p == "claude":
+        r = httpx.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
+            "x-api-key": key("claude", ws_id), "anthropic-version": "2023-06-01"},
+            json={"model": name, "max_tokens": 4096, "system": system, "messages": [_claude_msg(m) for m in messages]})
+        r.raise_for_status()
+        d = r.json()
+        text = "".join(b.get("text", "") for b in d["content"])
+        return text, d["usage"]["input_tokens"], d["usage"]["output_tokens"]
+    if p == "openai":
+        r = httpx.post("https://api.openai.com/v1/chat/completions", timeout=120,
+                       headers={"Authorization": "Bearer " + key("openai", ws_id)},
+                       json={"model": name, "messages": [{"role": "system", "content": system}] + [_openai_msg(m) for m in messages]})
+        r.raise_for_status()
+        d = r.json()
+        return d["choices"][0]["message"]["content"], d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
+    if p == "gemini":
+        contents = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}] + [{"inline_data": {"mime_type": i["mime"], "data": i["b64"]}} for i in m.get("images", [])]} for m in messages]
         body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents}
         lvl = db.get_setting("gemini_thinking", "auto")
         if lvl == "auto":                       # quick chat = little thinking (much faster); code/plans keep the model default

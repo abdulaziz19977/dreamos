@@ -79,3 +79,43 @@ def test_gemini_sse_parse_and_busy_model_skip(monkeypatch):
         assert out == "Assalamu alaikum" and len(calls) == 2 and calls[0] != calls[1]
     finally:
         db.x("DELETE FROM settings WHERE key='key_gemini'")
+
+
+def test_gemini_slow_model_switches_and_no_repeat(monkeypatch):
+    import contextlib, httpx
+    calls = []
+
+    class R:
+        status_code = 200
+        def __init__(self, lines): self._l = lines
+        def read(self): return b""
+        def iter_lines(self):
+            for l in self._l:
+                if l == "TIMEOUT":
+                    raise httpx.ReadTimeout("The read operation timed out")
+                yield l
+
+    @contextlib.contextmanager
+    def fake_stream(method, url, **kw):
+        calls.append(url)
+        assert kw["timeout"].read <= 30          # first word must come fast, else next model
+        yield R(["TIMEOUT"] if len(calls) == 1 else ['data: {"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}'])
+    monkeypatch.setattr(httpx, "stream", fake_stream)
+    db.set_setting("key_gemini", "G")
+    try:
+        assert "".join(streaming.stream("gemini", "s", [{"role": "user", "content": "x"}], 0, "code")) == "ok" and len(calls) == 2
+
+        @contextlib.contextmanager
+        def mid_fail(method, url, **kw):
+            calls.append(url)
+            yield R(['data: {"candidates":[{"content":{"parts":[{"text":"half"}]}}]}', "TIMEOUT"])
+        monkeypatch.setattr(httpx, "stream", mid_fail)
+        calls.clear(); got = []
+        try:
+            for t in streaming.stream("gemini", "s", [{"role": "user", "content": "x"}], 0, "simple"):
+                got.append(t)
+        except RuntimeError:
+            pass
+        assert got == ["half"] and len(calls) == 1     # no second model, no repeated text
+    finally:
+        db.x("DELETE FROM settings WHERE key='key_gemini'")
