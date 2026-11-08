@@ -127,6 +127,9 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <input id="s_mc_code" placeholder="code model, e.g. glm-5.3"><input id="s_mc_ads" placeholder="ads/marketing model, e.g. kimi-k3">
   <input id="s_mc_research" placeholder="research/SEO model, e.g. mimo-v2.6-pro"><input id="s_mc_write" placeholder="lekha (post/caption) model">
   <label style="font-size:11px;color:var(--mut)">Teacher (cloud model atke gele ke kaj nibe): <select id="s_teach"><option value="">(bodlabo na)</option><option value="auto">auto</option><option value="claude">Claude</option><option value="openai">GPT</option><option value="gemini">Gemini</option><option value="off">off</option></select></label>
+  <label style="font-size:11px;color:var(--mut)">Kaj er age plan: <select id="s_plan"><option value="">(bodlabo na)</option><option value="auto">auto (boro kaj e)</option><option value="always">always</option><option value="off">off</option></select></label>
+  <label style="font-size:11px;color:var(--mut)"><input type="checkbox" id="s_und" checked> Sadharon kotha theke nije kaj bujhbe</label>
+  <input id="s_brief" placeholder="Daily brief er shomoy (09:00, off)">
   <input id="s_gcid" placeholder="Google Ads customer ID (10 digit)"><input id="s_gmax" placeholder="Google Ads max budget/day (default 20)">
   <label>LOCAL MODEL NAME</label><input id="s_lm" placeholder="qwen2.5:7b">
   <label>MODEL OVERRIDES (optional): claude / openai / gemini</label>
@@ -211,7 +214,7 @@ async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh
 async function addMem(){const t=prompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
-  await api('/api/settings',{key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value});
+  await api('/api/settings',{key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',brief_time:$('s_brief').value});
   ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('dlgSet').close();refresh()}
 function openWs(){const w=S.workspaces.find(w=>w.id==WS);$('wsT').textContent='Workspace: '+w.name;$('w_v').value=w.brand_voice;$('w_r').value=w.rules;$('w_b').value=w.monthly_budget;$('dlgWs').showModal()}
 async function saveWs(){await api('/api/workspace/'+WS,{brand_voice:$('w_v').value,rules:$('w_r').value,monthly_budget:$('w_b').value});$('dlgWs').close();refresh()}
@@ -334,7 +337,7 @@ async function pollRun(suggest,text){
   let act='';
   if(r.status=='needs_permission'&&r.pending){
     const p=r.pending,k=p.scope+p.target;
-    act=`<div class="perm"><b>Permission lagbe</b> <span class="risk ${p.risk}">${RISKTXT[p.risk]}</span><div style="margin:4px 0">${esc(p.label)}</div><div style="color:var(--mut)">${esc(p.why)}</div>
+    act=`<div class="perm"><b>Permission lagbe</b> <span class="risk ${p.risk}">${RISKTXT[p.risk]}</span><div style="margin:4px 0">${esc(p.label)}</div><div style="color:var(--mut);white-space:pre-wrap;max-height:45vh;overflow:auto">${esc(p.why)}</div>
       <div style="color:var(--mut);word-break:break-all">Target: ${esc(p.target)}</div>
       <div class="btns"><button class="btn go" onclick="decideRun(true,'once')">Allow once</button>
       ${p.once_only?'':`<button class="btn go" onclick="decideRun(true,'session')">Allow 12h</button><button class="btn" onclick="decideRun(true,'always')">Always</button>`}

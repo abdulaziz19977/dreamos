@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import hashlib
-from . import db, providers, router, agent, perms, learn, voice, ext, lessons
+from . import db, providers, router, agent, perms, learn, voice, ext, lessons, brain
 from .tools import connect
 from .log import log, tail
 
@@ -183,6 +183,18 @@ async def chat(req: Request):
     cnt = db.q("SELECT n FROM cmdcount WHERE norm=? AND ws_id=?", (nrm, ws_id), one=True)["n"]
 
     intent = None if imgs else agent.detect(text)
+    if (not intent and not imgs and db.get_setting("auto_understand", "1") == "1" and brain.looks_like_task(text)
+            and router.choose("simple", ws_id)[0]):
+        try:
+            u = brain.understand(ws_id, text)
+        except Exception as e:
+            log.info("understand failed: %s", e)
+            u = {"intent": None, "question": ""}
+        if u.get("question"):
+            mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
+                       (ws_id, "assistant", u["question"], "brain", "clarify", time.time()))
+            return {"id": mid, "reply": u["question"], "model": "brain", "task_type": "clarify", "why": "kaj bujhte ekta tottho lagbe", "cost": 0}
+        intent = u.get("intent")
     if intent and not (intent[0] == "plan" and router.choose("research", ws_id)[0] is None):
         run = agent.start(ws_id, text, intent, user=req.state.user["name"])
         return {"run_id": run.id, "reply": "Kaj shuru korlam…", "model": "agent", "task_type": "run", "why": intent[0], "cost": 0,
@@ -301,7 +313,7 @@ async def settings(req: Request):
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
                "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
                "model_local", "local_enabled", "local_host", "key_cloud", "model_cloud", "cloud_base", "cloud_first", "cloud_vision", "price_cloud", "code_engine",
-               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property"}
+               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time"}
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud", "gads_customer_id", "gads_max_daily"}
     for k, v in d.items():

@@ -5,7 +5,7 @@ import datetime as dt
 import httpx
 from . import db, perms, providers, router, ext
 from .log import log
-from . import lessons, blueprints, skills
+from . import lessons, blueprints, skills, brain
 from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev, devloop, deploy, gads, seoflow, ship, seoauto, desktop
 
 RUNS = {}
@@ -116,11 +116,6 @@ class Run:
         self.ev.set()
         return True
 
-    def wait_user(self, msg, btn="Hoye gese"):
-        self.btn_label = btn
-        self.wait_login(msg)
-        self.btn_label = "Login hoye gese"
-
     def wait_login(self, msg):
         self.needs_login_msg = msg
         self.status = "needs_login"
@@ -159,6 +154,11 @@ def detect(text):
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if m:
         return ("code", m.group(2), m.group(3))
+    mgo = re.match(r"^\s*(goal|lokkho|লক্ষ্য)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mgo:
+        return ("goal", mgo.group(2).strip())
+    if re.match(r"^\s*(brief|aj ki korbo|ajke ki korbo|today|ajker brief)\s*\??\s*$", text, re.I):
+        return ("brief",)
     if re.match(r"^\s*skills\s*$", text, re.I):
         return ("sk_list",)
     msk2 = re.match(r"^\s*skill\s+([a-z0-9\-]+)\s*$", text, re.I)
@@ -512,9 +512,18 @@ def flow_plan(run):
     return "Step limit e pouchay gelam. Ja pelam seta upore log e ache."
 
 
-def _execute(run, intent):
-    try:
-        k = intent[0]
+class _Stop(Exception):
+    pass
+
+
+class _Done(Exception):
+    pass
+
+
+def dispatch(run, intent):
+    """Run ONE action and return its result text (no plan gate, no bookkeeping)."""
+    k = intent[0]
+    if True:
         if k == "open": res = flow_open(run, intent[1])
         elif k == "video": res = flow_video(run, intent[1])
         elif k == "woo": res = woo.report(run)
@@ -559,8 +568,43 @@ def _execute(run, intent):
                     lessons.note_build(run.ws_id, intent[1], intent[2], res, "claude-cli")
                 except Exception:
                     pass
+        elif k == "goal": res = brain.goal(run, intent[1])
+        elif k == "brief": res = brain.brief(run.ws_id, lambda s, u: llm(run.ws_id, s, u, "simple"))
         else: res = flow_plan(run)
+    return res
+
+
+def plan_needed(run, intent):
+    mode = db.get_setting("plan_mode", "auto")
+    if run.unattended or mode == "off" or intent[0] == "goal":       # goals carry their own approval
+        return False
+    return mode == "always" and intent[0] not in ("sk_list", "sk_show", "bp_list", "bp_show", "lessons", "deploy_list", "seo_changes", "brief") \
+        or intent[0] in brain.PLAN_FOR
+
+
+def _execute(run, intent):
+    try:
+        if plan_needed(run, intent) and router.choose("research", run.ws_id)[0]:
+            run.log("🧭 age plan banachhi…")
+            p = brain.make_plan(run.ws_id, intent, run.text)
+            if p:
+                txt = brain.render(p)
+                run.log(txt)
+                if not run.need("plan.run", f"plan-{run.id}", txt + "\n\nEi plan e shuru korbo?"):
+                    raise _Stop("Plan approve hoyni. Ki bodlate hobe bolo, notun kore plan korbo.\n\n" + txt)
+                note = "\n\nApproved plan (follow it):\n" + txt
+                if intent[0] in ("dev", "code", "ship"):
+                    intent = (intent[0], intent[1], intent[2] + note) + tuple(intent[3:])
+                elif intent[0] == "plan":
+                    res = brain.run_goal_steps(run, p, dispatch, detect)
+                    run.result, run.status = txt + "\n\n— Kaj —\n" + res, "done"
+                    raise _Done()
+        res = dispatch(run, intent)
         run.result, run.status = res, "done"
+    except _Done:
+        pass
+    except _Stop as e:
+        run.result, run.status = str(e), "done"
     except ImportError as e:
         log.warning("run %s missing dependency: %s", run.id, e)
         run.result, run.status = f"Dependency nai: {e}. README dekho (pip install playwright && playwright install chromium).", "error"
@@ -595,6 +639,11 @@ def _due(w, now):
     if m:
         at = now.replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
         return now >= at and w["last_run"] < at.timestamp()
+    m = re.match(r"weekly (mon|tue|wed|thu|fri|sat|sun) (\d{1,2}):(\d{2})", s)
+    if m:
+        wd = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].index(m.group(1))
+        at = now.replace(hour=int(m.group(2)), minute=int(m.group(3)), second=0, microsecond=0)
+        return now.weekday() == wd and now >= at and w["last_run"] < at.timestamp()
     m = re.match(r"every (\d+) ?(min|m|h|hour)", s)
     if m:
         n = int(m.group(1)) * (60 if m.group(2).startswith("h") else 1)
@@ -633,6 +682,13 @@ def scheduler_loop():
             if now.hour == 3 and db.get_setting("last_backup") != f"{now:%Y%m%d}":
                 db.set_setting("last_backup", f"{now:%Y%m%d}")
                 backup_db()
+            bt = db.get_setting("brief_time", "09:00")
+            if bt and bt != "off" and f"{now:%H:%M}" >= bt and db.get_setting("last_brief") != f"{now:%Y%m%d}":
+                db.set_setting("last_brief", f"{now:%Y%m%d}")
+                try:
+                    notify("DreamOS — ajker brief", brain.brief()[:900])
+                except Exception:
+                    pass
             for w in db.q("SELECT * FROM workflows WHERE enabled=1"):
                 if _due(w, now):
                     db.x("UPDATE workflows SET last_run=? WHERE id=?", (time.time(), w["id"]))

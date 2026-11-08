@@ -14,6 +14,7 @@ SCOPES = {
     "api.write":        {"label": "Connected software e CHANGE korte (POST/PUT/DELETE — draft only, publish na)", "risk": "high", "per_target": False},
     "code.agent":       {"label": "Project folder e code likhte/bodlate (git snapshot shoho, deploy na)", "risk": "high", "per_target": True},
     "ai.generate":      {"label": "Image generate korte (cloud API credit khoroch hoy)", "risk": "med"},
+    "plan.run":         {"label": "Ei PLAN e kaj shuru kora", "risk": "low", "once_only": True},
     "desktop.control":  {"label": "Tomar SCREEN dekhe mouse/keyboard chalano (screenshot AI te jay)", "risk": "high"},
     "deploy.staging":   {"label": "STAGING server e deploy (test site)", "risk": "high"},
     "deploy.production": {"label": "PRODUCTION (live site) e deploy", "risk": "high", "once_only": True},
