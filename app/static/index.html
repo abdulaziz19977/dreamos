@@ -152,6 +152,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <div style="text-align:right;margin-top:10px"><button class="btn" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
+(function(){const m=location.hash.match(/token=([A-Za-z0-9_\-]+)/);if(m){try{localStorage.setItem('dos_token',m[1])}catch(e){}history.replaceState(null,'',location.pathname)}})();
 let TOKEN=localStorage.getItem('dos_token')||'';
 let WS=+(localStorage.getItem('dos_ws')||1), S=null, mode='idle';
 async function api(path,body,method){

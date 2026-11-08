@@ -156,3 +156,13 @@ Yoast / Rank Math fields need the small **DreamOS SEO Bridge** plugin: `app/data
 - **Plans first**: big jobs (dev, ship, code, seo auto, google ads, desktop, video, multi-step tasks) get a plan — steps, what you must do, risks, done-when — shown as a permission card. Approve -> it runs with the plan; reject -> nothing runs. Free-form tasks run the plan's commands one by one and re-plan once if a step fails. Setting `plan_mode`: auto | always | off.
 - **Decides when**: `goal: <long-term objective>` -> scheduled jobs (daily / weekly mon 10:00 / every N h) after your approval. Never schedules deploy/publish/payment.
 - **Daily brief** at `brief_time` (default 09:00, push): pending SEO changes, failed runs, rollbacks, approvals, running jobs, AI spend. Ask anytime: `aj ki korbo?` (with suggested next commands).
+
+## Install as software
+Build (on Linux): `bash packaging/build.sh` -> `dist/`
+- **Windows**: `DreamOS-Setup-<v>.exe` — per-user, no admin. Installs to `%LOCALAPPDATA%\DreamOS`, installs Python 3.12 with winget if missing, creates the environment, Start menu + Desktop shortcut, optional autostart at login, uninstall from Settings > Apps (asks before deleting your data). Double-click "DreamOS" = server starts in the background and the browser opens already logged in. `dreamos.env` = host/port.
+- **Ubuntu/Debian**: `sudo apt install ./dreamos_<v>_all.deb`, then open "DreamOS" from the app menu (first run sets up `~/.local/share/dreamos`, systemd user service, autostart). Terminal: `dreamos open|status|stop|logs|token|uninstall-user`. Config: `~/.config/dreamos/env`.
+- **Any Linux**: `dreamos-<v>-linux.tar.gz` -> `bash install-linux.sh`.
+Your own skills/blueprints when installed read-only: `<data>/skills/<name>/SKILL.md`, `<data>/blueprints/*.md`.
+
+## Ops features
+`doctor` (real self-test of every key/model/connector/SSH target) · Telegram bot (Control center > Telegram: token + `/pair <code>`; approve plans/permissions with buttons, voice notes, results, alerts, brief) · `monitor add <url> | keyword: <text>`, `monitors`, `fix <id>` (alert after 2 failures + AI fix plan) · `ads report [act_id]` (ROAS/spend alerts, suggestions only) · secrets encrypted at rest (OS keyring or data/.vault.key) · `client add: ...`, `project add: ...`, `invoice add: ...`, `clients/projects/invoices`, `report <client>` (file; sending is yours) · `compare models` (your tasks, judge, apply winners after approval) · Settings `git_mode=pr` (branch + Pull Request, you merge) · `max_parallel` queue (your commands before scheduled jobs).

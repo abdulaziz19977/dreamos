@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=DreamOS
+Comment=Personal AI operations system (DreamLance IT)
+Exec=dreamos open
+Icon=dreamos
+Terminal=false
+Categories=Office;Development;
+StartupNotify=false

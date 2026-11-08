@@ -39,7 +39,9 @@ def _front(txt):
 
 
 def load():
-    files = sorted(DIR.rglob("SKILL.md")) if DIR.is_dir() else []
+    from . import db
+    user_dir = db.DATA / "skills"          # your own skills (writable even when the app is installed read-only)
+    files = (sorted(DIR.rglob("SKILL.md")) if DIR.is_dir() else []) + (sorted(user_dir.rglob("SKILL.md")) if user_dir.is_dir() else [])
     mt = max([f.stat().st_mtime for f in files] or [0])
     if mt == _cache["mtime"] and _cache["items"]:
         return _cache["items"]

@@ -1,4 +1,10 @@
-import os
+import os, sys
+if sys.stdout is None or sys.stderr is None:      # started without a console (Windows pythonw / autostart): log to a file
+    _d = os.environ.get("DREAMOS_DATA") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+    os.makedirs(_d, exist_ok=True)
+    _log = open(os.path.join(_d, "server.log"), "a", buffering=1, encoding="utf-8")
+    sys.stdout = sys.stdout or _log
+    sys.stderr = sys.stderr or _log
 import uvicorn
 from app.main import TOKEN
 if __name__ == "__main__":

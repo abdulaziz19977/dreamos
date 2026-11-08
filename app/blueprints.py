@@ -15,7 +15,8 @@ def _words(t):
 
 
 def load():
-    files = sorted(DIR.glob("*.md")) if DIR.is_dir() else []
+    from . import db
+    files = (sorted(DIR.glob("*.md")) if DIR.is_dir() else []) + (sorted((db.DATA / "blueprints").glob("*.md")) if (db.DATA / "blueprints").is_dir() else [])
     mt = max([f.stat().st_mtime for f in files] or [0])
     if mt == _cache["mtime"] and _cache["items"]:
         return _cache["items"]
@@ -89,4 +90,8 @@ def show(name):
     it = next((i for i in load() if i["name"] == name.strip().lower()), None)
     if not it:
         return "Ei naame blueprint nai. `blueprints` dekho."
-    return (DIR / f"{it['name']}.md").read_text(errors="replace")[:6000]
+    p = DIR / f"{it['name']}.md"
+    if not p.exists():
+        from . import db
+        p = db.DATA / "blueprints" / f"{it['name']}.md"
+    return p.read_text(errors="replace")[:6000]

@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# DreamOS command (installed by the .deb). Code lives in /opt/dreamos (read-only); YOUR environment + data live in ~/.local/share/dreamos.
+#   dreamos open | setup | start | stop | restart | status | logs | token | doctor-url | uninstall-user
+set -euo pipefail
+umask 077   # your data/keys readable only by you
+APP=/opt/dreamos
+HOME_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dreamos"
+VENV="$HOME_DIR/venv"
+export DREAMOS_DATA="$HOME_DIR/data"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/dreamos/env"
+UNIT="$HOME/.config/systemd/user/dreamos.service"
+mkdir -p "$HOME_DIR" "$DREAMOS_DATA" "$(dirname "$CONF")"
+[ -f "$CONF" ] || printf '# 127.0.0.1 = shudhu ei PC; phone theke (Tailscale) chaile 0.0.0.0\nDREAMOS_HOST=127.0.0.1\nDREAMOS_PORT=8000\n' > "$CONF"
+set -a; . "$CONF"; set +a
+PORT="${DREAMOS_PORT:-8000}"
+say() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
+has_systemd() { command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; }
+up() { curl -s -o /dev/null -m 2 "http://127.0.0.1:$PORT/" 2>/dev/null; }
+
+setup() {
+  say "1/4 Python check"
+  PY="$(command -v python3.13 || command -v python3.12 || command -v python3.11 || command -v python3.10 || command -v python3 || true)"
+  [ -n "$PY" ] || { echo "python3 nai: sudo apt install python3 python3-venv python3-pip"; exit 1; }
+  "$PY" -c 'import sys; sys.exit(0 if sys.version_info>=(3,10) else 1)' || { echo "Python 3.10+ lagbe"; exit 1; }
+  say "2/4 Environment ($VENV)"
+  [ -x "$VENV/bin/python" ] || "$PY" -m venv "$VENV" || { echo "sudo apt install python3-venv"; exit 1; }
+  say "3/4 Python packages (kichu minute)"
+  "$VENV/bin/pip" install -q --upgrade pip
+  "$VENV/bin/pip" install -q -r "$APP/requirements.txt"
+  say "4/4 Browser (Chromium)"
+  "$VENV/bin/python" -m playwright install chromium || echo "(!) Chromium pore: $VENV/bin/python -m playwright install --with-deps chromium"
+  if has_systemd; then
+    mkdir -p "$(dirname "$UNIT")"
+    cat > "$UNIT" <<EOS
+[Unit]
+Description=DreamOS personal AI operations server
+After=network-online.target
+
+[Service]
+WorkingDirectory=$APP
+EnvironmentFile=$CONF
+Environment=DREAMOS_DATA=$DREAMOS_DATA
+Environment=PYTHONUNBUFFERED=1
+Environment=DISPLAY=${DISPLAY:-:0}
+ExecStart=$VENV/bin/python $APP/run.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+EOS
+    systemctl --user daemon-reload
+    systemctl --user enable --now dreamos.service
+    loginctl enable-linger "$USER" 2>/dev/null || true
+  fi
+  touch "$HOME_DIR/.setup_ok"
+  say "Setup done"
+}
+
+start() {
+  [ -f "$HOME_DIR/.setup_ok" ] || setup
+  if has_systemd && [ -f "$UNIT" ]; then systemctl --user start dreamos.service
+  elif ! up; then (cd "$APP" && nohup "$VENV/bin/python" "$APP/run.py" >"$HOME_DIR/dreamos.log" 2>&1 &); fi
+  for _ in $(seq 1 30); do up && break; sleep 1; done
+}
+
+case "${1:-open}" in
+  setup) setup ;;
+  start) start ;;
+  stop) if has_systemd && [ -f "$UNIT" ]; then systemctl --user stop dreamos.service; else pkill -f "$APP/run.py" || true; fi ;;
+  restart) "$0" stop; "$0" start ;;
+  status) if up; then echo "DreamOS cholchhe: http://localhost:$PORT"; else echo "DreamOS bondho"; fi ;;
+  logs) if has_systemd; then journalctl --user -u dreamos -f; else tail -f "$HOME_DIR/dreamos.log"; fi ;;
+  token) cat "$DREAMOS_DATA/.token"; echo ;;
+  open)
+    if [ ! -f "$HOME_DIR/.setup_ok" ] && [ -z "${DREAMOS_IN_TERM:-}" ]; then
+      for t in x-terminal-emulator gnome-terminal konsole xfce4-terminal xterm; do
+        if command -v "$t" >/dev/null; then
+          DREAMOS_IN_TERM=1 exec "$t" -e bash -c "DREAMOS_IN_TERM=1 '$0' open; echo; read -p 'Enter chapo...'"
+        fi
+      done
+    fi
+    start
+    TOK="$(cat "$DREAMOS_DATA/.token" 2>/dev/null || true)"
+    URL="http://localhost:$PORT/#token=$TOK"
+    (xdg-open "$URL" >/dev/null 2>&1 &) || echo "$URL"
+    ;;
+  uninstall-user)
+    "$0" stop || true
+    if has_systemd; then systemctl --user disable dreamos.service 2>/dev/null || true; rm -f "$UNIT"; systemctl --user daemon-reload; fi
+    read -r -p "Tomar data ($DREAMOS_DATA) o muchhbo? [y/N] " a
+    rm -rf "$VENV" "$HOME_DIR/.setup_ok"
+    [ "$a" = "y" ] && rm -rf "$HOME_DIR"
+    echo "Done. Package muchhte: sudo apt remove dreamos" ;;
+  *) echo "dreamos open|setup|start|stop|restart|status|logs|token|uninstall-user" ;;
+esac
