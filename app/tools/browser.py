@@ -75,13 +75,34 @@ def _shot(path):
     return str(path)
 
 
-def _click(sel_or_text):
+def _locate(sel_or_text):
     pg = _page()
+    loc = pg.get_by_text(sel_or_text, exact=False).first
     try:
-        pg.get_by_text(sel_or_text, exact=False).first.click(timeout=5000)
+        if loc.count():
+            return loc
     except Exception:
-        pg.click(sel_or_text, timeout=5000)
-    pg.wait_for_timeout(1500)
+        pass
+    return pg.locator(sel_or_text).first
+
+
+def _label(loc):
+    """Visible text / value / aria-label of the element (what a human would read on the button)."""
+    try:
+        return loc.evaluate("e => [e.innerText, e.value, e.getAttribute('aria-label'), e.getAttribute('title'), e.getAttribute('name')].filter(Boolean).join(' ')")[:200]
+    except Exception:
+        return ""
+
+
+def _click(sel_or_text, force=False):
+    from . import gate
+    loc = _locate(sel_or_text)
+    lab = _label(loc)
+    if not force and gate.is_go_live(sel_or_text, lab):
+        return "GATE:" + (lab or sel_or_text)[:80]
+    loc.click(timeout=5000)
+    _page().wait_for_timeout(1500)
+    return "clicked"
 
 
 def _type(sel, text):
@@ -160,8 +181,11 @@ def screenshot(ctx, name="shot.png"):
 def click(ctx, target):
     if not ctx.need("browser.interact", target, f"Browser e click korte: {target}"):
         return "DENIED"
-    _run(_click, target)
-    return "clicked"
+    r = _run(_click, target)
+    if str(r).startswith("GATE:"):
+        from . import gate
+        return gate.hold(ctx, r[5:], "browser")
+    return r
 
 
 def type_text(ctx, selector, text):

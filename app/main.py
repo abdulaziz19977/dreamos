@@ -296,7 +296,7 @@ async def settings(req: Request):
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
                "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
                "model_local", "local_enabled", "local_host", "key_cloud", "model_cloud", "cloud_base", "cloud_first", "cloud_vision", "price_cloud", "code_engine",
-               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily"}
+               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property"}
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud", "gads_customer_id", "gads_max_daily"}
     for k, v in d.items():

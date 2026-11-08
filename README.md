@@ -133,3 +133,17 @@ Control center > Deploy: add a staging target and a production target (productio
 
 ## Per-task cloud models
 Settings: separate cloud model for code / ads / research / writing (e.g. glm-5.3 for code, kimi-k3 for ads), and the Teacher provider.
+
+## Autopilot rule: DreamOS does the work, YOU press publish / pay
+`app/tools/gate.py`: any click on Publish / Update / Post / Send / Schedule / Pay / Buy / Checkout / Boost / Delete (English, Bangla, Arabic) is not done by DreamOS. The run pauses, tells you what to click, and continues after "Ami click korechi". Applies to the browser tool and desktop control.
+
+## SEO autopilot
+`seo auto <site>`: crawl (sitemap) -> audit every page -> AI writes SEO title / meta / focus keyword / alt text -> **review queue** (nothing live) + new articles as WordPress **drafts** + sitemap submitted to Search Console.
+`seo changes` to see, `seo apply all` / `seo apply 3,5` (= your publish), `seo skip 4`.
+Yoast / Rank Math fields need the small **DreamOS SEO Bridge** plugin: `app/data/wp-bridge/dreamos-seo-bridge.zip` (install in WordPress, then add a WordPress connector with an application password).
+
+## Desktop control
+`computer: <goal>` — screenshot -> vision AI -> mouse/keyboard, step by step, for non-browser apps. Needs `pip install pyautogui mss pillow pyperclip` (Windows/macOS/Linux X11; not Wayland). Screenshots go to your connected vision AI. Stop: move the mouse to the top-left corner. Never types passwords/OTP; publish/pay clicks go to you.
+
+## Blueprints
+`app/data/blueprints/*.md`: how the DreamLance IT products were built (EcomSuite, AI inbox, OMP, WordPress plugin patterns, WooCommerce theme, DreamSchool, LMS, DreamPay, DreamCheck, DreamSocial, delivery app, security playbook, house rules). The dev loop / ship / code commands put the best matching blueprints in the AI prompt automatically. `blueprints`, `blueprint <name>`. Add your own .md in the same format.

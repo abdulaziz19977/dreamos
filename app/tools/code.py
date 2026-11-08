@@ -28,7 +28,12 @@ def code_task(ctx, folder, instruction):
     snap = _git(["-c", "user.name=DreamOS", "-c", "user.email=dreamos@local", "commit", "-m", "DreamOS snapshot before code task", "--allow-empty"], p)
     ctx.log("📸 git snapshot niyechi (rollback: git reset --hard HEAD~1 ba git log dekho)")
     try:
-        r = subprocess.run([exe, "-p", instruction], cwd=p, capture_output=True, text=True, timeout=1500)
+        from .. import blueprints
+        hits = blueprints.match(instruction)
+        hint = ("\n\nRelevant team blueprints (read them first, follow their patterns, avoid their listed bugs): "
+                + ", ".join(str(blueprints.DIR / f"{h['name']}.md") for h in hits)) if hits else ""
+        r = subprocess.run([exe, "-p", instruction + hint, "--add-dir", str(blueprints.DIR)] if hits else [exe, "-p", instruction],
+                           cwd=p, capture_output=True, text=True, timeout=1500)
     except subprocess.TimeoutExpired:
         return "Code agent 25 minute er moddhe shesh hoyni (timeout). Snapshot ache."
     out = (r.stdout or "") + (("\n[stderr]\n" + r.stderr[-1500:]) if r.returncode else "")

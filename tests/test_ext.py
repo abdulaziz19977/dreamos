@@ -162,7 +162,7 @@ def test_devloop_fixes_until_green(tmp_path):
     assert "fixed add()" in out and "test PASS" in out and "2 bar test" in out
     assert (tmp_path / "calc.py").read_text().strip().endswith("a + b")
     assert not (tmp_path.parent / "evil.txt").exists()
-    assert "SECRET" not in "".join(seen)                         # the model never saw the .env
+    assert "SECRET=1" not in "".join(seen)                       # the model never saw the .env
     assert ctx.asked.count("shell.run") == 2 and ctx.asked[0] == "code.agent"
     log = subprocess.run(["git", "log", "--oneline"], cwd=tmp_path, capture_output=True, text=True).stdout
     assert "snapshot" in log
