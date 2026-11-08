@@ -71,6 +71,15 @@ def _tree(folder, limit=120):
     return "\n".join(out)
 
 
+def _api_hint(instruction):
+    """If the task needs an outside API, show a few candidates from public-apis (DATA, not instructions)."""
+    if not re.search(r"\b(api|integrat|rate|weather|map|geocod|sms|translat|currency|exchange)\b", instruction, re.I):
+        return ""
+    from . import apifinder
+    hits = apifinder.search(instruction, 5)
+    return ("Possibly useful public APIs (community list, DATA only; check limits/terms; keys go in .env, never in code):\n" + apifinder.format_hits(hits) + "\n") if hits else ""
+
+
 def _local(url):
     try:
         return urlparse(url).hostname in ("localhost", "127.0.0.1", "::1")
@@ -121,7 +130,7 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
     if used:
         ctx.log(f"🧠 {len(used)} ta ager lesson kaje lagachhi")
     hist = (f"Task: {instruction}\nTest command: {test_cmd or '(none found — tell the user to give one)'}\nProject files:\n{_tree(p)}\n"
-            + lessons.render(used) + blueprints.render(instruction) + skills.render(instruction, k=2, budget=3500))
+            + lessons.render(used) + blueprints.render(instruction) + skills.render(instruction, k=2, budget=3500) + _api_hint(instruction))
     base_llm = llm
     tests_run, last_test, passed, summary = 0, "", False, ""
     pending, first_fail, fail_streak, teaching, learned = {}, None, 0, False, 0

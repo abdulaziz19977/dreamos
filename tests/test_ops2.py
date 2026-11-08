@@ -32,10 +32,11 @@ def test_vault_encrypts_settings_and_connectors():
 
 def test_doctor_reports(monkeypatch):
     db.set_setting("key_cloud", "K"); db.set_setting("cloud_base", "https://x/v1")
-    monkeypatch.setattr(providers, "call", lambda p, s, m, w=0, task=None, model=None: ("OK", 1, 1))
+    from app import cloudslots
+    monkeypatch.setattr(cloudslots, "_post", lambda s, model, system, msgs: ("OK", 1, 1))
     try:
         r = doctor.run(Ctx())
-        assert r.startswith("🩺") and "Open cloud model" in r and "✅" in r and "Secrets" in r
+        assert r.startswith("🩺") and "✅ Cloud slot main" in r and "Secrets" in r
     finally:
         db.x("DELETE FROM settings WHERE key IN ('key_cloud','cloud_base')")
 
@@ -168,3 +169,52 @@ def test_queue_limits_parallel_and_users_first(monkeypatch):
         assert order == ["first", "user2", "scheduled"]  # your command before the scheduled one
     finally:
         db.x("DELETE FROM settings WHERE key='max_parallel'")
+
+
+def test_cloud_slots_failover_and_slot_models(monkeypatch):
+    import httpx
+    from app import cloudslots
+    db.set_setting("key_cloud", "K0"); db.set_setting("cloud_base", "https://main.example/v1"); db.set_setting("model_cloud", "glm-5.3")
+    cloudslots.save({"name": "groq", "preset": "groq", "key": "gk-secret-1", "model": "llama-x"})
+    cloudslots.save({"name": "orouter", "preset": "openrouter", "key": "or-secret", "model": "free-model"})
+    assert db.q("SELECT value FROM settings WHERE key='key_cloudslot_groq'", one=True)["value"].startswith("enc:v1:")
+    assert [s["name"] for s in cloudslots.slots()] == ["main", "groq", "orouter"] and "key" not in cloudslots.public()[0]
+    calls = []
+    def fake_post(s, model, system, msgs):
+        calls.append((s["name"], model))
+        if s["name"] == "main":
+            raise httpx.HTTPStatusError("429", request=httpx.Request("POST", "https://x"), response=httpx.Response(429, text="rate limit"))
+        return (f"from {s['name']}", 1, 1)
+    monkeypatch.setattr(cloudslots, "_post", fake_post)
+    cloudslots._cool.clear()
+    try:
+        assert providers.call("cloud", "s", [{"role": "user", "content": "hi"}], 0)[0] == "from groq"
+        assert calls == [("main", "glm-5.3"), ("groq", "llama-x")]
+        calls.clear()                                            # main is cooling down now -> skipped
+        assert providers.call("cloud", "s", [{"role": "user", "content": "hi"}], 0)[0] == "from groq" and calls == [("groq", "llama-x")]
+        calls.clear()
+        assert providers.call("cloud", "s", [{"role": "user", "content": "x"}], 0, model="orouter@special")[0] == "from orouter"
+        assert calls == [("orouter", "special")]
+        cloudslots.set_order(["orouter", "groq", "main"])
+        assert cloudslots.slots()[0]["name"] == "orouter"
+        with pytest.raises(ValueError):
+            cloudslots.save({"name": "bad name!", "model": "m", "key": "k"})
+    finally:
+        for n in ("groq", "orouter"):
+            cloudslots.remove(n)
+        db.x("DELETE FROM settings WHERE key IN ('key_cloud','cloud_base','model_cloud','cloud_slot_order','cloud_slots')")
+        cloudslots._cool.clear()
+
+
+def test_public_api_finder_and_intent(monkeypatch):
+    from app.tools import apifinder, devloop
+    assert len(apifinder.load()) > 1000 and "Machine Learning" in apifinder.categories()
+    names = [h["name"] for h in apifinder.search("currency exchange rate", 5)]
+    assert any("xchange" in n or "urrenc" in n for n in names)
+    assert all(h["auth"] == "No" for h in apifinder.search("weather", 10, no_auth=True))
+    assert agent.detect("api: currency rate") == ("apis", "currency rate")
+    assert agent.detect("free api: weather for qatar") == ("apis", "weather for qatar")
+    out = agent.flow_apis(agent.Run(1, "x"), "currency exchange rate")
+    assert "public-apis, MIT" in out
+    assert "public APIs" in devloop._api_hint("add currency exchange rate API to checkout") and devloop._api_hint("fix the login css") == ""
+    assert (apifinder.SRC.parent / "public-apis.NOTICE").read_text().startswith("Source: https://github.com/public-apis/public-apis")

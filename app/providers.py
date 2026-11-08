@@ -30,7 +30,8 @@ def available(p, ws_id=0):
     if p == "local":
         return db.get_setting("local_enabled", "0") == "1"
     if p == "cloud":
-        return bool(key(p, ws_id) and db.get_setting("cloud_base"))
+        from . import cloudslots
+        return bool(cloudslots.slots(ws_id))
     return bool(key(p, ws_id))
 
 
@@ -39,7 +40,8 @@ def vision(p):
     if p == "local":
         return bool(db.get_setting("model_local_vision"))
     if p == "cloud":
-        return db.get_setting("cloud_vision", "0") == "1"
+        from . import cloudslots
+        return any(s["vision"] for s in cloudslots.slots())
     return True
 
 
@@ -119,13 +121,9 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
         u = d.get("usageMetadata", {})
         return text, u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0)
     if p == "cloud":
-        base = db.get_setting("cloud_base").rstrip("/")
-        r = httpx.post(base + "/chat/completions", timeout=300, headers={"Authorization": "Bearer " + key("cloud", ws_id)},
-                       json={"model": name, "messages": [{"role": "system", "content": system}] + [_openai_msg(m) for m in messages]})
-        r.raise_for_status()
-        d = r.json()
-        u = d.get("usage", {})
-        return d["choices"][0]["message"]["content"] or "", u.get("prompt_tokens", 0), u.get("completion_tokens", 0)
+        from . import cloudslots
+        want = model or (db.get_setting(f"model_cloud_{task}") if task in TASK_MODELS else "") or None
+        return cloudslots.call(system, messages, ws_id, want, need_vision=any(m.get("images") for m in messages))
     if p == "local" and db.get_setting("local_kind", "ollama") == "openai":
         # LM Studio (:1234), llama.cpp server (:8080), vLLM (:8000), Jan ... any OpenAI-compatible local server
         host = db.get_setting("local_host", "http://127.0.0.1:1234").rstrip("/")

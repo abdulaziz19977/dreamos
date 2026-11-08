@@ -166,3 +166,9 @@ Your own skills/blueprints when installed read-only: `<data>/skills/<name>/SKILL
 
 ## Ops features
 `doctor` (real self-test of every key/model/connector/SSH target) · Telegram bot (Control center > Telegram: token + `/pair <code>`; approve plans/permissions with buttons, voice notes, results, alerts, brief) · `monitor add <url> | keyword: <text>`, `monitors`, `fix <id>` (alert after 2 failures + AI fix plan) · `ads report [act_id]` (ROAS/spend alerts, suggestions only) · secrets encrypted at rest (OS keyring or data/.vault.key) · `client add: ...`, `project add: ...`, `invoice add: ...`, `clients/projects/invoices`, `report <client>` (file; sending is yours) · `compare models` (your tasks, judge, apply winners after approval) · Settings `git_mode=pr` (branch + Pull Request, you merge) · `max_parallel` queue (your commands before scheduled jobs).
+
+## Many free cloud AIs at once (failover)
+Control center > Cloud AI: add slots (Ollama Cloud, OpenRouter, Groq, Mistral, Together, any OpenAI-compatible). They are tried in your order; a slot that hits its limit (429), fails or has a bad key is skipped for a while and the next one answers. Per-task model can name a slot: `groq@<model>`. Keys encrypted. `doctor` tests every slot.
+
+## Public API finder
+`api: <need>` (e.g. `api: currency rate`, `api: weather`) searches 1,400+ APIs from public-apis (MIT; auth, HTTPS, category) and the AI picks the best 3-5. The dev loop shows candidates automatically when a task needs an outside API; the planner has an `api_search` tool. Optional: `key_jina` = free cloud embeddings for memory search when there is no local model.

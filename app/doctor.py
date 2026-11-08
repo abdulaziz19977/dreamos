@@ -9,7 +9,13 @@ READ_PATHS = {"wordpress": "/wp/v2/users/me", "search_console": "/webmasters/v3/
 
 
 def _ai(rows):
+    from . import cloudslots
+    for s in cloudslots.slots():
+        ok, msg = cloudslots.test(s)
+        rows.append((f"Cloud slot {s['name']} ({s.get('label', '')})", "✅" if ok else "❌", msg))
     for p in providers.PROVIDERS:
+        if p == "cloud":
+            continue
         if not providers.available(p):
             rows.append(("AI " + providers.PROVIDERS[p]["label"], "—", "connect kora nai"))
             continue
@@ -23,7 +29,9 @@ def _ai(rows):
 
 def _connectors(ctx, rows):
     from .tools import connect
+    base_ws = ctx.ws_id
     for c in db.q("SELECT * FROM connectors"):
+        ctx.ws_id = c["ws_id"] or base_ws
         path = READ_PATHS.get(c["preset"])
         if c["preset"] == "google_ads":
             cid = db.get_setting("gads_customer_id")
@@ -34,6 +42,7 @@ def _connectors(ctx, rows):
         r = str(connect.call(ctx, c["name"], "GET", path))
         ok = r.startswith("HTTP 2")
         rows.append((f"Connector {c['name']}", "✅" if ok else "❌", r.split("\n", 1)[0] + ("" if ok else " " + r[r.find("\n") + 1:][:120])))
+    ctx.ws_id = base_ws
 
 
 def _ssh(rows):

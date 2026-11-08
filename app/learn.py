@@ -15,10 +15,24 @@ THRESHOLD = 50  # 👍 pairs before a first fine-tune is worthwhile
 _down_until = 0.0
 
 
+def _jina(text):
+    """Optional cloud embeddings (free tier) when there is no local model: set key_jina. Memory text is sent to Jina."""
+    k = db.get_setting("key_jina")
+    if not k:
+        return None
+    try:
+        r = httpx.post("https://api.jina.ai/v1/embeddings", timeout=20, headers={"Authorization": "Bearer " + k},
+                       json={"model": db.get_setting("jina_model", "jina-embeddings-v3"), "input": [text[:2000]]})
+        r.raise_for_status()
+        return r.json()["data"][0]["embedding"]
+    except Exception:
+        return None
+
+
 def embed(text):
     global _down_until
     if db.get_setting("local_enabled", "0") != "1" or db.get_setting("local_kind", "ollama") != "ollama" or time.time() < _down_until:
-        return None
+        return _jina(text)
     try:
         r = httpx.post(db.get_setting("local_host", "http://127.0.0.1:11434").rstrip("/") + "/api/embeddings", timeout=20,
                        json={"model": db.get_setting("embed_model", "nomic-embed-text"), "prompt": text[:2000]})

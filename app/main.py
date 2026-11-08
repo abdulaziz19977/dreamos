@@ -31,7 +31,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud")
 
 
 def hash_tok(t):
@@ -315,7 +315,7 @@ async def settings(req: Request):
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
                "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
                "model_local", "local_enabled", "local_host", "key_cloud", "model_cloud", "cloud_base", "cloud_first", "cloud_vision", "price_cloud", "code_engine",
-               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time", "telegram_token", "max_parallel", "git_mode", "compare_models", "ads_roas_target", "ads_week_cap"}
+               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time", "telegram_token", "max_parallel", "git_mode", "compare_models", "ads_roas_target", "ads_week_cap", "key_jina"}
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud", "gads_customer_id", "gads_max_daily"}
     for k, v in d.items():
@@ -588,6 +588,31 @@ def learn_lessons(ws: int = 0):
 @app.delete("/api/learn/lessons/{lid}")
 def learn_lesson_delete(lid: int):
     lessons.forget(lid)
+    return {"ok": True}
+
+
+@app.get("/api/cloud/slots")
+def cloud_slots():
+    from . import cloudslots
+    return {"slots": cloudslots.public(), "presets": cloudslots.PRESETS}
+
+
+@app.post("/api/cloud/slots")
+async def cloud_slot_save(req: Request):
+    from . import cloudslots
+    d = await req.json()
+    try:
+        if d.get("order"):
+            cloudslots.set_order(d["order"]); return {"ok": True}
+        return {"ok": True, "name": cloudslots.save(d)}
+    except Exception as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/cloud/slots/{name}")
+def cloud_slot_delete(name: str):
+    from . import cloudslots
+    cloudslots.remove(name)
     return {"ok": True}
 
 
