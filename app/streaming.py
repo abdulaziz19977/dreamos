@@ -1,0 +1,195 @@
+"""Streaming answers (words appear while the AI is still writing — like ChatGPT/Gemini).
+stream(provider, ...) yields text chunks; stream_with_fallback tries the next connected AI if one fails BEFORE the first word.
+Gemini: fast model for quick chat + automatic model fallback (busy 503 / closed 404) before leaving Gemini."""
+import json
+import httpx
+from . import db, providers
+
+GEMINI_FALLBACK = ("gemini-3.6-flash", "gemini-3.5-flash-lite")
+QUICK = (None, "simple", "write", "report", "vision")
+
+
+def _sse_lines(resp):
+    for line in resp.iter_lines():
+        if line and line.startswith("data:"):
+            yield line[5:].strip()
+
+
+def gemini_models(task):
+    main = providers.model_for("gemini", task)
+    fast = db.get_setting("model_gemini_fast", "gemini-3.5-flash-lite")
+    first = fast if (task in QUICK and fast) else main
+    out = []
+    for m in (first, main) + GEMINI_FALLBACK:
+        if m and m not in out:
+            out.append(m)
+    return out
+
+
+def _gemini(system, messages, ws_id, task):
+    contents = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}] +
+                 [{"inline_data": {"mime_type": i["mime"], "data": i["b64"]}} for i in m.get("images", [])]} for m in messages]
+    last = None
+    for model in gemini_models(task):
+        body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents}
+        lvl = db.get_setting("gemini_thinking", "auto")
+        if lvl == "auto":                   # quick chat = little thinking (fast); lite models already think minimally
+            lvl = "low" if (task in QUICK and "lite" not in model) else ""
+        if lvl in ("minimal", "low", "medium", "high") and model.startswith("gemini-3"):
+            body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": lvl}}
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
+        try:
+            with httpx.stream("POST", url, json=body, timeout=httpx.Timeout(90, connect=10),
+                              headers={"x-goog-api-key": providers.key("gemini", ws_id)}) as r:
+                if r.status_code >= 400:
+                    r.read()
+                    last = RuntimeError(f"Gemini {model}: HTTP {r.status_code}")
+                    if r.status_code in (401, 403):
+                        break         # bad key: other Gemini models won't help
+                    continue          # busy / closed model / unsupported setting -> next Gemini model
+                got = False
+                for data in _sse_lines(r):
+                    try:
+                        d = json.loads(data)
+                        txt = "".join(p.get("text", "") for p in d["candidates"][0]["content"].get("parts", []) if not p.get("thought"))
+                    except Exception:
+                        txt = ""
+                    if txt:
+                        got = True
+                        yield txt
+                if got:
+                    return
+                last = RuntimeError(f"Gemini {model}: khali uttor")
+        except httpx.HTTPError as e:
+            last = RuntimeError(f"Gemini {model}: {type(e).__name__}")
+    raise last or RuntimeError("Gemini fail")
+
+
+def _openai_like(url, key, model, system, messages):
+    body = {"model": model, "stream": True, "messages": [{"role": "system", "content": system}] + [providers._openai_msg(m) for m in messages]}
+    with httpx.stream("POST", url, json=body, timeout=httpx.Timeout(120, connect=10), headers={"Authorization": "Bearer " + key}) as r:
+        if r.status_code >= 400:
+            r.read()
+            raise RuntimeError(f"HTTP {r.status_code} {r.text[:150]}")
+        for data in _sse_lines(r):
+            if data == "[DONE]":
+                return
+            try:
+                txt = json.loads(data)["choices"][0].get("delta", {}).get("content") or ""
+            except Exception:
+                txt = ""
+            if txt:
+                yield txt
+
+
+def _cloud(system, messages, ws_id, task):
+    from . import cloudslots
+    want = db.get_setting(f"model_cloud_{task}") if task in providers.TASK_MODELS else ""
+    pref_slot, pref_model = (want.split("@", 1) if "@" in (want or "") else (None, want or None))
+    order = cloudslots.slots(ws_id, include_cooling=False) or cloudslots.slots(ws_id)
+    if pref_slot:
+        order.sort(key=lambda s: 0 if s["name"] == pref_slot else 1)
+    last = None
+    for s in order:
+        model = pref_model if (pref_model and ((pref_slot and s["name"] == pref_slot) or (not pref_slot and s is order[0]))) else s["model"]
+        try:
+            got = False
+            for t in _openai_like(s["base"] + "/chat/completions", s["key"], model, system, messages):
+                got = True
+                yield t
+            if got:
+                return
+        except Exception as e:
+            import time
+            cloudslots._cool[s["name"]] = time.time() + cloudslots.COOL_LIMIT
+            last = RuntimeError(f"{s['name']}: {e}")
+    raise last or RuntimeError("cloud fail")
+
+
+def _claude(system, messages, ws_id, task):
+    body = {"model": providers.model_for("claude", task), "max_tokens": 4096, "stream": True, "system": system,
+            "messages": [providers._claude_msg(m) for m in messages]}
+    with httpx.stream("POST", "https://api.anthropic.com/v1/messages", json=body, timeout=httpx.Timeout(120, connect=10),
+                      headers={"x-api-key": providers.key("claude", ws_id), "anthropic-version": "2023-06-01"}) as r:
+        if r.status_code >= 400:
+            r.read()
+            raise RuntimeError(f"HTTP {r.status_code}")
+        for data in _sse_lines(r):
+            try:
+                d = json.loads(data)
+            except Exception:
+                continue
+            if d.get("type") == "content_block_delta":
+                t = d.get("delta", {}).get("text")
+                if t:
+                    yield t
+
+
+def _local(system, messages, ws_id, task):
+    name = providers.model_for("local", task)
+    host = db.get_setting("local_host", "http://127.0.0.1:11434")
+    body = {"model": name, "stream": True, "messages": [{"role": "system", "content": system}] + [providers._ollama_msg(m) for m in messages]}
+    with httpx.stream("POST", host + "/api/chat", json=body, timeout=httpx.Timeout(300, connect=10)) as r:
+        if r.status_code >= 400:
+            r.read()
+            raise RuntimeError(f"HTTP {r.status_code}")
+        for line in r.iter_lines():
+            if not line:
+                continue
+            try:
+                d = json.loads(line)
+            except Exception:
+                continue
+            t = (d.get("message") or {}).get("content")
+            if t:
+                yield t
+            if d.get("done") and d.get("eval_count") and d.get("eval_duration"):
+                try:
+                    db.set_setting("local_tps", f"{d['eval_count'] / (d['eval_duration'] / 1e9):.1f}")
+                except Exception:
+                    pass
+
+
+def stream(p, system, messages, ws_id=0, task=None):
+    if p == "gemini":
+        return _gemini(system, messages, ws_id, task)
+    if p == "cloud":
+        return _cloud(system, messages, ws_id, task)
+    if p == "claude":
+        return _claude(system, messages, ws_id, task)
+    if p == "openai":
+        return _openai_like("https://api.openai.com/v1/chat/completions", providers.key("openai", ws_id), providers.model_for("openai", task), system, messages)
+    if p == "local":
+        return _local(system, messages, ws_id, task)
+    raise ValueError(p)
+
+
+def stream_with_fallback(first, system, messages, ws_id=0, task=None, short_system=None, status=None):
+    """Yields text chunks. status(dict) gets 'provider' and 'notes'. Falls back only before the first chunk."""
+    import time
+    need_vision = any(m.get("images") for m in messages)
+    order = [first] + [p for p in providers.FALLBACK_ORDER if p != first and providers.available(p, ws_id) and (not need_vision or providers.vision(p))]
+    if "local" in order and order[0] != "local" and providers.local_is_slow():
+        order = [p for p in order if p != "local"] + ["local"]
+    status = status if status is not None else {}
+    status["notes"] = []
+    for p in order:
+        sysmsg = short_system if (p == "local" and short_system) else system
+        msgs = messages[-4:] if p == "local" else messages
+        t0, got = time.time(), False
+        try:
+            for chunk in stream(p, sysmsg, msgs, ws_id, task):
+                if not got:
+                    status["provider"], status["first_s"] = p, round(time.time() - t0, 1)
+                got = True
+                yield chunk
+            if got:
+                providers.record_speed(p, time.time() - t0)
+                return
+            status["notes"].append(f"{providers.PROVIDERS[p]['label']}: khali uttor")
+        except Exception as e:
+            if got:
+                yield f"\n\n(⚠️ uttor majhe theme gelo: {str(e)[:120]})"
+                return
+            status["notes"].append(f"{providers.PROVIDERS[p]['label']}: {str(e)[:140]}")
+    raise RuntimeError("Kono AI uttor dite parlo na:\n" + "\n".join(status["notes"]))

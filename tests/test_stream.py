@@ -1,0 +1,81 @@
+"""Fast chat: streaming words, Gemini model fallback, no extra AI call for plain questions."""
+import json
+from app import db, providers, streaming, brain
+
+
+def test_plain_questions_skip_understand():
+    assert not brain.looks_like_task("seo ki?")
+    assert not brain.looks_like_task("ami kivabe facebook ads banabo?")
+    assert brain.looks_like_task("amar site er seo koro")
+    assert brain.looks_like_task("~/Projects/shop e bug fix koro")
+
+
+def test_gemini_model_chain_fast_first():
+    m = streaming.gemini_models("simple")
+    assert m[0] == "gemini-3.5-flash-lite" and "gemini-3.8-flash" in m and "gemini-3.6-flash" in m
+    assert streaming.gemini_models("code")[0] == providers.model_for("gemini", "code")
+
+
+def test_stream_falls_back_before_first_word(monkeypatch):
+    db.set_setting("key_gemini", "G"); db.set_setting("key_openai", "O")
+    def fake(p, system, messages, ws_id=0, task=None):
+        if p == "gemini":
+            def bad():
+                raise RuntimeError("HTTP 503")
+                yield ""
+            return bad()
+        return iter(["Hello ", "Noman"])
+    monkeypatch.setattr(streaming, "stream", fake)
+    try:
+        st = {}
+        out = "".join(streaming.stream_with_fallback("gemini", "s", [{"role": "user", "content": "hi"}], status=st))
+        assert out == "Hello Noman" and st["provider"] != "gemini" and "503" in st["notes"][0]
+    finally:
+        db.x("DELETE FROM settings WHERE key IN ('key_gemini','key_openai')")
+
+
+def test_chat_stream_endpoint(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as m
+    db.set_setting("key_gemini", "G")
+    monkeypatch.setattr(streaming, "stream", lambda p, s, msgs, ws_id=0, task=None: iter(["DreamLance ", "IT ", "zindabad"]))
+    try:
+        r = TestClient(m.app).post("/api/chat/stream", json={"ws": 1, "text": "dreamlance ki?"}, headers={"x-token": m.TOKEN})
+        evs = [json.loads(l[5:]) for l in r.text.splitlines() if l.startswith("data:")]
+        assert [e["d"] for e in evs if e["t"] == "c"] == ["DreamLance ", "IT ", "zindabad"]
+        done = evs[-1]
+        assert done["t"] == "done" and done["reply"] == "DreamLance IT zindabad" and done["id"]
+        row = db.q("SELECT content FROM messages WHERE id=?", (done["id"],), one=True)
+        assert row["content"] == "DreamLance IT zindabad"
+        r2 = TestClient(m.app).post("/api/chat/stream", json={"ws": 1, "text": "mone rakho test fact"}, headers={"x-token": m.TOKEN})
+        e2 = [json.loads(l[5:]) for l in r2.text.splitlines() if l.startswith("data:")]
+        assert len(e2) == 1 and e2[0]["t"] == "done" and e2[0]["task_type"] == "memory"
+    finally:
+        db.x("DELETE FROM settings WHERE key='key_gemini'")
+        db.x("DELETE FROM cache")
+
+
+def test_gemini_sse_parse_and_busy_model_skip(monkeypatch):
+    import contextlib, httpx
+    calls = []
+
+    class R:
+        def __init__(self, code, lines): self.status_code, self._l = code, lines
+        def read(self): return b""
+        def iter_lines(self): return iter(self._l)
+
+    @contextlib.contextmanager
+    def fake_stream(method, url, **kw):
+        calls.append(url.split("/models/")[1].split(":")[0])
+        if len(calls) == 1:
+            yield R(503, [])
+        else:
+            yield R(200, ['data: {"candidates":[{"content":{"parts":[{"text":"thinking","thought":true},{"text":"Assalamu "}]}}]}', "",
+                          'data: {"candidates":[{"content":{"parts":[{"text":"alaikum"}]}}]}'])
+    monkeypatch.setattr(httpx, "stream", fake_stream)
+    db.set_setting("key_gemini", "G")
+    try:
+        out = "".join(streaming.stream("gemini", "s", [{"role": "user", "content": "salam"}], 0, "simple"))
+        assert out == "Assalamu alaikum" and len(calls) == 2 and calls[0] != calls[1]
+    finally:
+        db.x("DELETE FROM settings WHERE key='key_gemini'")

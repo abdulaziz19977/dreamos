@@ -68,8 +68,18 @@ def _json(out):
         return None
 
 
+QUESTION = re.compile(r"^\s*(ki|keno|kivabe|kibhabe|kothay|kokhon|kon|koto|kara|ke|what|why|how|when|where|which|who|is|are|can|does|do|should|"
+                      r"কি|কেন|কিভাবে|কোথায়|কখন|কোন|কত)\b|\?\s*$|\b(ki|keno|kivabe|naki)\s*\??\s*$", re.I)
+
+
+def is_question(text):
+    """Plain question (no work to run) -> answer straight away, no extra 'understand' AI call."""
+    t = (text or "").strip()
+    return len(t) < 160 and bool(QUESTION.search(t)) and not re.search(r"(/|\\|~)[\w.-]+|https?://", t)
+
+
 def looks_like_task(text):
-    return len(text) > 6 and bool(TASKY.search(text))
+    return len(text) > 6 and bool(TASKY.search(text)) and not is_question(text)
 
 
 def to_intent(action, a, text=""):

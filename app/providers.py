@@ -123,9 +123,17 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
         if r.status_code == 400 and "generationConfig" in body:      # model does not accept that level: retry plain
             body.pop("generationConfig")
             r = httpx.post(url, timeout=httpx.Timeout(90, connect=10), headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
+        if r.status_code in (404, 429, 500, 503) and not model:     # busy / closed model: try the other Gemini models first
+            for alt in ("gemini-3.6-flash", "gemini-3.5-flash-lite"):
+                if alt != name:
+                    body.pop("generationConfig", None)
+                    r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{alt}:generateContent", timeout=httpx.Timeout(90, connect=10),
+                                   headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
+                    if r.status_code < 400:
+                        break
         r.raise_for_status()
         d = r.json()
-        text = "".join(pt.get("text", "") for pt in d["candidates"][0]["content"]["parts"])
+        text = "".join(pt.get("text", "") for pt in d["candidates"][0]["content"]["parts"] if not pt.get("thought"))
         u = d.get("usageMetadata", {})
         return text, u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0)
     if p == "cloud":

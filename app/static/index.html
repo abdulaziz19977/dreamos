@@ -198,8 +198,21 @@ async function send(text){
   const imgs=ATT.map(a=>({mime:a.mime,b64:a.b64}));if(imgs.length)text=(text||'Ei image ta dekhe bolo ki ase / ki korte hobe.');ATT=[];drawAtt();
   setMode('thinking');$('caption').textContent='…';
   $('log').insertAdjacentHTML('beforeend',bubble({role:'user',content:text}));$('log').scrollTop=1e9;
+  const vm=fromMic;fromMic=false;const body={ws:WS,text,images:imgs,voice:vm,lang:$('lang').value};
   try{
-    const vm=fromMic;fromMic=false;const r=await api('/api/chat',{ws:WS,text,images:imgs,voice:vm,lang:$('lang').value});
+    // words appear while the AI is still writing (like ChatGPT/Gemini)
+    const res=await fetch('/api/chat/stream',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify(body)});
+    if(res.status==401){localStorage.removeItem('dos_token');TOKEN='';throw new Error('token bhul')}
+    if(!res.ok||!res.body)throw new Error('HTTP '+res.status);
+    $('log').insertAdjacentHTML('beforeend','<div class="msg assistant"><div class="b" id="liveB">…</div><div class="meta" id="liveM">lekhchhi…</div></div>');
+    const B=$('liveB'),rd=res.body.getReader(),dec=new TextDecoder();let buf='',full='',r=null;
+    while(true){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+      let i;while((i=buf.indexOf('\n\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+2);if(!line.startsWith('data:'))continue;
+        const e=JSON.parse(line.slice(5));
+        if(e.t=='c'){full+=e.d;B.textContent=full;$('log').scrollTop=1e9;$('caption').textContent=full.length>260?'…'+full.slice(-260):full}
+        else if(e.t=='done')r=e}}
+    B.removeAttribute('id');$('liveM')?.removeAttribute('id');
+    if(!r)throw new Error('uttor shesh hoy nai');
     if(r.run_id){trackRun(r.run_id,r.suggest_workflow,text);return}
     $('caption').textContent=r.reply.length>260?r.reply.slice(0,260)+'…':r.reply;
     $('status').textContent=(r.model+' · '+r.task_type).toUpperCase();

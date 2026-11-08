@@ -2,7 +2,8 @@
 import re, secrets, time
 from pathlib import Path
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 import hashlib
@@ -158,11 +159,15 @@ async def update_workspace(ws_id: int, req: Request):
     return {"ok": True}
 
 
-@app.post("/api/chat")
-async def chat(req: Request):
-    d = await req.json()
-    ws_id, text = int(d["ws"]), d["text"].strip()
-    need_ws(req, ws_id)
+def _say(ws_id, reply, model, task, why, cost=0, **extra):
+    mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,cost,ts) VALUES(?,?,?,?,?,?,?)",
+               (ws_id, "assistant", reply, model, task, cost, time.time()))
+    return {"id": mid, "reply": reply, "model": model, "task_type": task, "why": why, "cost": cost, **extra}
+
+
+def _prepare(d, user):
+    """Everything before the AI call. Returns {"done": response} for instant answers, or a context dict for the AI."""
+    ws_id, text = int(d["ws"]), (d.get("text") or "").strip()
     imgs = [i for i in (d.get("images") or []) if i.get("b64") and str(i.get("mime", "")).startswith("image/")][:4]
     if imgs and not text:
         text = "Ei image ta dekhe bolo ki ase / ki korte hobe."
@@ -175,10 +180,7 @@ async def chat(req: Request):
     m = re.match(r"^\s*(mone rakho|mone rakh|remember|মনে রাখো)\s*[:\-]?\s*(.+)$", text, re.I | re.S)
     if m:
         db.x("INSERT INTO memories(ws_id,kind,text,ts) VALUES(?,?,?,?)", (ws_id, "fact", m.group(2).strip(), time.time()))
-        reply = "✅ Mone rekhe dilam (" + ws["name"] + " workspace e)."
-        mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
-                   (ws_id, "assistant", reply, "system", "memory", time.time()))
-        return {"id": mid, "reply": reply, "model": "system", "task_type": "memory", "why": "memory command", "cost": 0}
+        return {"done": _say(ws_id, "✅ Mone rekhe dilam (" + ws["name"] + " workspace e).", "system", "memory", "memory command")}
 
     # repeated-command detector -> suggest turning it into a workflow
     nrm = perms.norm(text)[:120]
@@ -194,14 +196,12 @@ async def chat(req: Request):
             log.info("understand failed: %s", e)
             u = {"intent": None, "question": ""}
         if u.get("question"):
-            mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
-                       (ws_id, "assistant", u["question"], "brain", "clarify", time.time()))
-            return {"id": mid, "reply": u["question"], "model": "brain", "task_type": "clarify", "why": "kaj bujhte ekta tottho lagbe", "cost": 0}
+            return {"done": _say(ws_id, u["question"], "brain", "clarify", "kaj bujhte ekta tottho lagbe")}
         intent = u.get("intent")
     if intent and not (intent[0] == "plan" and router.choose("research", ws_id)[0] is None):
-        run = agent.start(ws_id, text, intent, user=req.state.user["name"])
-        return {"run_id": run.id, "reply": "Kaj shuru korlam…", "model": "agent", "task_type": "run", "why": intent[0], "cost": 0,
-                "suggest_workflow": cnt >= 3}
+        run = agent.start(ws_id, text, intent, user=user)
+        return {"done": {"run_id": run.id, "reply": "Kaj shuru korlam…", "model": "agent", "task_type": "run", "why": intent[0], "cost": 0,
+                         "suggest_workflow": cnt >= 3}}
 
     task = "vision" if imgs else router.classify_smart(text, ws_id)
 
@@ -209,32 +209,29 @@ async def chat(req: Request):
     if task == "action":
         aid = db.x("INSERT INTO approvals(ws_id,action,detail,ts) VALUES(?,?,?,?)", (ws_id, "risky_action", text, time.time()))
         reply = f"⚠️ Eta ekta sensitive kaj (publish/delete/deploy type). Approval queue te rakha holo (#{aid}). Tumi approve korle tobei egobo."
-        mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
-                   (ws_id, "assistant", reply, "system", task, time.time()))
-        return {"id": mid, "reply": reply, "model": "system", "task_type": task, "why": "approval required", "cost": 0,
-                "approval": aid}
+        return {"done": _say(ws_id, reply, "system", task, "approval required", approval=aid)}
 
     # cache (never for image questions)
     ck = db.cache_key(ws_id, text, task)
     hit = None if imgs else db.q("SELECT * FROM cache WHERE hash=?", (ck,), one=True)
     if hit:
-        mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,cost,ts) VALUES(?,?,?,?,?,?,?)",
-                   (ws_id, "assistant", hit["response"], hit["model"], task, 0, time.time()))
-        return {"id": mid, "reply": hit["response"], "model": hit["model"], "task_type": task,
-                "why": "cache hit — AI call lage nai (0 cost)", "cost": 0}
+        return {"done": _say(ws_id, hit["response"], hit["model"], task, "cache hit — AI call lage nai (0 cost)")}
 
     provider, why = router.choose("research" if imgs else task, ws_id, need_vision=bool(imgs))
     mems = relevant_memories(ws_id, text)
     from . import profile
     system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}. Active workspace: {ws['name']}.\n" + profile.prompt_block(2500) +
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
-              "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use.\n")
+              "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use. "
+              "Short question -> short direct answer.\n")
     if mems:
         system += "Relevant memory:\n" + "\n".join("- " + r["text"] for r in mems)
+    voice_note = ""
     if d.get("voice"):
-        system += ("\nThe user spoke this by voice and your answer will be READ ALOUD. Reply in short natural spoken sentences (max ~4), no markdown, no lists, "
-                   "no emojis, no URLs. " + ("Write in natural spoken Bangla script (বাংলা), not Latin letters." if str(d.get("lang", "")).startswith("bn") else
-                   "Use the user's language.") + "\n")
+        voice_note = ("\nThe user spoke this by voice and your answer will be READ ALOUD. Reply in short natural spoken sentences (max ~4), no markdown, no lists, "
+                      "no emojis, no URLs. " + ("Write in natural spoken Bangla script (বাংলা), not Latin letters." if str(d.get("lang", "")).startswith("bn") else
+                      "Use the user's language.") + "\n")
+        system += voice_note
     ex = learn.examples(ws_id, task, text)
     if ex:
         system += "\n" + ex
@@ -243,6 +240,10 @@ async def chat(req: Request):
         sk = skills.render(text, 2, 2500)
         if sk:
             system += "\n" + sk
+    # small local model: short prompt = much faster (no skills, short profile, last 4 messages)
+    short = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}. Workspace: {ws['name']}.\n" + profile.prompt_block(600)
+             + "Reply in the user's language/style (Banglish/Bangla/English), short and practical.\n"
+             + ("Relevant memory:\n" + "\n".join("- " + mm["text"] for mm in mems[:3]) + "\n" if mems else "") + voice_note)
 
     hist = db.q("SELECT role, content FROM messages WHERE ws_id=? AND role IN ('user','assistant') ORDER BY id DESC LIMIT 11", (ws_id,))[::-1]
     msgs = [{"role": h["role"], "content": h["content"]} for h in hist][-10:]
@@ -254,36 +255,76 @@ async def chat(req: Request):
                  f"Ami ja bujhlam:\n• Workspace: {ws['name']}\n• Task type: {task}\n"
                  f"• Router er decision: {why}\n• Relevant memory paoa gese: {len(mems)} ta\n\n"
                  "Settings theke ekta API key (ba local Ollama) add korle ei ekoi command asol kaj korbe.")
-        mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
-                   (ws_id, "assistant", reply, "demo", task, time.time()))
-        return {"id": mid, "reply": reply, "model": "demo", "task_type": task, "why": why, "cost": 0}
+        return {"done": _say(ws_id, reply, "demo", task, why)}
+    return {"ws_id": ws_id, "text": text, "imgs": bool(imgs), "task": task, "ck": ck, "provider": provider, "why": why,
+            "system": system, "short": short, "msgs": msgs}
 
-    if provider == "local":     # small local model: short prompt = much faster (no skills, short profile, last 4 messages)
-        system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}. Workspace: {ws['name']}.\n" + profile.prompt_block(600)
-                  + "Reply in the user's language/style (Banglish/Bangla/English), short and practical.\n"
-                  + ("Relevant memory:\n" + "\n".join("- " + mm["text"] for mm in mems[:3]) + "\n" if mems else ""))
-        msgs = msgs[-4:]
+
+def _finish(c, reply, used, it, ot, notes=None):
+    why = c["why"]
+    if used != c["provider"]:
+        why = f"{why} → {providers.PROVIDERS[c['provider']]['label']} fail, {providers.PROVIDERS[used]['label']} diye uttor dilam"
+        log.info("fallback %s -> %s: %s", c["provider"], used, notes)
+    if not it:      # streamed: no token counts from the API -> rough estimate (4 chars ~ 1 token)
+        it, ot = len(c["system"] + "".join(m["content"] for m in c["msgs"])) // 4, len(reply) // 4
+    cost = providers.est_cost(used, it, ot)
+    db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)", (time.time(), c["ws_id"], used, it, ot, cost))
+    if c["task"] in ("report", "simple"):
+        db.x("INSERT OR REPLACE INTO cache(hash,response,model,ts) VALUES(?,?,?,?)", (c["ck"], reply, used, time.time()))
+    out = _say(c["ws_id"], reply, used, c["task"], why, round(cost, 5))
+    if not c["imgs"]:
+        learn.learn_async(c["ws_id"], c["text"], agent.llm)
+    return out
+
+
+def _chat_sync(d, user):
+    c = _prepare(d, user)
+    if "done" in c:
+        return c["done"]
+    p = c["provider"]
+    system, msgs = (c["short"], c["msgs"][-4:]) if p == "local" else (c["system"], c["msgs"])
     try:
-        reply, it, ot, used, notes = providers.call_with_fallback(provider, system, msgs, ws_id, task)
-        if used != provider:
-            why = f"{why} → {providers.PROVIDERS[provider]['label']} fail, {providers.PROVIDERS[used]['label']} diye uttor dilam"
-            log.info("fallback %s -> %s: %s", provider, used, notes)
-            provider = used
+        reply, it, ot, used, notes = providers.call_with_fallback(p, system, msgs, c["ws_id"], c["task"])
     except Exception as e:
-        err = f"❌ {e}"
-        mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
-                   (ws_id, "assistant", err, provider, task, time.time()))
-        return {"id": mid, "reply": err, "model": provider, "task_type": task, "why": why, "cost": 0}
+        return _say(c["ws_id"], f"❌ {e}", p, c["task"], c["why"])
+    return _finish(c, reply, used, it, ot, notes)
 
-    cost = providers.est_cost(provider, it, ot)
-    db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)", (time.time(), ws_id, provider, it, ot, cost))
-    if task in ("report", "simple"):
-        db.x("INSERT OR REPLACE INTO cache(hash,response,model,ts) VALUES(?,?,?,?)", (ck, reply, provider, time.time()))
-    mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,cost,ts) VALUES(?,?,?,?,?,?,?)",
-               (ws_id, "assistant", reply, provider, task, cost, time.time()))
-    if not imgs:
-        learn.learn_async(ws_id, text, agent.llm)
-    return {"id": mid, "reply": reply, "model": provider, "task_type": task, "why": why, "cost": round(cost, 5)}
+
+@app.post("/api/chat")
+async def chat(req: Request):
+    d = await req.json()
+    need_ws(req, int(d["ws"]))
+    return await run_in_threadpool(_chat_sync, d, req.state.user["name"])
+
+
+@app.post("/api/chat/stream")
+async def chat_stream(req: Request):
+    """Same as /api/chat but the words arrive while the AI is writing (Server-Sent Events).
+    Events: {"t":"c","d":"text"} ... then {"t":"done", ...normal chat response...}. Instant answers come as one "done"."""
+    import json as _json
+    from . import streaming
+    d = await req.json()
+    need_ws(req, int(d["ws"]))
+    c = await run_in_threadpool(_prepare, d, req.state.user["name"])
+
+    def ev(o):
+        return "data: " + _json.dumps(o, ensure_ascii=False) + "\n\n"
+
+    def gen():
+        if "done" in c:
+            yield ev({"t": "done", **c["done"]})
+            return
+        status, parts = {}, []
+        try:
+            for chunk in streaming.stream_with_fallback(c["provider"], c["system"], c["msgs"], c["ws_id"], c["task"],
+                                                        short_system=c["short"], status=status):
+                parts.append(chunk)
+                yield ev({"t": "c", "d": chunk})
+            yield ev({"t": "done", **_finish(c, "".join(parts), status.get("provider", c["provider"]), 0, 0, status.get("notes"))})
+        except Exception as e:
+            yield ev({"t": "done", **_say(c["ws_id"], f"❌ {e}", c["provider"], c["task"], c["why"])})
+
+    return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/feedback")
@@ -326,7 +367,7 @@ async def settings(req: Request):
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
                "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
                "model_local", "local_enabled", "local_host", "key_cloud", "model_cloud", "cloud_base", "cloud_first", "cloud_vision", "price_cloud", "code_engine",
-               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time", "telegram_token", "max_parallel", "git_mode", "compare_models", "ads_roas_target", "ads_week_cap", "key_jina", "owner_name", "gemini_thinking", "local_speed"}
+               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time", "telegram_token", "max_parallel", "git_mode", "compare_models", "ads_roas_target", "ads_week_cap", "key_jina", "owner_name", "gemini_thinking", "local_speed", "model_gemini_fast"}
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud", "gads_customer_id", "gads_max_daily"}
     if "local_enabled" in d and str(d["local_enabled"]).strip() != "":
