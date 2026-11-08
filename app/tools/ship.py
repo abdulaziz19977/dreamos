@@ -12,10 +12,19 @@ def ship(ctx, folder, instruction, test_cmd=None, staging=None, llm=None):
     passed = "✅ test PASS" in res
     if not passed:
         return res + "\n\n⛔ Test pass hoyni, tai commit/deploy korlam na. Upore dekho, ba abar `ship` chalao."
-    code._git(["add", "-A"], folder)
+    from .. import db
     msg = "DreamOS ship: " + re.sub(r"\s+", " ", instruction)[:60]
-    c = code._git(["-c", "user.name=DreamOS", "-c", "user.email=dreamos@local", "commit", "-m", msg], folder)
-    ctx.log("2/3 commit: " + ("ok" if c.returncode == 0 else "(kichu commit korar chhilo na)"))
+    pr_note = ""
+    if db.get_setting("git_mode", "commit") == "pr":
+        pr_note = open_pr(ctx, folder, instruction, msg)
+        if pr_note.startswith("⛔"):
+            return res + "\n\n" + pr_note
+    else:
+        code._git(["add", "-A"], folder)
+        c = code._git(["-c", "user.name=DreamOS", "-c", "user.email=dreamos@local", "commit", "-m", msg], folder)
+        ctx.log("2/3 commit: " + ("ok" if c.returncode == 0 else "(kichu commit korar chhilo na)"))
+    if pr_note:
+        res += "\n\n" + pr_note
     if not staging:
         return res + "\n\n✅ Test pass, commit korechi. Staging target dile (`| staging: <naam>`) deploy-o kore dibo."
     ctx.log(f"3/3 staging deploy: {staging}")
@@ -29,3 +38,29 @@ def ship(ctx, folder, instruction, test_cmd=None, staging=None, llm=None):
     if st["env"] != "staging":
         return res + "\n\n⛔ `ship` shudhu STAGING e deploy kore. Production tumi nije `deploy <naam>` diye koro."
     return res + "\n\n— Staging —\n" + deploy.deploy(ctx, staging)
+
+
+def open_pr(ctx, folder, instruction, msg):
+    """git_mode=pr: new branch -> commit -> push -> Pull Request (gh CLI, or the 'github' connector). Merging is the human's."""
+    import shutil, time as _t
+    slug = re.sub(r"[^a-z0-9]+", "-", instruction.lower())[:40].strip("-") or "change"
+    br = f"dreamos/{slug}-{int(_t.time()) % 100000}"
+    base = code._git(["rev-parse", "--abbrev-ref", "HEAD"], folder).stdout.strip() or "main"
+    for args in (["checkout", "-b", br], ["add", "-A"], ["-c", "user.name=DreamOS", "-c", "user.email=dreamos@local", "commit", "-m", msg]):
+        r = code._git(args, folder)
+        if r.returncode and "nothing to commit" not in (r.stdout + r.stderr):
+            return f"⛔ git {' '.join(args[:2])} fail: {(r.stderr or r.stdout)[-300:]}"
+    if not ctx.need("api.write", f"github push {br}", f"Branch '{br}' push kore Pull Request khulte (merge tumi korba)"):
+        return "⛔ PR permission pai nai (commit branch e ache: " + br + ")"
+    r = code._git(["push", "-u", "origin", br], folder)
+    if r.returncode:
+        return f"⛔ git push fail: {(r.stderr or r.stdout)[-300:]}"
+    body = f"{instruction}\n\nTests passed in DreamOS dev loop. Review and merge yourself.\n\nPrepared by Noman (DreamLance IT) with DreamOS."
+    if shutil.which("gh"):
+        import subprocess
+        p = subprocess.run(["gh", "pr", "create", "--base", base, "--head", br, "--title", msg[:70], "--body", body], cwd=folder, capture_output=True, text=True, timeout=120)
+        if p.returncode == 0:
+            code._git(["checkout", base], folder)
+            return f"🔀 Pull Request: {p.stdout.strip()[-200:]} (merge tumi korba)"
+    code._git(["checkout", base], folder)
+    return f"🔀 Branch '{br}' push korechi. `gh` CLI nai, tai GitHub e giye PR khulo (base: {base})."

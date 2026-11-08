@@ -14,7 +14,7 @@ class MetaError(Exception):
 
 
 def _ver():
-    return db.get_setting("meta_api_version", "v21.0")
+    return db.get_setting("meta_api_version", "v25.0")
 
 
 def _acct(a):

@@ -68,6 +68,11 @@ def init():
             for n, v, r, b in DEFAULT_WORKSPACES:
                 c.execute("INSERT INTO workspaces(name,brand_voice,rules,monthly_budget,created) VALUES(?,?,?,?,?)",
                           (n, v, r, b, time.time()))
+    try:
+        from . import vault
+        vault.migrate()          # encrypt plaintext secrets from older versions
+    except Exception:
+        pass
 
 
 def q(sql, args=(), one=False):
@@ -85,10 +90,17 @@ def x(sql, args=()):
 
 def get_setting(key, default=""):
     r = q("SELECT value FROM settings WHERE key=?", (key,), one=True)
-    return r["value"] if r else default
+    if not r:
+        return default
+    from . import vault
+    v = vault.dec(r["value"]) if vault.is_secret(key) else r["value"]
+    return v if v != "" or not vault.is_secret(key) else default
 
 
 def set_setting(key, value):
+    from . import vault
+    if vault.is_secret(key):
+        value = vault.enc(value)
     x("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, value))
 
 

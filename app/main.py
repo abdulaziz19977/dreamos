@@ -23,13 +23,15 @@ app = FastAPI(title="DreamOS")
 @app.on_event("startup")
 def _boot():
     agent.start_scheduler()
+    from . import telegram
+    telegram.start()
 
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor")
 
 
 def hash_tok(t):
@@ -313,7 +315,7 @@ async def settings(req: Request):
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
                "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
                "model_local", "local_enabled", "local_host", "key_cloud", "model_cloud", "cloud_base", "cloud_first", "cloud_vision", "price_cloud", "code_engine",
-               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time"}
+               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time", "telegram_token", "max_parallel", "git_mode", "compare_models", "ads_roas_target", "ads_week_cap"}
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud", "gads_customer_id", "gads_max_daily"}
     for k, v in d.items():
@@ -586,6 +588,18 @@ def learn_lessons(ws: int = 0):
 @app.delete("/api/learn/lessons/{lid}")
 def learn_lesson_delete(lid: int):
     lessons.forget(lid)
+    return {"ok": True}
+
+
+@app.get("/api/telegram")
+def telegram_info():
+    from . import telegram
+    return {"token_set": bool(telegram.token()), "pair_code": telegram.pair_code(), "paired": len(telegram.chats())}
+
+
+@app.post("/api/telegram/unpair")
+def telegram_unpair():
+    db.set_setting("telegram_chat_ids", "")
     return {"ok": True}
 
 

@@ -5,7 +5,7 @@ import datetime as dt
 import httpx
 from . import db, perms, providers, router, ext
 from .log import log
-from . import lessons, blueprints, skills, brain
+from . import lessons, blueprints, skills, brain, monitor, clients, compare, doctor
 from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev, devloop, deploy, gads, seoflow, ship, seoauto, desktop
 
 RUNS = {}
@@ -18,6 +18,12 @@ SITES = {"facebook": "https://www.facebook.com/", "fb": "https://www.facebook.co
 
 def notify(title, body):
     db.x("INSERT INTO notes(ts,title,body) VALUES(?,?,?)", (time.time(), title, body[:1500]))
+    try:
+        from . import telegram
+        if telegram.token() and telegram.chats():
+            threading.Thread(target=telegram.broadcast, args=(title, body), daemon=True).start()
+    except Exception:
+        pass
     topic = db.get_setting("ntfy_topic")
     if topic:  # optional phone push through ntfy.sh (third-party relay: keep body short, no secrets)
         try:
@@ -154,6 +160,36 @@ def detect(text):
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if m:
         return ("code", m.group(2), m.group(3))
+    if re.match(r"^\s*(doctor|self ?test|check system|system check)\s*$", text, re.I):
+        return ("doctor",)
+    mmo = re.match(r"^\s*monitor add\s+(\S+)\s*(?:\|\s*keyword:\s*([^|]+))?(?:\|\s*folder:\s*(\S+))?\s*$", text, re.I)
+    if mmo:
+        return ("mon_add", mmo.group(1), (mmo.group(2) or "").strip(), (mmo.group(3) or "").strip())
+    if re.match(r"^\s*monitors?\s*$", text, re.I):
+        return ("mon_list",)
+    mmr = re.match(r"^\s*monitor (?:remove|delete)\s+#?(\d+)\s*$", text, re.I)
+    if mmr:
+        return ("mon_rm", mmr.group(1))
+    mfx = re.match(r"^\s*fix\s+#?(\d+)\s*$", text, re.I)
+    if mfx:
+        return ("mon_fix", mfx.group(1))
+    mad = re.match(r"^\s*ads? report\s*(act_\d+|\d{6,})?\s*$", text, re.I)
+    if mad:
+        return ("ads_report", mad.group(1) or "")
+    if re.match(r"^\s*compare models?\s*$", text, re.I):
+        return ("compare",)
+    mcl = re.match(r"^\s*(client|project|invoice) add\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mcl:
+        return (mcl.group(1).lower() + "_add", mcl.group(2).strip())
+    mls = re.match(r"^\s*(clients|projects|invoices)\s*$", text, re.I)
+    if mls:
+        return (mls.group(1).lower(),)
+    mdn = re.match(r"^\s*(project done|invoice paid)\s+#?(\d+)\s*$", text, re.I)
+    if mdn:
+        return (mdn.group(1).lower().replace(" ", "_"), mdn.group(2))
+    mrp = re.match(r"^\s*report\s+(?:client\s+)?(.+)$", text, re.I)
+    if mrp and not re.search(r"\b(sales|sell|order)\b", text, re.I):
+        return ("client_report", mrp.group(1).strip())
     mgo = re.match(r"^\s*(goal|lokkho|লক্ষ্য)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mgo:
         return ("goal", mgo.group(2).strip())
@@ -569,9 +605,43 @@ def dispatch(run, intent):
                 except Exception:
                     pass
         elif k == "goal": res = brain.goal(run, intent[1])
+        elif k == "doctor": res = doctor.run(run)
+        elif k == "mon_add":
+            mid = monitor.add(run.ws_id, intent[1], intent[2], intent[3])
+            res = f"✅ Monitor #{mid} add korlam: {intent[1]} (proti 5 minute check; 2 bar fail korle alert + fix plan)."
+        elif k == "mon_list": res = monitor.listing(run.ws_id)
+        elif k == "mon_rm": res = monitor.remove(intent[1])
+        elif k == "mon_fix":
+            task = monitor.fix_text(intent[1])
+            if not task:
+                res = "Ei monitor nai."
+            else:
+                run.text = task
+                res = dispatch(run, ("plan",)) if not plan_needed(run, ("plan",)) else _plan_and_run(run, task)
+        elif k == "ads_report": res = monitor.ads_report(run, intent[1], lambda s, u: llm(run.ws_id, s, u, "ads"), notify)
+        elif k == "compare": res = compare.run(run)
+        elif k == "client_add": res = clients.client_add(run.ws_id, intent[1])
+        elif k == "project_add": res = clients.project_add(run.ws_id, intent[1])
+        elif k == "invoice_add": res = clients.invoice_add(run.ws_id, intent[1])
+        elif k == "clients": res = clients.clients_list(run.ws_id)
+        elif k == "projects": res = clients.projects_list(run.ws_id)
+        elif k == "invoices": res = clients.invoices_list(run.ws_id)
+        elif k == "project_done": res = clients.project_done(intent[1])
+        elif k == "invoice_paid": res = clients.invoice_paid(intent[1])
+        elif k == "client_report": res = clients.report(run, intent[1], llm)
         elif k == "brief": res = brain.brief(run.ws_id, lambda s, u: llm(run.ws_id, s, u, "simple"))
         else: res = flow_plan(run)
     return res
+
+
+def _plan_and_run(run, task):
+    p = brain.make_plan(run.ws_id, ("plan",), task)
+    if not p:
+        return dispatch(run, ("plan",))
+    txt = brain.render(p)
+    if not run.need("plan.run", f"plan-{run.id}", txt + "\n\nEi fix plan e shuru korbo?"):
+        return "Fix plan approve hoyni.\n\n" + txt
+    return txt + "\n\n— Kaj —\n" + brain.run_goal_steps(run, p, dispatch, detect)
 
 
 def plan_needed(run, intent):
@@ -626,9 +696,41 @@ def _execute(run, intent):
         pass
 
 
+_qcv = threading.Condition()
+_waiting_users = [0]
+
+
+def _busy():
+    """Runs actually working right now (runs waiting for YOUR approval/login don't block others)."""
+    return sum(1 for r in list(RUNS.values()) if getattr(r, "_slot", False) and r.status == "running")
+
+
+def _queued(run, intent):
+    mx = lambda: max(1, int(db.get_setting("max_parallel", "3") or 3))
+    with _qcv:
+        if not run.unattended:
+            _waiting_users[0] += 1
+        try:
+            while _busy() >= mx() or (run.unattended and _waiting_users[0] > 0):
+                if run.status != "queued":
+                    run.status = "queued"
+                    run.log("⏳ queue te ache (onno kaj cholche)…")
+                _qcv.wait(2)
+        finally:
+            if not run.unattended:
+                _waiting_users[0] -= 1
+        run._slot, run.status = True, "running"
+    try:
+        _execute(run, intent)
+    finally:
+        with _qcv:
+            _qcv.notify_all()
+
+
 def start(ws_id, text, intent, unattended=False, user="Masud"):
+    """Your commands go before scheduled jobs; at most max_parallel (default 3) work at the same time."""
     run = Run(ws_id, text, unattended, user)
-    threading.Thread(target=_execute, args=(run, intent), daemon=True).start()
+    threading.Thread(target=_queued, args=(run, intent), daemon=True).start()
     return run
 
 
@@ -689,6 +791,10 @@ def scheduler_loop():
                     notify("DreamOS — ajker brief", brain.brief()[:900])
                 except Exception:
                     pass
+            try:
+                monitor.tick(notify, (lambda s, u: llm(0, s, u, "research")) if router.choose("research", 0)[0] else None)
+            except Exception:
+                pass
             for w in db.q("SELECT * FROM workflows WHERE enabled=1"):
                 if _due(w, now):
                     db.x("UPDATE workflows SET last_run=? WHERE id=?", (time.time(), w["id"]))

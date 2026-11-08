@@ -1,0 +1,170 @@
+"""Vault, doctor, Telegram, monitors, ads report, clients, model compare, PR mode, queue."""
+import json, subprocess, threading, time, types
+import pytest
+from app import db, agent, vault, doctor, telegram, monitor, clients, compare, providers
+
+
+class Ctx:
+    ws_id = 0
+    def __init__(self, allow=True):
+        self.allow, self.asked, self.logs = allow, [], []
+    def need(self, scope, target, why): self.asked.append(scope); return self.allow
+    def log(self, m): self.logs.append(m)
+
+
+def test_vault_encrypts_settings_and_connectors():
+    db.set_setting("key_openai", "sk-test-123456789")
+    raw = db.q("SELECT value FROM settings WHERE key='key_openai'", one=True)["value"]
+    assert raw.startswith("enc:v1:") and "sk-test" not in raw
+    assert db.get_setting("key_openai") == "sk-test-123456789"
+    db.set_setting("plan_mode", "auto")
+    assert db.q("SELECT value FROM settings WHERE key='plan_mode'", one=True)["value"] == "auto"   # non-secrets stay plain
+    from app.tools import connect
+    connect.add(0, "wpx", "wordpress", "https://example.com/wp-json", {"username": "u", "password": "apppass-secret"})
+    row = db.q("SELECT secret_json FROM connectors WHERE name='wpx'", one=True)
+    assert "apppass-secret" not in row["secret_json"] and row["secret_json"].startswith("enc:v1:")
+    db.x("UPDATE settings SET value='plain-old' WHERE key='key_openai'")     # legacy plaintext -> migrated
+    vault.migrate()
+    assert db.q("SELECT value FROM settings WHERE key='key_openai'", one=True)["value"].startswith("enc:v1:")
+    assert db.get_setting("key_openai") == "plain-old"
+    db.x("DELETE FROM connectors WHERE name='wpx'"); db.x("DELETE FROM settings WHERE key IN ('key_openai','plan_mode')")
+
+
+def test_doctor_reports(monkeypatch):
+    db.set_setting("key_cloud", "K"); db.set_setting("cloud_base", "https://x/v1")
+    monkeypatch.setattr(providers, "call", lambda p, s, m, w=0, task=None, model=None: ("OK", 1, 1))
+    try:
+        r = doctor.run(Ctx())
+        assert r.startswith("🩺") and "Open cloud model" in r and "✅" in r and "Secrets" in r
+    finally:
+        db.x("DELETE FROM settings WHERE key IN ('key_cloud','cloud_base')")
+
+
+def test_telegram_pairing_and_approval(monkeypatch):
+    sent = []
+    monkeypatch.setattr(telegram, "send", lambda chat, text, buttons=None: sent.append((chat, text, buttons)))
+    monkeypatch.setattr(telegram, "_call", lambda method, **d: {"ok": True})
+    db.set_setting("telegram_token", "1:ABC"); db.set_setting("telegram_chat_ids", ""); db.set_setting("telegram_pair_code", "")
+    code = telegram.pair_code()
+    telegram.handle_update({"message": {"chat": {"id": 55}, "text": "seo kore dao"}})
+    assert "private" in sent[-1][1] and telegram.chats() == []                 # strangers are ignored
+    monkeypatch.setattr(telegram.time, "sleep", lambda s: None)
+    telegram.handle_update({"message": {"chat": {"id": 55}, "text": "/pair 000000" if code != "000000" else "/pair 111111"}})
+    assert telegram.chats() == []
+    telegram.handle_update({"message": {"chat": {"id": 55}, "text": f"/pair {code}"}})
+    assert telegram.chats() == ["55"] and db.get_setting("telegram_pair_code") == ""
+    calls = {}
+    monkeypatch.setattr(telegram, "_local_chat", lambda ws, text: calls.setdefault("t", text) and {"reply": "hi"})
+    telegram.handle_update({"message": {"chat": {"id": 55}, "text": "aj ki korbo?"}})
+    assert calls["t"] == "aj ki korbo?" and sent[-1][1] == "hi"
+    r = agent.Run(1, "x"); r.pending = {"scope": "plan.run", "label": "Plan", "risk": "low", "target": "t", "why": "w", "once_only": True}
+    telegram.handle_update({"callback_query": {"id": "c1", "data": f"d:{r.id}:1", "message": {"chat": {"id": 55}}}})
+    assert r.decision == {"allow": True, "level": "once"}
+    telegram.handle_update({"callback_query": {"id": "c2", "data": f"d:{r.id}:1", "message": {"chat": {"id": 99}}}})   # other chat: ignored
+    db.x("DELETE FROM settings WHERE key LIKE 'telegram_%'")
+
+
+def test_monitor_alerts_once_with_fix_plan(monkeypatch):
+    monitor.ensure(); db.x("DELETE FROM monitors")
+    mid = monitor.add(0, "shop.example", "Add to cart")
+    seq = iter([(False, "HTTP 502", 120, 60), (False, "HTTP 502", 110, 60), (False, "HTTP 502", 100, 60), (True, "HTTP 200", 90, 60)])
+    monkeypatch.setattr(monitor, "check", lambda m: next(seq))
+    notes = []
+    nf = lambda t, b: notes.append((t, b))
+    llm = lambda s, u: "1. PHP-FPM restart check"
+    t0 = time.time()
+    for i in range(4):
+        monitor.tick(nf, llm, now=t0 + i * 400)
+    assert [n[0][:1] for n in notes] == ["🚨", "✅"] and f"fix {mid}" in notes[0][1]
+    assert "PHP-FPM" in monitor.fix_text(mid) and "🟢" in monitor.listing(0)
+    assert agent.detect("monitor add https://shop.example | keyword: Add to cart") == ("mon_add", "https://shop.example", "Add to cart", "")
+    assert agent.detect("fix 3") == ("mon_fix", "3")
+
+
+def test_ads_report_alerts_without_changing_anything(monkeypatch):
+    rows = [{"campaign": "Arabic course", "spend": 120.0, "ctr": 1.2, "cpc": 0.3, "roas": 0.8, "purchases": "3", "messages": None},
+            {"campaign": "Retarget", "spend": 30.0, "ctr": 2.5, "cpc": 0.2, "roas": 3.1, "purchases": "5", "messages": None}]
+    monkeypatch.setattr(monitor, "ads_insights", lambda ws, acct: (rows, ""))
+    notes = []
+    r = monitor.ads_report(Ctx(), "act_123", lambda s, u: "Retarget e budget shift koro", lambda t, b: notes.append(b))
+    assert "spend 150.00" in r and "Arabic course ROAS 0.80 < 2.0" in r and "ami nije kichu bodlai ni" in r and notes
+    assert agent.detect("ads report act_123") == ("ads_report", "act_123")
+
+
+def test_clients_projects_invoices_and_brief():
+    clients.ensure()
+    for t in ("clients", "projects", "invoices"):
+        db.x(f"DELETE FROM {t}")
+    assert "add korlam" in clients.client_add(0, "Rahim Fashion | site: rahim.example | ad: act_9")
+    assert "add korlam" in clients.project_add(0, "rahim | New website | due: 2020-01-01")
+    assert "Invoice add" in clients.invoice_add(0, "Rahim Fashion | 15,000 BDT | due: 2020-01-15")
+    assert "Rahim Fashion" in clients.clients_list(0) and "baki 15000" in clients.clients_list(0)
+    assert "⏰" in clients.projects_list(0) and "OVERDUE" in clients.invoices_list(0)
+    att = " ".join(clients.attention())
+    assert "Overdue invoice" in att and "Deadline" in att
+    from app import brain
+    assert "Overdue invoice" in brain.brief(0)
+    assert agent.detect("client add: X | site: x.com") == ("client_add", "X | site: x.com")
+    assert agent.detect("report Rahim Fashion") == ("client_report", "Rahim Fashion")
+    assert agent.detect("invoice paid 3") == ("invoice_paid", "3")
+
+
+def test_client_report_file(monkeypatch):
+    clients.ensure(); db.x("DELETE FROM clients")
+    clients.client_add(0, "Karim Store")
+    r = clients.report(Ctx(), "karim", lambda ws, s, u, t: "Report: data nai")
+    assert "[[file:report_karim-store_" in r and "pathano tumi korba" in r
+    fn = r.split("[[file:")[1].split("]]")[0]
+    assert "Prepared by Noman" in (db.DATA / "exports" / fn).read_text()
+
+
+def test_compare_models_picks_and_applies():
+    tasks = {"code": "write code", "ads": "write ad"}
+    call = lambda m, p: f"{m} answer"
+    judge = lambda s, u: json.dumps({"scores": {"kimi-k3": 6, "glm-5.3": 9} if "write code" in u else {"kimi-k3": 8, "glm-5.3": 5}})
+    c = Ctx()
+    r = compare.run(c, judge, call, ["kimi-k3", "glm-5.3"], tasks)
+    assert "code:" in r and "🏆 glm-5.3" in r and "🏆 kimi-k3" in r and "boshiye dilam" in r
+    assert db.get_setting("model_cloud_code") == "glm-5.3" and db.get_setting("model_cloud_ads") == "kimi-k3"
+    db.x("DELETE FROM settings WHERE key LIKE 'model_cloud_%'")
+
+
+def test_pr_mode_branch_push(tmp_path, monkeypatch):
+    from app.tools import ship
+    origin = tmp_path / "origin.git"; subprocess.run(["git", "init", "-q", "--bare", str(origin)])
+    lp = tmp_path / "p"; lp.mkdir()
+    g = lambda *a: subprocess.run(["git", "-C", str(lp), *a], capture_output=True, text=True)
+    g("init", "-q"); (lp / "a.txt").write_text("1"); g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "i")
+    g("remote", "add", "origin", str(origin))
+    (lp / "a.txt").write_text("2")
+    monkeypatch.setattr(ship.shutil if hasattr(ship, "shutil") else __import__("shutil"), "which", lambda n: None)
+    out = ship.open_pr(Ctx(), str(lp), "fix cart bug", "DreamOS ship: fix cart bug")
+    assert "dreamos/fix-cart-bug" in out
+    heads = subprocess.run(["git", "--git-dir", str(origin), "branch"], capture_output=True, text=True).stdout
+    assert "dreamos/fix-cart-bug" in heads and g("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() in ("master", "main")
+
+
+def test_queue_limits_parallel_and_users_first(monkeypatch):
+    db.set_setting("max_parallel", "1")
+    order, gate = [], threading.Event()
+    def fake_exec(run, intent):
+        order.append(run.text)
+        if run.text == "first":
+            gate.wait(5)
+        run.status = "done"
+    monkeypatch.setattr(agent, "_execute", fake_exec)
+    try:
+        agent.start(1, "first", ("x",))
+        time.sleep(0.3)
+        agent.start(1, "scheduled", ("x",), unattended=True)
+        time.sleep(0.3)
+        agent.start(1, "user2", ("x",))
+        time.sleep(0.5)
+        assert order == ["first"]                       # only one at a time
+        gate.set()
+        for _ in range(40):
+            if len(order) == 3: break
+            time.sleep(0.25)
+        assert order == ["first", "user2", "scheduled"]  # your command before the scheduled one
+    finally:
+        db.x("DELETE FROM settings WHERE key='max_parallel'")

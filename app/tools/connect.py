@@ -4,7 +4,7 @@ Safety: reads need 'api.call'; any write (POST/PUT/PATCH/DELETE) needs the high-
 presets can forbid 'go live' payloads (e.g. Google Ads status ENABLED) so DreamOS only ever builds PAUSED drafts."""
 import json, re, time
 import httpx
-from .. import db
+from .. import db, vault
 
 PRESETS = {
     "google_ads": {"label": "Google Ads (REST)", "base_url": "https://googleads.googleapis.com/v26", "auth": "oauth2",
@@ -28,7 +28,7 @@ _tok = {}  # connector id -> (access_token, expires_at)
 
 def public(row):
     """Row safe to show in the UI/AI: secrets masked."""
-    sec = json.loads(row["secret_json"] or "{}")
+    sec = json.loads(vault.dec(row["secret_json"]) or "{}")
     return {"id": row["id"], "ws_id": row["ws_id"], "name": row["name"], "preset": row["preset"], "base_url": row["base_url"],
             "auth": row["auth_type"], "fields_set": sorted(k for k, v in sec.items() if v)}
 
@@ -44,7 +44,7 @@ def add(ws_id, name, preset, base_url, secrets, auth=None):
     sec = {k: v for k, v in (secrets or {}).items() if v}
     db.x("DELETE FROM connectors WHERE ws_id=? AND name=?", (ws_id, name))
     return db.x("INSERT INTO connectors(ws_id,name,preset,base_url,auth_type,secret_json,created) VALUES(?,?,?,?,?,?,?)",
-                (ws_id, name, preset if preset in PRESETS else "custom", base, auth or p["auth"], json.dumps(sec), time.time()))
+                (ws_id, name, preset if preset in PRESETS else "custom", base, auth or p["auth"], vault.enc(json.dumps(sec)), time.time()))
 
 
 def find(ws_id, name):
@@ -105,7 +105,7 @@ def call(ctx, name, method, path, params=None, body=None):
             return "DENIED"
     elif not ctx.need("api.call", row["name"], f"{row['name']} theke data ana ({method} {path})"):
         return "DENIED"
-    sec = json.loads(row["secret_json"] or "{}")
+    sec = json.loads(vault.dec(row["secret_json"]) or "{}")
     r = httpx.request(method, row["base_url"] + path, params=params or None, json=body if body is not None else None,
                       headers=_headers(row, sec), timeout=60, follow_redirects=False)
     txt = r.text

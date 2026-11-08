@@ -87,10 +87,10 @@ def model_for(p, task=None):
     return model_name(p)
 
 
-def call(p, system, messages, ws_id=0, task=None):
+def call(p, system, messages, ws_id=0, task=None, model=None):
     """messages: [{'role','content', optional 'images':[{'mime','b64'}]}]. Returns (text, in_tok, out_tok).
     task: lets the open cloud provider use a different model per kind of work (code -> GLM, ads -> Kimi ...)."""
-    name = model_for(p, task)
+    name = model or model_for(p, task)
     if p == "local" and any(m.get("images") for m in messages) and db.get_setting("model_local_vision"):
         name = db.get_setting("model_local_vision")
     if p == "claude":
