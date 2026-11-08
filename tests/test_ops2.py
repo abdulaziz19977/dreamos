@@ -218,3 +218,28 @@ def test_public_api_finder_and_intent(monkeypatch):
     assert "public-apis, MIT" in out
     assert "public APIs" in devloop._api_hint("add currency exchange rate API to checkout") and devloop._api_hint("fix the login css") == ""
     assert (apifinder.SRC.parent / "public-apis.NOTICE").read_text().startswith("Source: https://github.com/public-apis/public-apis")
+
+
+def test_profile_owner_is_noman_and_own_model(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app.main as m
+    from app import profile, learn
+    db.x("DELETE FROM settings WHERE key='owner_name'")
+    if profile.path().exists():
+        profile.path().unlink()
+    assert profile.owner() == "Noman" and agent.Run(1, "x").user == "Noman"
+    c = TestClient(m.app); A = {"x-token": m.TOKEN}
+    assert c.get("/api/me", headers=A).json()["name"] == "Noman"
+    pb = profile.prompt_block()
+    assert "DreamLance IT" in pb and "EcomSuite" in pb and "FAQ" not in pb and "Masud Atik\"" not in pb
+    assert any("EcomSuite" in q for q, a in profile.faq_pairs())
+    seen = {}
+    monkeypatch.setattr(learn, "register", lambda name, mf: seen.update(name=name, mf=open(mf).read()) or name)
+    r = c.post("/api/profile", json={"text": profile.text() + "\n- Test fact: office in Noakhali", "make_model": True, "base": "qwen2.5:7b"}, headers=A).json()
+    assert r["model"] == "dreamlance-noman" and seen["mf"].startswith("FROM qwen2.5:7b") and "office in Noakhali" in seen["mf"]
+    assert "Noman (DreamLance IT)" in seen["mf"]
+    import zipfile, io
+    ds = zipfile.ZipFile(io.BytesIO(learn.kit_zip())).read("dataset.jsonl").decode()
+    assert "EcomSuite" in ds and "agent of Noman" in ds
+    assert agent.detect("make my model qwen2.5:7b") == ("make_model", "qwen2.5:7b") and agent.detect("ami ke?") == ("profile",)
+    profile.path().unlink()

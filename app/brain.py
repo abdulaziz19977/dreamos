@@ -146,7 +146,8 @@ def make_plan(ws_id, intent, text, llm=None):
     from . import skills, blueprints
     ctx = describe(intent, text)
     hint = ", ".join(i["name"] for i in skills.match(ctx, 3)) + ("; blueprints: " + ", ".join(b["name"] for b in blueprints.match(ctx)) if blueprints.match(ctx) else "")
-    p = _json(llm(PLAN_SYS, f"Job: {ctx}\nUser said: {text}\nRelevant skills available: {hint or '-'}"))
+    from . import profile
+    p = _json(llm(PLAN_SYS, f"Job: {ctx}\nUser said: {text}\nRelevant skills available: {hint or '-'}\n{profile.prompt_block(700)}"))
     if not p or not p.get("steps"):
         return None
     p["steps"] = [s for s in p["steps"] if isinstance(s, dict)][:8]

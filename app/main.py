@@ -31,7 +31,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile")
 
 
 def hash_tok(t):
@@ -40,7 +40,8 @@ def hash_tok(t):
 
 def resolve_user(token):
     if token and secrets.compare_digest(token, TOKEN):
-        return {"name": "Masud", "role": "admin", "workspaces": "*"}
+        from . import profile
+        return {"name": profile.owner(), "role": "admin", "workspaces": "*"}
     if token:
         u = db.q("SELECT name, role, workspaces FROM users WHERE token_hash=?", (hash_tok(token),), one=True)
         if u:
@@ -224,7 +225,8 @@ async def chat(req: Request):
 
     provider, why = router.choose("research" if imgs else task, ws_id, need_vision=bool(imgs))
     mems = relevant_memories(ws_id, text)
-    system = (f"You are DreamOS, the personal AI operations agent of Masud. Active workspace: {ws['name']}.\n"
+    from . import profile
+    system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}. Active workspace: {ws['name']}.\n" + profile.prompt_block(2500) +
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
               "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use.\n")
     if mems:
@@ -315,7 +317,7 @@ async def settings(req: Request):
     allowed = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_api_version", "ntfy_topic", "transcribe",
                "browser_headless", "whisper_model", "backup_dir", "model_image_openai", "model_image_gemini", "key_anthropic", "key_openai", "key_gemini", "model_claude", "model_openai", "model_gemini",
                "model_local", "local_enabled", "local_host", "key_cloud", "model_cloud", "cloud_base", "cloud_first", "cloud_vision", "price_cloud", "code_engine",
-               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time", "telegram_token", "max_parallel", "git_mode", "compare_models", "ads_roas_target", "ads_week_cap", "key_jina"}
+               "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time", "telegram_token", "max_parallel", "git_mode", "compare_models", "ads_roas_target", "ads_week_cap", "key_jina", "owner_name"}
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud", "gads_customer_id", "gads_max_daily"}
     for k, v in d.items():
@@ -589,6 +591,28 @@ def learn_lessons(ws: int = 0):
 def learn_lesson_delete(lid: int):
     lessons.forget(lid)
     return {"ok": True}
+
+
+@app.get("/api/profile")
+def profile_get():
+    from . import profile
+    return {"owner": profile.owner(), "text": profile.text(), "custom": profile.path().exists(), "local_model": db.get_setting("model_local", "")}
+
+
+@app.post("/api/profile")
+async def profile_save(req: Request):
+    from . import profile
+    d = await req.json()
+    try:
+        if d.get("owner"):
+            db.set_setting("owner_name", str(d["owner"]).strip()[:40])
+        if d.get("text"):
+            profile.save(d["text"])
+        if d.get("make_model"):
+            return {"ok": True, "model": profile.make_model(d.get("base") or "qwen2.5:7b")}
+        return {"ok": True}
+    except Exception as e:
+        raise HTTPException(400, str(e))
 
 
 @app.get("/api/cloud/slots")

@@ -172,3 +172,8 @@ Control center > Cloud AI: add slots (Ollama Cloud, OpenRouter, Groq, Mistral, T
 
 ## Public API finder
 `api: <need>` (e.g. `api: currency rate`, `api: weather`) searches 1,400+ APIs from public-apis (MIT; auth, HTTPS, category) and the AI picks the best 3-5. The dev loop shows candidates automatically when a task needs an outside API; the planner has an `api_search` tool. Optional: `key_jina` = free cloud embeddings for memory search when there is no local model.
+
+## Amar AI (your own model)
+- Owner/admin name: **Noman** (setting `owner_name`). The knowledge profile (owner, DreamLance IT, products, stack, rules, FAQ) is in every AI prompt. Edit: Control center > **Amar AI** (saved to `<data>/profile.md`); `ami ke?` shows it.
+- **Make my model**: button in Amar AI, or `make my model [base]` -> creates Ollama model `dreamlance-noman` from a base (default `qwen2.5:7b`) with the profile built in, and makes it DreamOS's local model. Runs offline, no API.
+- Training kit (Learn) now includes the profile FAQ + your 👍 answers, for a LoRA fine-tune on the RTX 5060 PC later.

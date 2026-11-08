@@ -129,7 +129,8 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
     used_ids = [r["id"] for r in used]
     if used:
         ctx.log(f"🧠 {len(used)} ta ager lesson kaje lagachhi")
-    hist = (f"Task: {instruction}\nTest command: {test_cmd or '(none found — tell the user to give one)'}\nProject files:\n{_tree(p)}\n"
+    from .. import profile
+    hist = (profile.prompt_block(600) + f"Task: {instruction}\nTest command: {test_cmd or '(none found — tell the user to give one)'}\nProject files:\n{_tree(p)}\n"
             + lessons.render(used) + blueprints.render(instruction) + skills.render(instruction, k=2, budget=3500) + _api_hint(instruction))
     base_llm = llm
     tests_run, last_test, passed, summary = 0, "", False, ""

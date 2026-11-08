@@ -168,7 +168,7 @@ model.save_pretrained("out"); tok.save_pretrained("out")
 model.save_pretrained_gguf("out_gguf", tok, quantization_method="q4_k_m")   # -> out_gguf/*.gguf
 print("DONE. Now: ollama create dreamos-me -f Modelfile   (or Control center > Local AI > Register trained model)")
 '''
-MODELFILE = 'FROM ./out_gguf/unsloth.Q4_K_M.gguf\nPARAMETER temperature 0.6\nSYSTEM "You are DreamOS, the personal AI operations agent of Masud. Reply in his language/style (Bangla/Banglish/English). Be practical and ready-to-use."\n'
+MODELFILE = 'FROM ./out_gguf/unsloth.Q4_K_M.gguf\nPARAMETER temperature 0.6\nSYSTEM "You are DreamOS, the personal AI operations agent of Noman (DreamLance IT). Reply in his language/style (Banglish/Bangla/English). Be practical and ready-to-use."\n'
 README = ("DreamOS training kit\n1) pip install unsloth trl datasets   2) python train_lora.py   3) ollama create dreamos-me -f Modelfile\n"
           "4) DreamOS > Control center > Local AI > Register trained model: dreamos-me\n"
           "Data = only answers you rated thumbs-up. More + better ratings = better model. Re-run monthly with new data.\n"
@@ -176,9 +176,12 @@ README = ("DreamOS training kit\n1) pip install unsloth trl datasets   2) python
 
 
 def kit_zip():
+    from . import profile
+    sysmsg = f"You are DreamOS, the personal AI operations agent of {profile.owner()} (DreamLance IT)."
+    rows = [{"q": q, "a": a} for q, a in profile.faq_pairs()] + pairs()      # profile FAQ + your 👍 answers
     ds = "\n".join(json.dumps({"messages": [
-        {"role": "system", "content": "You are DreamOS, the personal AI operations agent of Masud."},
-        {"role": "user", "content": p["q"]}, {"role": "assistant", "content": p["a"]}]}, ensure_ascii=False) for p in pairs())
+        {"role": "system", "content": sysmsg},
+        {"role": "user", "content": p["q"]}, {"role": "assistant", "content": p["a"]}]}, ensure_ascii=False) for p in rows)
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("dataset.jsonl", ds); z.writestr("train_lora.py", TRAIN_PY); z.writestr("Modelfile", MODELFILE); z.writestr("README.txt", README)
