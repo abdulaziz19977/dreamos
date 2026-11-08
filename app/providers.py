@@ -28,7 +28,7 @@ def key(p, ws_id=0):
 
 def available(p, ws_id=0):
     if p == "local":
-        return db.get_setting("local_enabled", "0") == "1"
+        return str(db.get_setting("local_enabled", "0")).strip().lower() in ("1", "on", "true", "yes", "hae", "ha")
     if p == "cloud":
         from . import cloudslots
         return bool(cloudslots.slots(ws_id))

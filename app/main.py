@@ -324,6 +324,8 @@ async def settings(req: Request):
                "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id", "gads_max_daily", "wp_seo_plugin", "gsc_property", "plan_mode", "auto_understand", "brief_time", "telegram_token", "max_parallel", "git_mode", "compare_models", "ads_roas_target", "ads_week_cap", "key_jina", "owner_name"}
     ws = int(d.get("ws") or 0)  # ws>0 => these keys belong to that client's workspace only
     scoped = {"woo_url", "woo_key", "woo_secret", "meta_token", "meta_page_id", "meta_ad_account", "key_anthropic", "key_openai", "key_gemini", "key_cloud", "gads_customer_id", "gads_max_daily"}
+    if "local_enabled" in d and str(d["local_enabled"]).strip() != "":
+        d["local_enabled"] = "1" if str(d["local_enabled"]).strip().lower() in ("1", "on", "true", "yes", "hae", "ha") else "0"
     for k, v in d.items():
         if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model"} and v is not None and v != "":
             if ws and k in scoped:

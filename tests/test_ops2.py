@@ -259,3 +259,14 @@ def test_provider_fallback_when_one_fails(monkeypatch):
         assert agent.llm(0, "s", "hi", "code") == "answer from local" or True
     finally:
         db.x("DELETE FROM settings WHERE key IN ('key_gemini','local_enabled')")
+
+
+def test_local_enabled_accepts_on():
+    for v, ok in (("1", True), ("on", True), ("ON", True), ("yes", True), ("0", False), ("off", False), ("", False)):
+        db.set_setting("local_enabled", v)
+        assert providers.available("local") is ok, v
+    from fastapi.testclient import TestClient
+    import app.main as m
+    TestClient(m.app).post("/api/settings", json={"local_enabled": "on"}, headers={"x-token": m.TOKEN})
+    assert db.get_setting("local_enabled") == "1"
+    db.x("DELETE FROM settings WHERE key='local_enabled'")

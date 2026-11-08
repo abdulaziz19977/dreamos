@@ -1,7 +1,7 @@
 """Local model manager for Ollama (free models on your own GPU/CPU)."""
 import json, threading
 import httpx
-from .. import db
+from .. import db, providers
 
 PULLS = {}  # model -> {"status","pct","error"}
 
@@ -40,11 +40,11 @@ def status():
             r.raise_for_status()
             models = [{"name": m["name"], "gb": round(m.get("size", 0) / 1e9, 1)} for m in r.json().get("models", [])]
         return {"running": True, "kind": kind(), "models": models, "default": db.get_setting("model_local", "qwen2.5:7b"),
-                "vision": db.get_setting("model_local_vision"), "enabled": db.get_setting("local_enabled", "0") == "1",
+                "vision": db.get_setting("model_local_vision"), "enabled": providers.available("local"),
                 "catalog": CATALOG, "pulls": PULLS}
     except Exception as e:
         return {"running": False, "kind": kind(), "error": f"Ollama chalu nai ({host()}): install: https://ollama.com/download", "models": [],
-                "catalog": CATALOG, "pulls": PULLS, "enabled": db.get_setting("local_enabled", "0") == "1",
+                "catalog": CATALOG, "pulls": PULLS, "enabled": providers.available("local"),
                 "default": db.get_setting("model_local", "qwen2.5:7b"), "vision": db.get_setting("model_local_vision")}
 
 

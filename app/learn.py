@@ -31,7 +31,8 @@ def _jina(text):
 
 def embed(text):
     global _down_until
-    if db.get_setting("local_enabled", "0") != "1" or db.get_setting("local_kind", "ollama") != "ollama" or time.time() < _down_until:
+    from . import providers
+    if not providers.available("local") or db.get_setting("local_kind", "ollama") != "ollama" or time.time() < _down_until:
         return _jina(text)
     try:
         r = httpx.post(db.get_setting("local_host", "http://127.0.0.1:11434").rstrip("/") + "/api/embeddings", timeout=20,
