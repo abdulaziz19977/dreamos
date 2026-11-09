@@ -21,6 +21,8 @@ gads {brief}                          Google Search ad plan + PAUSED campaign
 newclient {}                          Meta ads onboarding for a new client (plan + PAUSED draft)
 competitor {target}                   competitor / ad library research
 woo {}                                ShopNow BD sales/orders report
+inbox {}                              read open customer chats from Chatwoot and draft replies (nothing is sent)
+bookings {}                           upcoming Cal.com bookings
 image {prompt}                        generate an image
 hvideo {prompt, format?, seconds?}    make a short promo video (format: portrait|landscape|square)
 desktop {goal}                        operate a desktop (non-web) app on the screen
@@ -101,7 +103,7 @@ def to_intent(action, a, text=""):
         return ("seo", g("url"))
     if action == "gads" and g("brief", text):
         return ("gads", g("brief", text))
-    if action in ("newclient", "woo"):
+    if action in ("newclient", "woo", "inbox", "bookings"):
         return (action,)
     if action == "competitor":
         return ("competitor", g("target", "ecommerce"))

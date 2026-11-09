@@ -1,12 +1,13 @@
 """Agent runner: intents (work without any AI key) + optional LLM planner loop. Every computer/account action
 goes through Run.need() -> permission engine. Runs live in background threads; the UI polls /api/run/<id>."""
 import json, re, threading, time, uuid
+from pathlib import Path
 import datetime as dt
 import httpx
 from . import db, perms, providers, router, ext
 from .log import log
 from . import lessons, blueprints, skills, brain, monitor, clients, compare, doctor
-from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev, devloop, deploy, gads, seoflow, ship, seoauto, desktop, apifinder, agentfinder
+from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev, devloop, deploy, gads, seoflow, ship, seoauto, desktop, apifinder, agentfinder, inbox
 
 RUNS = {}
 BD = dt.timezone(dt.timedelta(hours=6))
@@ -172,6 +173,16 @@ def detect(text):
     mapi = re.match(r"^\s*(?:public api|free api|api khujo|api)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mapi:
         return ("apis", mapi.group(1).strip())
+    if re.match(r"^\s*inbox\s*$", text, re.I):
+        return ("inbox",)
+    mnote = re.match(r"^\s*inbox note\s+#?(\d+)\s*$", text, re.I)
+    if mnote:
+        return ("inbox_note", mnote.group(1))
+    if re.match(r"^\s*(bookings?|booking list|upcoming bookings?)\s*$", text, re.I):
+        return ("bookings",)
+    mapp = re.match(r"^\s*apps\s*(?:[:\-]\s*)?([a-z0-9\-]*)\s*$", text, re.I)
+    if mapp:
+        return ("apps", mapp.group(1).lower())
     mag = re.match(r"^\s*(?:agents?(?: khujo| idea)?|agent catalog)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mag:
         return ("agents", mag.group(1).strip())
@@ -454,6 +465,18 @@ def flow_agents(run, need):
     return (r + "\n\n" if r else "") + "Source list (500-AI-Agents-Projects, MIT):\n" + agentfinder.format_hits(hits[:10])
 
 
+def flow_apps(name):
+    txt = (Path(__file__).parent / "data" / "apps.md").read_text(encoding="utf-8")
+    parts = re.split(r"^## ", txt, flags=re.M)
+    head, secs = parts[0], {p.split("\n", 1)[0].strip(): p for p in parts[1:]}
+    if name and name in secs:
+        return "## " + secs[name].strip()
+    if name:
+        return f"'{name}' nai. Ache: " + ", ".join(k for k in secs if k != "not recommended now") + "  (`apps <naam>`)"
+    one = {k: next((l.replace("**", "").strip() for l in v.splitlines()[1:] if l.strip()), "") for k, v in secs.items()}
+    return head.strip() + "\n\n" + "\n".join(f"• {k}: {v[:130]}" for k, v in one.items() if k != "not recommended now") + "\n\nBishod: `apps chatwoot`, `apps calcom` ..."
+
+
 def flow_files(run, t):
     p = _home_path(t)
     run.log(f"Folder dekhchi: {p}")
@@ -656,6 +679,10 @@ def dispatch(run, intent):
         elif k == "goal": res = brain.goal(run, intent[1])
         elif k == "apis": res = flow_apis(run, intent[1])
         elif k == "agents": res = flow_agents(run, intent[1])
+        elif k == "inbox": res = inbox.inbox(run, llm)
+        elif k == "inbox_note": res = inbox.note(run, intent[1])
+        elif k == "bookings": res = inbox.bookings(run)
+        elif k == "apps": res = flow_apps(intent[1])
         elif k == "profile":
             from . import profile
             res = profile.text()[:6000] + "\n\n(Bodlate: Control center > Amar AI)"

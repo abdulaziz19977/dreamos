@@ -20,6 +20,12 @@ PRESETS = {
                   "note": "Posts/pages are created as draft only (status=publish is blocked)."},
     "shopify": {"label": "Shopify Admin API", "base_url": "https://YOURSHOP.myshopify.com/admin/api/2024-10", "auth": "header",
                 "fields": ["token"], "header": "X-Shopify-Access-Token", "forbid": r'"published"\s*:\s*true'},
+    "chatwoot": {"label": "Chatwoot (customer inbox)", "base_url": "https://YOUR-CHATWOOT", "auth": "header", "fields": ["token", "account_id"],
+                 "header": "api_access_token",
+                 "note": "Profile settings > Access token, and account id from the dashboard URL (/app/accounts/<id>/...). DreamOS only reads chats and writes PRIVATE notes; it never replies to customers."},
+    "calcom": {"label": "Cal.com (bookings)", "base_url": "https://api.cal.com/v2", "auth": "bearer", "fields": ["token"],
+               "extra_headers": {"cal-api-version": "2024-08-13"},
+               "note": "Settings > Developer > API keys. Self-hosted: set the base URL of your own Cal.com API. DreamOS only reads bookings."},
     "github": {"label": "GitHub API", "base_url": "https://api.github.com", "auth": "bearer", "fields": ["token"]},
     "custom": {"label": "Custom REST API", "base_url": "", "auth": "bearer", "fields": ["token"]},
 }
@@ -82,6 +88,7 @@ def _headers(row, sec):
         h[preset.get("header", "X-API-Key")] = sec.get("token", "")
     else:
         h["Authorization"] = "Bearer " + sec.get("token", "")
+    h.update(preset.get("extra_headers", {}))
     return h
 
 

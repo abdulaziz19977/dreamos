@@ -62,6 +62,12 @@ Draft ami likhi; pathano ba publish tumi koro.
 - ShopNow BD WooCommerce sales report
 - Alada client er jonno alada workspace (brand voice, rule, budget)
 
+## 8b. Customer inbox ar booking (Chatwoot, Cal.com connect korle)
+- `inbox` — open customer chat porhe protitar jonno reply draft (phone/email/naam mask kore AI-ke dei, customer-ke kichu pathai na)
+- `inbox note 12` — oi draft chat-er PRIVATE note-e rakhi (customer dekhbe na, tumi nije copy kore pathao)
+- `bookings` — Cal.com-er upcoming booking (Bangladesh time)
+- `apps` — kon free app kaje lagbe (Chatwoot, Cal.com, OpenWhispr, Cap, OpenProject, AppFlowy); `apps chatwoot` e boshanor guide
+
 ## 9. Pahara ar alert
 - `monitor add <site>` — down / slow / SSL shesh hole alert + fix plan (`fix #1`)
 - `monitors`, `monitor remove #1`
