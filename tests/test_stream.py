@@ -132,3 +132,28 @@ def test_help_is_instant_and_lists_everything():
             assert k in r["reply"], k
     assert not m.HELP_RE.match("ki ki korte paro amar site e")       # longer sentences still go to the AI
     assert c.get("/api/help", headers={"x-token": m.TOKEN}).json()["text"].startswith("# DreamOS")
+
+
+def test_agent_catalog_search_and_command():
+    from app import agent
+    from app.tools import agentfinder
+    total, runnable = agentfinder.count()
+    assert total >= 120 and runnable >= 20
+    top = agentfinder.search("customer support", 3)
+    assert any("support" in h["name"].lower() for h in top)
+    assert any(h["framework"] == "CrewAI" for h in agentfinder.search("lead score", 3))
+    assert agent.detect("agent: customer support") == ("agents", "customer support")
+    assert agent.detect("agents - lead score") == ("agents", "lead score")
+    assert agent.detect("agent khujo: email") == ("agents", "email")
+    out = agent.flow_agents(agent.Run(1, "x"), "xyzqq")
+    assert "Kichu pai nai" in out
+    assert "MIT" in (agentfinder.SRC.parent / "agents-catalog.NOTICE").read_text()
+
+
+def test_dreamlance_skills_match_and_writing_jobs_use_them():
+    from app import skills, router
+    assert [i["name"] for i in skills.match("customer delivery late reply likho", 1)] == ["customer-support-reply"]
+    assert skills.match("lead follow up message", 1)[0]["name"] == "lead-followup"
+    assert skills.match("product description likho for panjabi", 1)[0]["name"] == "ecom-product-description"
+    assert skills.match("customer phone number cloud ai te pathano jabe", 1)[0]["name"] == "customer-data-privacy"
+    assert router.classify("meeting notes banao") == "write" and router.classify("hello") == "simple"

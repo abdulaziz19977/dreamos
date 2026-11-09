@@ -252,9 +252,9 @@ def _prepare(d, user):
     ex = learn.examples(ws_id, task, text)
     if ex:
         system += "\n" + ex
-    if task in ("code", "ads", "research", "strategy", "write", "report"):
+    if task in ("code", "ads", "research", "strategy", "write", "report") or (task == "simple" and len(text) > 25):
         from . import skills
-        sk = skills.render(text, 2, 2500)
+        sk = skills.render(text, 2 if task != "simple" else 1, 2500)
         if sk:
             system += "\n" + sk
     # small local model: short prompt = much faster (no skills, short profile, last 4 messages)

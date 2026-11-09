@@ -1,0 +1,3 @@
+Original DreamLance IT skills (customer-support-reply, lead-followup, content-repurpose, competitor-watch, meeting-notes-actions,
+ecom-product-description, customer-data-privacy). Written from scratch for DreamOS; the idea list of
+github.com/ashishpatel26/500-AI-Agents-Projects (MIT) only suggested which jobs are worth having. No code or text copied from it.

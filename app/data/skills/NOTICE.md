@@ -7,3 +7,6 @@
 - wshobson-agents: https://github.com/wshobson/agents (license MIT), 14 skills
 
 Each folder keeps the original LICENSE. Scripts from the repos are not included and DreamOS never runs skill code.
+
+# Our own skills
+- dreamlance: original DreamLance IT playbooks for DreamOS (7 skills), no third-party text.

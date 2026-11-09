@@ -21,6 +21,18 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `learn project <folder>` — tomar purono project theke shikhe style follow kori
 - `skills`, `blueprints` — Laravel / WordPress / SaaS er ready naksha ar GitHub skill
 - `api: <ki lagbe>` — 1400+ free API theke khuje dei
+- `agent: <ki lagbe>` — 130+ AI agent project-er idea theke khuje, DreamOS e kivabe korbo bole dei (jemon `agent: customer support`)
+
+## 3b. Ready skill (free model-e-o bhalo kaj kore)
+Shudhu bolo, DreamOS nijei shothik skill niye kaj kore:
+- Customer support reply (delivery late, refund, payment problem — escalate rule shoho)
+- Lead score ar follow-up message (Day 0 / 2 / 5 / 10)
+- Ek content theke Facebook post, Reel script, caption, email, carousel
+- Competitor watch (grid, gap, 3 ta move)
+- Meeting / call notes → decision, action item, follow-up message
+- Product description, SEO title/meta, FAQ (BD shop-er jonno)
+- Customer data privacy (phone, address, key cloud AI-te pathabo na)
+Draft ami likhi; pathano ba publish tumi koro.
 
 ## 4. Deploy (server)
 - `deploy targets`, `deploy <target>`, `rollback <target>`

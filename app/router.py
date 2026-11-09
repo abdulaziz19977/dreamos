@@ -11,6 +11,7 @@ KEYWORDS = {
     "report": r"\b(report|sell|sales|order|stock|summary|aj koita|ajker obosta)\b",
     "image": r"\b(image|banner|poster|thumbnail|logo|photo)\b",
     "video": r"\b(video|reel edit|shorts|animation)\b",
+    "write": r"\b(reply|likho|likhe|follow ?up|description|caption|email|notes?|message|draft|repurpose|content)\b",
 }
 
 # preference order per task type (first available + best feedback wins)
@@ -30,7 +31,7 @@ PREFS = {
 
 def classify(text: str) -> str:
     t = text.lower()
-    for k in ["action", "code", "ads", "research", "strategy", "report", "image", "video"]:
+    for k in ["action", "code", "ads", "research", "strategy", "report", "image", "video", "write"]:
         if re.search(KEYWORDS[k], t):
             return k
     return "simple" if len(t) < 80 else "write"
