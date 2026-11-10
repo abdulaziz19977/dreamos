@@ -38,6 +38,14 @@
 **Notes and docs workspace** (Notion alternative), open source (AGPL, as far as I know). Self-host needs AppFlowy Cloud.
 - Low priority: your notes and project docs already live elsewhere. Skip unless you want to leave Notion-style tools you pay for.
 
+## pibolt
+**Terminal coding agent** (Claude Code-er moto). Pi-Bolt = "Pi" coding agent-er ekta native-compiled build (Bun), tai taratari start hoy, kom RAM khay. Repo: opensec-git/Pi-Bolt (unofficial build of Pi; upstream Pi alada).
+- DreamOS-er bhitore connect hoy NA: eta alada CLI tool. DreamOS tomar business agent, Pi-Bolt shudhu code edit-er jonno.
+- Kobe kaje lagbe: strong PC-te (RTX 5060) boro Ollama model diye DreamOS/plugin code edit korte chaile. Slow local model-er jonno `httpIdleTimeoutMs` setting ache (0 = infinite wait).
+- License: ami verify korte parini. Install-er age repo-te license dekho.
+- Risk: README-r `curl | sh` installer age pore nao. SkillsLLM scan: WARNING (dependency-te 2ta high-severity npm audit finding). Prothome ekta test folder-e chalao, real project-e na.
+- Ekhon dorkar nai jodi tumi Claude Code diye kaj korcho: free cloud model coding-e Claude-er cheye durbol.
+
 ## not recommended now
 - Open Higgsfield (images/videos): runs no model itself, needs a paid generation-service key, uploaded reference files get public URLs.
 - OpenSEO: needs a paid DataForSEO account. DreamOS `seo auto` already does the site work for free.

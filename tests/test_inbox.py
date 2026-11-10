@@ -114,6 +114,7 @@ def test_commands_and_apps_guide():
     assert agent.detect("inbox") == ("inbox",) and agent.detect("inbox note #12") == ("inbox_note", "12")
     assert agent.detect("bookings") == ("bookings",) and agent.detect("apps") == ("apps", "") and agent.detect("apps chatwoot") == ("apps", "chatwoot")
     assert agent.detect("app banao shop er") is None
+    assert "curl" in agent.flow_apps("pibolt") and "NA" in agent.flow_apps("pibolt")
     assert "MIT" in agent.flow_apps("chatwoot") and "AGPL" in agent.flow_apps("calcom") and "nai" in agent.flow_apps("xx")
     allapps = agent.flow_apps("")
     for n in ("chatwoot", "calcom", "openwhispr", "cap", "openproject", "appflowy"):
