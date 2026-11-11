@@ -98,11 +98,11 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
     if p == "claude":
         r = httpx.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
             "x-api-key": key("claude", ws_id), "anthropic-version": "2023-06-01"},
-            json={"model": name, "max_tokens": 4096, "system": system, "messages": [_claude_msg(m) for m in messages]})
+            json={"model": name, "max_tokens": 4096, "system": claude_system(system), "messages": [_claude_msg(m) for m in messages]})
         r.raise_for_status()
         d = r.json()
         text = "".join(b.get("text", "") for b in d["content"])
-        return text, d["usage"]["input_tokens"], d["usage"]["output_tokens"]
+        return text, claude_in_tokens(d["usage"]), d["usage"]["output_tokens"]
     if p == "openai":
         r = httpx.post("https://api.openai.com/v1/chat/completions", timeout=120,
                        headers={"Authorization": "Bearer " + key("openai", ws_id)},
@@ -214,11 +214,11 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
     if p == "claude":
         r = httpx.post("https://api.anthropic.com/v1/messages", timeout=120, headers={
             "x-api-key": key("claude", ws_id), "anthropic-version": "2023-06-01"},
-            json={"model": name, "max_tokens": 4096, "system": system, "messages": [_claude_msg(m) for m in messages]})
+            json={"model": name, "max_tokens": 4096, "system": claude_system(system), "messages": [_claude_msg(m) for m in messages]})
         r.raise_for_status()
         d = r.json()
         text = "".join(b.get("text", "") for b in d["content"])
-        return text, d["usage"]["input_tokens"], d["usage"]["output_tokens"]
+        return text, claude_in_tokens(d["usage"]), d["usage"]["output_tokens"]
     if p == "openai":
         r = httpx.post("https://api.openai.com/v1/chat/completions", timeout=120,
                        headers={"Authorization": "Bearer " + key("openai", ws_id)},
@@ -283,6 +283,18 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
 
 
 FALLBACK_ORDER = ("cloud", "claude", "gemini", "openai", "local")
+
+
+def claude_system(system):
+    """Prompt caching: a long, repeated system prompt (rules + skills) is cached by Anthropic, so the next calls pay a fraction for it."""
+    if len(system or "") < 4000:
+        return system
+    return [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+
+
+def claude_in_tokens(u):
+    """Cost-equivalent input tokens: cache write ~1.25x, cache read ~0.1x of normal input."""
+    return int(u.get("input_tokens", 0) + 1.25 * u.get("cache_creation_input_tokens", 0) + 0.1 * u.get("cache_read_input_tokens", 0))
 
 
 def call_with_fallback(first, system, messages, ws_id=0, task=None):

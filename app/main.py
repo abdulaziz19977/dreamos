@@ -390,7 +390,7 @@ async def settings(req: Request):
     if "local_enabled" in d and str(d["local_enabled"]).strip() != "":
         d["local_enabled"] = "1" if str(d["local_enabled"]).strip().lower() in ("1", "on", "true", "yes", "hae", "ha") else "0"
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:

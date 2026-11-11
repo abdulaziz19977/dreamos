@@ -21,6 +21,7 @@ gads {brief}                          Google Search ad plan + PAUSED campaign
 newclient {}                          Meta ads onboarding for a new client (plan + PAUSED draft)
 competitor {target}                   competitor / ad library research
 woo {}                                ShopNow BD sales/orders report
+deep {question}                       an important question that needs the best-quality answer (strong model plans + reviews)
 launch {target, brief?}               marketing pack for a product (landing copy, Meta+Google ad, reels, emails, video brief; all drafts). target = folder or product name
 inbox {}                              read open customer chats from Chatwoot and draft replies (nothing is sent)
 bookings {}                           upcoming Cal.com bookings
@@ -104,6 +105,8 @@ def to_intent(action, a, text=""):
         return ("seo", g("url"))
     if action == "gads" and g("brief", text):
         return ("gads", g("brief", text))
+    if action == "deep" and g("question", text):
+        return ("deep", g("question", text))
     if action == "launch" and g("target") and " " not in g("target"):
         return ("launch", g("target"), g("brief"))
     if action in ("newclient", "woo", "inbox", "bookings"):

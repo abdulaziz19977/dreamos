@@ -69,9 +69,15 @@ def _facts(folder):
     return txt
 
 
-def _step(llm, ws_id, system, user, skill_names, task="write"):
+def _step(llm, ws_id, system, user, skill_names, task="write", review=True):
+    """review=True: saver brain (strong model plans + reviews if connected, else the cheap model reviews itself)."""
     sk = skills.render("", 2, 3000, names=skill_names)
-    return (llm(ws_id, RULES + "\n" + system + "\n" + sk, user, task) or "").strip()
+    full = RULES + "\n" + system + "\n" + sk
+    if not review:
+        return (llm(ws_id, full, user, task) or "").strip()
+    from .. import quality
+    text, _info = quality.smart(ws_id, full, user, task, llm=llm, checklist=system)
+    return text
 
 
 def google_clean(raw):
@@ -160,7 +166,7 @@ def make(ctx, target, brief, llm):
     graw = ""
     try:
         graw = _step(llm, ws, 'Reply with ONE JSON object only: {"headlines":[15 strings, each <=30 characters],"descriptions":[4 strings, each <=90 characters],'
-                     '"keywords":[10-20 search phrases people really type],"negative_keywords":[8-12]}. No prose.', ctx_base, ["ads", "ad-creative"])
+                     '"keywords":[10-20 search phrases people really type],"negative_keywords":[8-12]}. No prose.', ctx_base, ["ads", "ad-creative"], review=False)
     except Exception as e:
         errs.append(f"03-google-ads.md: {str(e)[:120]}")
     if graw:

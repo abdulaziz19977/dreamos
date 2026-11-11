@@ -63,7 +63,9 @@ def plan(run, site, llm):
 
 
 def post(run, topic, llm):
-    out = llm(run.ws_id, POST_SYS + "\n\n" + skills.render("seo", 2, 3500, ["seo-content-brief", "copywriting"]), topic, "research")
+    from .. import quality
+    out, _info = quality.smart(run.ws_id, POST_SYS + "\n\n" + skills.render("seo", 2, 3500, ["seo-content-brief", "copywriting"]), topic, "research", llm=llm,
+                               checklist="valid JSON with title<=60, meta<=155, slug, focus_keyword, html; search intent covered; no invented facts")
     m = re.search(r"\{.*\}", out or "", re.S)
     try:
         a = json.loads(m.group(0))

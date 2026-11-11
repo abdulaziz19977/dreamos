@@ -9,6 +9,15 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - Voice: mic e bolo, ami pore shonai
 - `mone rakho: ...` — kichu mone rakhte
 
+## 1b. Saver brain (kom khoroche Opus/Fable-er moto kaj)
+- Claude key + ekta cheap cloud model (DeepSeek / Qwen / Kimi / Groq / Gemini Flash) thakle nijei chalu hoy
+- Daami model (Opus / Fable) shudhu PLAN ar REVIEW kore; lomba lekha cheap model lekhe, review-er fix boshay
+- Protidiner chat ar kaj kokhono daami model-e jay na; code 2 bar fail hole daami model teacher hoye fix kore
+- Claude-e prompt cache: ek-i rule/skill bar bar pathale kom taka lage
+- `saver` — status ar ei mash-er khoroch; `saver budget 10` (USD/mash), `saver model claude-fable-5-1`, `saver off` / `saver on`
+- `deep: <proshno>` — joruri proshne best uttor (plan + review shoho)
+- PC-te Claude Code install + login thakle `ship` code lekhe Claude Code diye (tomar Claude plan), test DreamOS nije chalay
+
 ## 2. Nijer theke bujhe plan kore kaj
 - Boro kaj e age plan dekhai, tumi approve korle kaj kori
 - `goal: ...` — boro lokkho chhoto step e bhag kore kori

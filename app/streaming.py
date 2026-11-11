@@ -112,7 +112,7 @@ def _cloud(system, messages, ws_id, task):
 
 
 def _claude(system, messages, ws_id, task):
-    body = {"model": providers.model_for("claude", task), "max_tokens": 4096, "stream": True, "system": system,
+    body = {"model": providers.model_for("claude", task), "max_tokens": 4096, "stream": True, "system": providers.claude_system(system),
             "messages": [providers._claude_msg(m) for m in messages]}
     with httpx.stream("POST", "https://api.anthropic.com/v1/messages", json=body, timeout=httpx.Timeout(120, connect=10),
                       headers={"x-api-key": providers.key("claude", ws_id), "anthropic-version": "2023-06-01"}) as r:

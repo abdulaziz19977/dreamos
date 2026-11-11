@@ -4,9 +4,38 @@ import re
 from . import devloop, deploy, code
 
 
+def _claude_build(ctx, folder, instruction, test_cmd):
+    """Claude Code CLI (your Claude plan, flat cost, top-model coding) writes the code; DreamOS runs the tests itself.
+    Returns the result text, or None to fall back to DreamOS's own dev loop."""
+    import shutil, subprocess, os
+    from pathlib import Path
+    from .. import db
+    eng = db.get_setting("ship_engine", "auto")
+    if eng == "dreamos" or not shutil.which("claude"):
+        return None
+    p = Path(folder).expanduser()
+    test = (test_cmd or devloop.detect_test_cmd(p) or "").strip()
+    if not test:
+        return None                 # without tests we can't prove it works: the dev loop asks for them
+    ctx.log("Claude Code diye build korchi (tomar Claude plan)")
+    res = code.code_task(ctx, folder, instruction + f"\n\nWhen done, make sure this test command passes: {test}")
+    if res == "DENIED" or res.startswith(("Folder nai", "git install", "Claude Code CLI install nai")):
+        return res if res == "DENIED" or res.startswith("Folder nai") else None
+    if not ctx.need("shell.run", test, f"Test chalate ('{p}' e): {test}"):
+        return res + "\n\n❌ test FAIL (test chalanor permission dao ni)"
+    try:
+        x = subprocess.run(test, shell=True, cwd=p, capture_output=True, text=True, timeout=600, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    except subprocess.TimeoutExpired:
+        return res + "\n\n❌ test FAIL (10 minute timeout)"
+    out = (x.stdout + ("\n" + x.stderr if x.stderr else ""))[-2500:]
+    return res + ("\n\n✅ test PASS — Claude Code" if x.returncode == 0 else f"\n\n❌ test FAIL (last run)\n{out}")
+
+
 def ship(ctx, folder, instruction, test_cmd=None, staging=None, llm=None):
     ctx.log("1/3 build + test + fix")
-    res = devloop.dev_task(ctx, folder, instruction, test_cmd, llm=llm)
+    res = _claude_build(ctx, folder, instruction, test_cmd) if llm is None else None
+    if res is None:
+        res = devloop.dev_task(ctx, folder, instruction, test_cmd, llm=llm)
     if res in ("DENIED",) or res.startswith("Folder nai") or res.startswith("AI connect nai"):
         return res
     passed = "✅ test PASS" in res

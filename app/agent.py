@@ -173,6 +173,12 @@ def detect(text):
     mapi = re.match(r"^\s*(?:public api|free api|api khujo|api)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mapi:
         return ("apis", mapi.group(1).strip())
+    msv = re.match(r"^\s*saver(?:\s+(.*))?\s*$", text, re.I)
+    if msv:
+        return ("saver", (msv.group(1) or "").strip())
+    mdp2 = re.match(r"^\s*(?:deep|bhalo kore|valo kore|think)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mdp2:
+        return ("deep", mdp2.group(1).strip())
     if re.match(r"^\s*(launches|launch list|launch packs?)\s*$", text, re.I):
         return ("launches",)
     mln = re.match(r"^\s*launch(?:\s+pack)?\s+([^\s:]+)\s*(?:[:\-]\s*(.+))?\s*$", text, re.I | re.S)
@@ -482,6 +488,23 @@ def flow_apps(name):
     return head.strip() + "\n\n" + "\n".join(f"• {k}: {v[:130]}" for k, v in one.items() if k != "not recommended now") + "\n\nBishod: `apps chatwoot`, `apps calcom` ..."
 
 
+def flow_deep(run, question):
+    """Important question: strong model plans + reviews, cheap model writes (saver brain)."""
+    from . import quality, profile
+    try:
+        prof = profile.text()[:2500]
+    except Exception:
+        prof = ""
+    sysm = ("You are DreamOS, the senior expert assistant of Noman (DreamLance IT, Bangladesh). Answer in the user's language (Banglish/Bangla/English). "
+            "Be concrete and correct; say what you are not sure about; no invented facts or numbers.\n" + prof +
+            "\n" + skills.render(question, 2, 3000))
+    text, info = quality.smart(run.ws_id, sysm, question, "strategy", llm=llm)
+    if not text:
+        return "AI theke uttor pai ni. `doctor` diye AI connection dekho."
+    how = ("🧠 Strong model plan + review korechhe" if info["strong"] else "🧠 Cheap model nijei review korechhe (strong model nai ba budget shesh)")
+    return text + f"\n\n— {how}" + (f", {info['fixes']} ta fix" if info["fixes"] else "")
+
+
 def flow_files(run, t):
     p = _home_path(t)
     run.log(f"Folder dekhchi: {p}")
@@ -684,6 +707,10 @@ def dispatch(run, intent):
         elif k == "goal": res = brain.goal(run, intent[1])
         elif k == "apis": res = flow_apis(run, intent[1])
         elif k == "agents": res = flow_agents(run, intent[1])
+        elif k == "saver":
+            from . import quality
+            res = quality.command(intent[1])
+        elif k == "deep": res = flow_deep(run, intent[1])
         elif k == "launch": res = launch.make(run, intent[1], intent[2], llm)
         elif k == "launches": res = launch.listing()
         elif k == "inbox": res = inbox.inbox(run, llm)

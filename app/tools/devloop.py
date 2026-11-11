@@ -93,6 +93,14 @@ def _default_teacher(ws_id):
     pref = db.get_setting("teacher_provider", "auto")
     if pref == "off":
         return None
+    from .. import quality
+    if pref == "auto" and quality.strong_ready(ws_id):      # saver brain: the strong model (Opus/Fable) is the teacher, inside its budget
+        def strong_teacher(s, u):
+            t = quality.ask_strong(ws_id, s, u, "code")
+            if not t:
+                raise RuntimeError("strong model budget shesh ba uttor nai")
+            return t
+        return strong_teacher
     student, _ = router.choose("code", ws_id)
     cands = [pref] if pref in providers.PROVIDERS else ["claude", "openai", "gemini"]
     for c in cands:

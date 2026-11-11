@@ -9,6 +9,7 @@ import pytest
 def _clean_keys():
     """Never leak API keys between tests (a stray key would make a test call the real network)."""
     db.x("DELETE FROM settings WHERE key LIKE 'key_%' OR key LIKE '%:key_%' OR key='meta_token'")
+    db.set_setting("ship_engine", "dreamos")      # never start the real Claude Code CLI from tests
     yield
 
 
