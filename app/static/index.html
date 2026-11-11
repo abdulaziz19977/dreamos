@@ -181,13 +181,24 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <div class="ctab"><button class="btn" id="ctabG" onclick="ctab('g',this)">Apps (Google, Canva…)</button><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('c',this)">Connectors</button><button class="btn" onclick="ctab('o',this)">Local AI</button><button class="btn" onclick="ctab('s',this)">Voice setup</button><button class="btn" onclick="ctab('x',this)">Extensions</button><button class="btn" onclick="ctab('d',this)">Deploy</button><button class="btn" onclick="ctab('t',this)">Telegram</button><button class="btn" onclick="ctab('k',this)">Cloud AI</button><button class="btn" id="ctabM" onclick="ctab('m',this)">Models</button><button class="btn" onclick="ctab('a',this)">Amar AI</button></div>
   <div class="ctl" id="ctl"></div>
   <div style="text-align:right;margin-top:10px"><button class="btn" onclick="this.closest('dialog').close()">Close</button></div></dialog>
+<dialog id="dlgAsk" style="width:min(420px,92vw)"><h3 id="askT" style="margin-bottom:6px"></h3><p id="askP" style="font-size:12.5px;color:var(--mut)"></p>
+  <input id="askI" style="margin-top:8px"><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" id="askNo">Cancel</button><button class="btn go" id="askOk">OK</button></div></dialog>
 <script>
 const $=id=>document.getElementById(id);
+// in-page dialogs (some embedded browsers block prompt/confirm/alert)
+function uiAsk(title,html,def,input,pw){return new Promise(res=>{const d=$('dlgAsk');$('askT').textContent=title;$('askP').innerHTML=html||'';
+  const I=$('askI');I.style.display=input?'':'none';I.type=pw?'password':'text';I.value=def||'';$('askNo').style.display=input===null?'none':'';
+  const done=v=>{d.close();$('askOk').onclick=$('askNo').onclick=null;I.onkeydown=null;res(v)};
+  $('askOk').onclick=()=>done(input?I.value:true);$('askNo').onclick=()=>done(input?null:false);I.onkeydown=e=>{if(e.key=='Enter')done(I.value)};
+  d.oncancel=e=>{e.preventDefault();done(input?null:false)};d.showModal();if(input)setTimeout(()=>I.focus(),50)})}
+const uiPrompt=(t,h='',def='',pw=false)=>uiAsk(t,h,def,true,pw);
+const uiConfirm=t=>uiAsk(t,'',false,false);
+const uiAlert=t=>uiAsk(t,'',false,null);
 (function(){const m=location.hash.match(/token=([A-Za-z0-9_\-]+)/);if(m){try{localStorage.setItem('dos_token',m[1])}catch(e){}history.replaceState(null,'',location.pathname)}})();
 let TOKEN=localStorage.getItem('dos_token')||'';
 let WS=+(localStorage.getItem('dos_ws')||1), S=null, mode='idle';
 async function api(path,body,method){
-  if(!TOKEN){TOKEN=prompt('Access token dao (server console e dekhabe):')||'';localStorage.setItem('dos_token',TOKEN)}
+  if(!TOKEN){TOKEN=(await (window._tokAsk=window._tokAsk||uiPrompt('DreamOS-e dhukte access token dao','Terminal-e <code>dreamos token</code> likhle token dekhabe. Ekbar dile ei browser mone rakhbe.','',true)))||'';window._tokAsk=null;try{localStorage.setItem('dos_token',TOKEN)}catch(e){}}
   const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:{'x-token':TOKEN,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
   if(r.status==401){localStorage.removeItem('dos_token');TOKEN='';throw new Error('token bhul')}
   return r.json();
@@ -212,14 +223,14 @@ async function refresh(){
   $('log').scrollTop=1e9;hydrateImages();
 }
 async function dlPath(p){$('caption').textContent='Download hocche…';const f=await fetch('/api/dl?path='+encodeURIComponent(p),{headers:{'x-token':TOKEN}});
-  if(!f.ok){let d='';try{d=(await f.json()).detail}catch(e){}alert('Download hoy ni: '+(d||f.status));return}
+  if(!f.ok){let d='';try{d=(await f.json()).detail}catch(e){}uiAlert('Download hoy ni: '+(d||f.status));return}
   const cd=f.headers.get('content-disposition')||'';const m=cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)/i);
   const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=m?decodeURIComponent(m[1]):(p.split(/[\\/]/).pop()||'download');a.click();$('caption').textContent='✅ Download hoyeche'}
 // meeting recorder: 📝 once = start, again = stop -> notes, decisions, tasks
 let meetRec=null,meetT0=0,meetTimer=null;
 async function meetToggle(){
   if(meetRec){meetRec.stop();return}
-  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){alert('Mic permission dao.');return}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){uiAlert('Mic permission dao.');return}
   const chunks=[];const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'';
   meetRec=new MediaRecorder(st,mime?{mimeType:mime}:{});meetRec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   meetRec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());clearInterval(meetTimer);$('meetBtn').textContent='📝';$('meetBtn').style.borderColor='';meetRec=null;
@@ -232,8 +243,8 @@ async function meetToggle(){
   meetTimer=setInterval(()=>{const s=Math.floor((Date.now()-meetT0)/1000);$('meetBtn').textContent='⏺';$('caption').textContent=`● Meeting record hocche ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')} — shesh hole 📝 abar chapo`},1000)}
 // desktop notifications for task reminders
 async function ntfToggle(on){if(!on){try{localStorage.ntf='0'}catch(e){}return}
-  if(!('Notification' in window)){alert('Ei browser-e notification nai.');$('ntf').checked=false;return}
-  const p=await Notification.requestPermission();if(p!='granted'){alert('Notification allow koro (browser-er address bar-e 🔒).');$('ntf').checked=false;return}
+  if(!('Notification' in window)){uiAlert('Ei browser-e notification nai.');$('ntf').checked=false;return}
+  const p=await Notification.requestPermission();if(p!='granted'){uiAlert('Notification allow koro (browser-er address bar-e 🔒).');$('ntf').checked=false;return}
   try{localStorage.ntf='1'}catch(e){}notify2('DreamOS','Reminder ekhane ashbe ✅')}
 async function notify2(title,body){try{if(localStorage.ntf!='1'||Notification.permission!='granted')return;const reg=await navigator.serviceWorker.getRegistration();
   if(reg)reg.showNotification(title,{body,icon:'/static/icon-192.png',tag:'dreamos-'+Date.now()});else new Notification(title,{body})}catch(e){}}
@@ -257,12 +268,12 @@ async function taskDo(id,a){const r=await api('/api/tasks/'+id,{ws:WS,action:a})
 let HF=false,hfRec=null;
 function wakeRx(){const n=(S&&S.assistant||'Don').toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return new RegExp('^\\s*(?:ok(?:ay)?|okey|hey|hi|hello|o|oi|ওকে|হেই|হাই)?\\s*,?\\s*(?:'+n+(n=='don'?'|ডন|dawn|done':'')+')(?=$|[\\s,!.?])[\\s,!.?]*(.*)$','i')}
 function handsFree(on){HF=on;if(!on){try{hfRec&&hfRec.stop()}catch(e){}hfRec=null;return}
-  if(!SR){alert('Ei browser-e hands-free hoy na (Google Chrome-e hoy). Mic chepe "ok '+(S.assistant||'Don')+'" bolo.');$('hf').checked=false;HF=false;return}
+  if(!SR){uiAlert('Ei browser-e hands-free hoy na (Google Chrome-e hoy). Mic chepe "ok '+(S.assistant||'Don')+'" bolo.');$('hf').checked=false;HF=false;return}
   const start=()=>{if(!HF)return;const r=new SR();hfRec=r;r.lang=$('lang').value;r.continuous=true;r.interimResults=false;
     r.onresult=e=>{const res=e.results[e.results.length-1];if(!res.isFinal||mode=='speaking'||mode=='thinking')return;const t=res[0].transcript.trim();
       const m=t.match(wakeRx());if(m){const rest=m[1].trim();fromMic=true;send(rest||('ok '+(S.assistant||'Don')))}
       else if(HFCONV){HFCONV=false;fromMic=true;send(t)}};
-    r.onend=()=>{if(HF)setTimeout(start,400)};r.onerror=ev=>{if(ev.error=='not-allowed'){HF=false;$('hf').checked=false;alert('Mic permission dao.')}};
+    r.onend=()=>{if(HF)setTimeout(start,400)};r.onerror=ev=>{if(ev.error=='not-allowed'){HF=false;$('hf').checked=false;uiAlert('Mic permission dao.')}};
     try{r.start()}catch(e){}};start()}
 let HFCONV=false;
 let ANN=Date.now()/1000;
@@ -322,14 +333,14 @@ async function send(text){
   }catch(e){$('caption').textContent='Error: '+e.message;setMode('idle')}
 }
 $('inp').addEventListener('keydown',e=>{if(e.key=='Enter')send($('inp').value)});
-async function fb(id,s){let note='';if(s<0)note=prompt('Ki bhul chilo? (eta rule hishebe mone thakbe, khali rakhte paro)')||'';await api('/api/feedback',{msg_id:id,score:s,note});refresh()}
-async function dlFile(n){const f=await fetch('/api/export/file/'+n,{headers:{'x-token':TOKEN}});if(!f.ok){alert('File pawa jayni');return}const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=n;a.click()}
+async function fb(id,s){let note='';if(s<0)note=await uiPrompt('Ki bhul chilo? (eta rule hishebe mone thakbe, khali rakhte paro)')||'';await api('/api/feedback',{msg_id:id,score:s,note});refresh()}
+async function dlFile(n){const f=await fetch('/api/export/file/'+n,{headers:{'x-token':TOKEN}});if(!f.ok){uiAlert('File pawa jayni');return}const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=n;a.click()}
 async function exportMsg(id,fmt){const m=S.history.find(x=>x.id==id);if(!m)return;$('caption').textContent='Export hocche…';
   const r=await api('/api/export',{ws:WS,title:m.content.split('\n')[0].replace(/[#*]/g,'').slice(0,60)||'Report',text:m.content,format:fmt});
-  if(!r.file){alert(r.detail||'Export fail');return}
+  if(!r.file){uiAlert(r.detail||'Export fail');return}
   const f=await fetch('/api/export/file/'+r.file,{headers:{'x-token':TOKEN}});const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=r.file;a.click();$('caption').textContent='✅ '+r.file}
 async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh()}
-async function addMem(){const t=prompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
+async function addMem(){const t=await uiPrompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
   await api('/api/settings',{assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
@@ -485,8 +496,8 @@ async function pollRun(suggest,text){
   if(r.status=='done'||r.status=='error'){
     clearInterval(runTimer);stopPerm();$('caption').textContent=r.result.length>300?r.result.slice(0,300)+'…':r.result;
     speak(r.result);setTimeout(()=>{$('runBox').style.display='none'},15000);await refresh();
-    if(suggest&&confirm('Ei kaj ta tumi bar bar korcho. Schedule kore dibo? (e.g. "daily 09:00" ba "every 60 min")')){
-      const sc=prompt('Schedule:','daily 09:00');if(sc)await api('/api/workflows',{ws:WS,command:text,schedule:sc})}
+    if(suggest&&await uiConfirm('Ei kaj ta tumi bar bar korcho. Schedule kore dibo? (e.g. "daily 09:00" ba "every 60 min")')){
+      const sc=await uiPrompt('Schedule:','','daily 09:00');if(sc)await api('/api/workflows',{ws:WS,command:text,schedule:sc})}
   }
 }
 async function decideRun(allow,level,via,transcript){
@@ -525,17 +536,17 @@ async function oaGo(p){const sc=[...document.querySelectorAll('.oa_sc:checked')]
   if(!r.ok){if(w)w.close();$('oa_'+p+'_o').textContent='❌ '+(j.detail||'hoy ni');return}
   if(w)w.location=j.url;else location.href=j.url;$('oa_'+p+'_o').textContent='Notun tab-e "Allow" chapo, tarpor ekhane fire esho…';
   let n=0;const t=setInterval(async()=>{n++;const s=await api('/api/oauth/status?ws='+WS);if(s.status[p].connected||n>90){clearInterval(t);if(ctabId=='g')renderCtl()}},4000)}
-async function oaOff(p){if(!confirm(p+' disconnect korbo?'))return;await api('/api/oauth/disconnect',{provider:p,ws:OA.status[p].per_project?WS:0});renderCtl()}
+async function oaOff(p){if(!await uiConfirm(p+' disconnect korbo?'))return;await api('/api/oauth/disconnect',{provider:p,ws:OA.status[p].per_project?WS:0});renderCtl()}
 async function openModels(){if(S.me.role!='admin')return;CT=await api('/api/control');$('dlgCtl').showModal();ctab('m',$('ctabM'))}
 async function mdList(i){const t=MT[i];$('mdo_'+i).textContent='anchhi…';const r=await api('/api/models/list?ws='+WS+'&fresh=1&target='+encodeURIComponent(t.target));
   if(r.error){$('mdo_'+i).textContent='❌ '+r.error;return}$('mdl_'+i).innerHTML=r.models.map(m=>`<option value="${esc(m)}">`).join('');$('mdo_'+i).textContent=r.models.length+' ta model — box-e click kore bechho ba likho';$('md_'+i).focus()}
 async function mdSet(i){const t=MT[i],m=$('md_'+i).value.trim();if(!m){$('mdo_'+i).textContent='age model bechho';return}
   const r=await fetch('/api/models/set',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({target:t.target,model:m})});const j=await r.json();
   $('mdo_'+i).textContent=r.ok?'✅ ekhon '+m:'❌ '+(j.detail||'hoy ni');if(r.ok){renderCtl();refresh()}}
-async function slotDel(n){if(!confirm('Delete '+n+'?'))return;await fetch('/api/cloud/slots/'+encodeURIComponent(n),{method:'DELETE',headers:{'x-token':TOKEN}});renderCtl()}
+async function slotDel(n){if(!await uiConfirm('Delete '+n+'?'))return;await fetch('/api/cloud/slots/'+encodeURIComponent(n),{method:'DELETE',headers:{'x-token':TOKEN}});renderCtl()}
 async function slotUp(i){const n=CK.slots.map(s=>s.name);[n[i-1],n[i]]=[n[i],n[i-1]];await api('/api/cloud/slots',{order:n});renderCtl()}
 async function addDep(){try{const r=await fetch('/api/deploy/targets',{method:'POST',headers:{'Content-Type':'application/json','x-token':TOKEN},body:JSON.stringify({name:$('dp_n').value,env:$('dp_e').value,host:$('dp_h').value,port:$('dp_p').value||22,user:$('dp_u').value,key_path:$('dp_k').value,remote_path:$('dp_r').value,local_path:$('dp_l').value,branch:$('dp_b').value||'main',post_cmd:$('dp_c').value,health_url:$('dp_hu').value,pair:$('dp_pr').value})});const j=await r.json();if(!r.ok){$('dp_out').textContent=j.detail||'error';return}renderCtl()}catch(e){$('dp_out').textContent=String(e)}}
-async function delDep(n){if(!confirm('Delete '+n+'?'))return;await fetch('/api/deploy/targets/'+encodeURIComponent(n),{method:'DELETE',headers:{'x-token':TOKEN}});renderCtl()}
+async function delDep(n){if(!await uiConfirm('Delete '+n+'?'))return;await fetch('/api/deploy/targets/'+encodeURIComponent(n),{method:'DELETE',headers:{'x-token':TOKEN}});renderCtl()}
 function ctab(id,b){ctabId=id;document.querySelectorAll('#dlgCtl .ctab .btn').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderCtl()}
 const T=t=>new Date(t*1000).toLocaleString();
 async function renderCtl(){
@@ -688,20 +699,20 @@ async function renderCtl(){
     <p style="color:var(--bad);margin-top:10px"><b>Shotti kotha:</b> eta shudhu tomar boli shobdo milay — tomar <i>kontho</i> chine na (speaker verification na). Kew rikorde/video diye phrase bolle kaj kore. Tai high-risk e screen tap-o rakho, ar phrase kaoke bolo na.</p>`;
   }
 }
-async function addUser(){const r=await api('/api/users',{name:$('u_n').value,workspaces:$('u_w').value.trim()||'*'});if(!r.token){alert(r.detail||'fail');return}
+async function addUser(){const r=await api('/api/users',{name:$('u_n').value,workspaces:$('u_w').value.trim()||'*'});if(!r.token){uiAlert(r.detail||'fail');return}
   $('u_out').innerHTML='<b>'+esc(r.name)+'</b> er token (ekbarই dekhabe, ekhoni pathao): <code style="color:var(--ok)">'+esc(r.token)+'</code>';}
-async function delUser(id){if(confirm('Delete?')){await api('/api/users/'+id,null,'DELETE');renderCtl()}}
-async function resetTok(id){const r=await api('/api/users/'+id,{reset_token:1});alert('Notun token: '+r.token)}
+async function delUser(id){if(await uiConfirm('Delete?')){await api('/api/users/'+id,null,'DELETE');renderCtl()}}
+async function resetTok(id){const r=await api('/api/users/'+id,{reset_token:1});uiAlert('Notun token: '+r.token)}
 function cnFields(){const p=window.CN.presets[$('cn_p').value];$('cn_u').value=p.base_url;$('cn_n').value=$('cn_p').value=='custom'?'':({google_ads:'gads',search_console:'gsc'}[$('cn_p').value]||$('cn_p').value);$('cn_note').textContent=p.note||'';
   $('cn_f').innerHTML=p.fields.map(f=>`<input id="cf_${f}" type="password" placeholder="${f}" style="width:100%;margin:3px 0">`).join('')}
 async function addConn(){const p=window.CN.presets[$('cn_p').value],sec={};p.fields.forEach(f=>sec[f]=$('cf_'+f).value);
-  const r=await api('/api/connectors',{ws:$('cn_w').checked?WS:0,name:$('cn_n').value,preset:$('cn_p').value,base_url:$('cn_u').value,secrets:sec});if(r.detail){alert(r.detail);return}renderCtl()}
+  const r=await api('/api/connectors',{ws:$('cn_w').checked?WS:0,name:$('cn_n').value,preset:$('cn_p').value,base_url:$('cn_u').value,secrets:sec});if(r.detail){uiAlert(r.detail);return}renderCtl()}
 async function delConn(id){await api('/api/connectors/'+id,null,'DELETE');renderCtl()}
 async function setKind(v){await api('/api/settings',{local_kind:v});renderCtl()}
 async function setHost(){const v=$('lh').value.trim();if(v){await api('/api/settings',{local_host:v});renderCtl()}}
 async function setLearn(v){await api('/api/settings',{auto_learn:String(v)});renderCtl()}
 async function dlKit(){const r=await fetch('/api/learn/kit',{headers:{'x-token':TOKEN}});const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='dreamos-training-kit.zip';a.click()}
-async function regModel(){const r=await api('/api/learn/register',{name:$('tm').value});alert(r.model?'Registered: '+r.model:(r.detail||'fail'));renderCtl()}
+async function regModel(){const r=await api('/api/learn/register',{name:$('tm').value});uiAlert(r.model?'Registered: '+r.model:(r.detail||'fail'));renderCtl()}
 async function olPull(m){m=m.trim();if(!m)return;await api('/api/ollama/pull',{model:m});renderCtl()}
 async function olDef(m,v){await api('/api/ollama/default',{model:m,vision:!!v});renderCtl()}
 async function revokeG(id){await api('/api/grants/'+id,null,'DELETE');CT=await api('/api/control');renderCtl()}
@@ -710,9 +721,9 @@ async function delW(id){await api('/api/workflows/'+id,null,'DELETE');CT=await a
 async function runW(id){const r=await api('/api/workflows/'+id+'/run',{});$('dlgCtl').close();trackRun(r.run_id,false,'')}
 async function saveInt(){const b={};['woo_url','woo_key','woo_secret','meta_token','ntfy_topic','transcribe','backup_dir'].forEach(k=>{const v=$('i_'+k).value;if(v)b[k]=v});await api('/api/settings',b);CT=await api('/api/control');renderCtl()}
 async function saveWsKeys(){const b={ws:WS};['woo_url','woo_key','woo_secret','meta_token','key_anthropic','key_openai','key_gemini'].forEach(k=>{const v=$('wk_'+k).value;if(v)b[k]=v});await api('/api/settings',b);CT=await api('/api/control');renderCtl()}
-async function backupNow(){const r=await api('/api/backup',{});alert('Backup: '+(r.files.join('\n')||'fail'))}
+async function backupNow(){const r=await api('/api/backup',{});uiAlert('Backup: '+(r.files.join('\n')||'fail'))}
 async function dlFt(){const r=await fetch('/api/export/finetune',{headers:{'x-token':TOKEN}});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='dreamos-finetune.jsonl';a.click()}
-async function savePh(){const r=await api('/api/passphrase',{phrase:$('ph').value});if(r.detail){alert(r.detail);return}CT=await api('/api/control');renderCtl()}
+async function savePh(){const r=await api('/api/passphrase',{phrase:$('ph').value});if(r.detail){uiAlert(r.detail);return}CT=await api('/api/control');renderCtl()}
 // notifications (in-app + browser)
 let lastUnread=0;
 setInterval(async()=>{try{if(!S||S.me.role!='admin')return;const c=await api('/api/control');const u=c.unread;$('unread').style.display=u?'block':'none';$('unread').textContent=u;
