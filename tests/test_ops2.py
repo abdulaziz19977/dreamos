@@ -289,6 +289,30 @@ def test_slow_cpu_local_becomes_backup_and_gemini_low_thinking(monkeypatch):
         providers.call("gemini", "s", [{"role": "user", "content": "hello"}], 0, "simple")
         assert sent[-1]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "low"
         providers.call("gemini", "s", [{"role": "user", "content": "build"}], 0, "code")
-        assert "generationConfig" not in sent[-1]
+        assert sent[-1]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "low"       # dev-loop steps: fast
+        providers.call("gemini", "s", [{"role": "user", "content": "plan"}], 0, "strategy")
+        assert sent[-1]["generationConfig"]["thinkingConfig"]["thinkingLevel"] == "medium"
     finally:
         db.x("DELETE FROM settings WHERE key IN ('local_enabled','key_gemini','local_tps','speed_local')")
+
+
+def test_gemini_timeout_moves_to_next_model(monkeypatch):
+    import httpx
+    from app import providers
+    db.set_setting("key_gemini", "G")
+    tried = []
+    class R:
+        status_code = 200
+        def raise_for_status(self): pass
+        def json(self): return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}], "usageMetadata": {}}
+    def fake_post(url, timeout=None, headers=None, json=None):
+        tried.append(url.split("/models/")[1].split(":")[0])
+        if len(tried) == 1:
+            raise httpx.ReadTimeout("slow")
+        return R()
+    monkeypatch.setattr(httpx, "post", fake_post)
+    try:
+        text, _, _ = providers.call("gemini", "s", [{"role": "user", "content": "x"}], 0, "code")
+        assert text == "ok" and len(tried) == 2 and tried[0] != tried[1]
+    finally:
+        db.x("DELETE FROM settings WHERE key='key_gemini'")

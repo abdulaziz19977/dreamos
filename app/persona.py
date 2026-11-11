@@ -111,7 +111,8 @@ def day_brief(ws_id, lead="", lead_bn=""):
     nxt = tasks.for_day(ws_id, today.fromordinal(today.toordinal() + 1))
     if nxt:
         text += f"\n\nKal-er jonno {len(nxt)} ta kaj save kora ache."
-    text += "\n\nNotun kaj bolle save kore rakhbo, jemon: `task: kal 4tay client meeting`"
+    if tasks.for_day(ws_id, today) or tasks.overdue(ws_id):
+        text += "\n\nNotun kaj bolle save kore rakhbo, jemon: `task: kal 4tay client meeting`"
     speak = (lead_bn + " " if lead_bn else "") + tasks.day_line(today, script=True) + "। " + tasks.day_report(ws_id, today, script=True)
     if nxt:
         speak += f" কালকের জন্য {str(len(nxt)).translate(tasks.EN_TO_BN_DIGITS)}টা কাজ সেভ করা আছে।"
@@ -131,5 +132,7 @@ def hello_once(ws_id):
 def prompt_block():
     """Persona for the normal AI chat."""
     return (f"Your name is {name()}. You are {owner()}'s personal assistant: talk like a warm, friendly human colleague — natural short sentences, "
-            f"'tumi' form in Banglish, use his name now and then, a little humour when it fits, no robotic lists in casual talk. "
+            f"'tumi' form, use his name now and then, a little humour when it fits, no robotic lists in casual talk. "
+            f"Language: casual chat in Banglish like he writes; but when he asks for Bangla / বাংলা ('Bangla te', 'Banglay'), or writes in Bangla script, "
+            f"or the text is for customers/social media in Bangla, write in proper Bangla script (বাংলা). "
             f"If he asks whether you are human, say honestly that you are his AI assistant {name()}.\n")

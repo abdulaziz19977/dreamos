@@ -228,30 +228,36 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
         return d["choices"][0]["message"]["content"], d["usage"]["prompt_tokens"], d["usage"]["completion_tokens"]
     if p == "gemini":
         contents = [{"role": "user" if m["role"] == "user" else "model", "parts": [{"text": m["content"]}] + [{"inline_data": {"mime_type": i["mime"], "data": i["b64"]}} for i in m.get("images", [])]} for m in messages]
-        body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents}
         lvl = db.get_setting("gemini_thinking", "auto")
-        if lvl == "auto":                       # quick chat = little thinking (much faster); code/plans keep the model default
-            lvl = "low" if task in (None, "simple", "write", "report", "vision") else ""
-        if lvl in ("minimal", "low", "medium", "high") and name.startswith("gemini-3"):
-            body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": lvl}}
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{name}:generateContent"
-        r = httpx.post(url, timeout=httpx.Timeout(90, connect=10), headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
-        if r.status_code == 400 and "generationConfig" in body:      # model does not accept that level: retry plain
-            body.pop("generationConfig")
-            r = httpx.post(url, timeout=httpx.Timeout(90, connect=10), headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
-        if r.status_code in (404, 429, 500, 503) and not model:     # busy / closed model: try the other Gemini models first
-            for alt in ("gemini-3.6-flash", "gemini-3.5-flash-lite"):
-                if alt != name:
-                    body.pop("generationConfig", None)
-                    r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{alt}:generateContent", timeout=httpx.Timeout(90, connect=10),
-                                   headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
-                    if r.status_code < 400:
-                        break
-        r.raise_for_status()
-        d = r.json()
-        text = "".join(pt.get("text", "") for pt in d["candidates"][0]["content"]["parts"] if not pt.get("thought"))
-        u = d.get("usageMetadata", {})
-        return text, u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0)
+        if lvl == "auto":                       # chat + dev-loop steps = little thinking (fast); plans/research keep more
+            lvl = "low" if task in (None, "simple", "write", "report", "vision", "code") else "medium"
+        read_to = 60 if task in (None, "simple", "write", "vision") else 180
+        chain = [name] + ([] if model else [x for x in ("gemini-3.6-flash", "gemini-3.5-flash-lite") if x != name])
+        last = None
+        for nm in chain:
+            body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents}
+            if lvl in ("minimal", "low", "medium", "high") and nm.startswith("gemini-3") and "lite" not in nm:
+                body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": lvl}}
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{nm}:generateContent"
+            try:
+                r = httpx.post(url, timeout=httpx.Timeout(read_to, connect=10), headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
+                if r.status_code == 400 and "generationConfig" in body:      # model does not accept that level: retry plain
+                    body.pop("generationConfig")
+                    r = httpx.post(url, timeout=httpx.Timeout(read_to, connect=10), headers={"x-goog-api-key": key("gemini", ws_id)}, json=body)
+            except httpx.TimeoutException:
+                last = RuntimeError(f"Gemini {nm}: uttor dite deri ({read_to}s)")
+                continue                          # slow / overloaded: next Gemini model
+            if r.status_code in (404, 429, 500, 503):
+                last = RuntimeError(f"Gemini {nm}: HTTP {r.status_code}")
+                continue
+            if r.status_code in (401, 403):
+                r.raise_for_status()
+            r.raise_for_status()
+            d = r.json()
+            text = "".join(pt.get("text", "") for pt in d["candidates"][0]["content"]["parts"] if not pt.get("thought"))
+            u = d.get("usageMetadata", {})
+            return text, u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0)
+        raise last or RuntimeError("Gemini fail")
     if p == "cloud":
         from . import cloudslots
         want = model or (db.get_setting(f"model_cloud_{task}") if task in TASK_MODELS else "") or None

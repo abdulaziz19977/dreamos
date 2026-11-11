@@ -6,7 +6,7 @@ Safety (the model is NOT trusted):
  - the model cannot run arbitrary shell: it can only trigger the ONE test command (user-given or auto-detected), each run asks 'shell.run'
  - it can look at a LOCAL page (localhost/127.0.0.1) in the browser to check the UI, nothing else
  - it never deploys. Deploy is done by the human."""
-import json, os, re, subprocess
+import json, os, re, subprocess, time
 from pathlib import Path
 from urllib.parse import urlparse
 from . import code, browser
@@ -158,7 +158,15 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
         except Exception:
             teacher = None
     for step in range(max_steps):
-        out = llm(SYS, hist)
+        try:
+            out = llm(SYS, hist)
+        except Exception as e:                   # one slow/busy answer should not kill the whole build
+            ctx.log(f"⚠️ AI uttor dey ni ({str(e)[:80]}), abar chesta korchi…")
+            time.sleep(5)
+            try:
+                out = llm(SYS, hist)
+            except Exception as e2:
+                return f"AI bar bar fail korchhe: {str(e2)[:200]}\n(Free Groq slot add korle backup thakbe: Control center > Cloud AI.)"
         if out is None:
             return "AI connect nai. Settings e key dao (cloud model ba onno)."
         m = re.search(r"\{.*\}", out, re.S)
