@@ -112,9 +112,11 @@ async def _edge(text, voice, rate):
 
 
 _bn_cache = {}
-BN_PROMPT = ("Convert the text into natural SPOKEN Bangla written in Bangla script (বাংলা), for a text-to-speech voice. Same meaning — do not add, "
-             "drop or answer anything. Write English/tech words the way Bangladeshis say them, in Bangla script (website -> ওয়েবসাইট, client -> ক্লায়েন্ট). "
-             "Times and numbers as spoken (4tay -> চারটায়). No emojis, no markdown. Reply with the converted text only.")
+BN_PROMPT = ("Rewrite the text as natural SPOKEN Bangla in Bangla script (বাংলা), exactly how a Bangladeshi from Dhaka would say it out loud "
+             "(standard cholito bhasha, Bangladeshi words: 'পানি', 'আচ্ছা', 'ঠিক আছে'; not Kolkata forms). Same meaning — do not add, drop or answer anything. "
+             "Write English/tech words in Bangla letters the way Bangladeshis say them (website -> ওয়েবসাইট, client -> ক্লায়েন্ট, meeting -> মিটিং). "
+             "Write numbers, times and money as spoken words (4tay -> চারটায়, 10:30 PM -> রাত সাড়ে দশটা, 3 ta -> তিনটা, ৳500 -> পাঁচশো টাকা). "
+             "Short sentences with commas for natural pauses. No emojis, no markdown. Reply with the rewritten text only.")
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D\u2190-\u21FF\u25A0-\u25FF]")
 
 
@@ -161,21 +163,71 @@ def to_bangla_script(text, ws_id=0):
     return out
 
 
+def bn_for_voice(text, ws_id=0):
+    """Text -> what a Bangladeshi would actually say: Bangla script, English words in Bangla letters, numbers/times as words."""
+    from . import banglish, bn_speech
+    t = to_bangla_script(text, ws_id)
+    if db.get_setting("tts_banglish", "1") == "1":
+        t = banglish.to_bangla(t)            # leftover Latin words (task titles, names) -> Bangla letters, so no English accent mid-sentence
+    return bn_speech.normalize(t)
+
+
+GEMINI_STYLE = ("Read this aloud in Bangla with a natural Bangladeshi accent (Dhaka standard, cholito bhasha), warm and friendly, "
+                "like a helpful colleague talking — relaxed conversational speed, natural pauses at commas: ")
+
+
+def _wav(pcm, rate=24000):
+    import struct
+    return (b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) +
+            b"data" + struct.pack("<I", len(pcm)) + pcm)
+
+
+def _gemini_tts(text, ws_id=0):
+    from . import providers
+    k = providers.key("gemini", ws_id)
+    if not k:
+        raise RuntimeError("gemini key nai")
+    m = db.get_setting("tts_gemini_model", "gemini-2.5-flash-preview-tts") or "gemini-2.5-flash-preview-tts"
+    female = any(x in (db.get_setting("tts_voice_bn", "") or "") for x in ("Nabanita", "Tanishaa"))
+    vname = db.get_setting("tts_gemini_voice", "") or ("Kore" if female else "Puck")
+    body = {"contents": [{"parts": [{"text": GEMINI_STYLE + text}]}],
+            "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": vname}}}}}
+    r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", json=body,
+                   headers={"x-goog-api-key": k}, timeout=httpx.Timeout(25, connect=5))
+    r.raise_for_status()
+    part = r.json()["candidates"][0]["content"]["parts"][0]["inlineData"]
+    rate = int((re.search(r"rate=(\d+)", part.get("mimeType", "")) or [0, 24000])[1])
+    return _wav(base64.b64decode(part["data"]), rate)
+
+
 def synth(text, lang="en-US", ws_id=0):
-    """Returns (mp3 bytes, engine) or raises. Short phrases are cached on disk."""
+    """Returns (audio bytes — mp3, or wav for the Gemini voice — , engine) or raises. Phrases are cached on disk."""
     text = EMOJI.sub(" ", text).strip()[:900]
     eng, lc = tts_engine(), lang_code(lang)
     if lc == "bn" and eng != "browser":
-        text = to_bangla_script(text, ws_id)
+        text = bn_for_voice(text, ws_id)
     if eng == "browser" or not text:
         raise RuntimeError("browser voice")
     voice = db.get_setting(f"tts_voice_{lc}") or EDGE_VOICES[lc]
-    rate = db.get_setting("tts_rate", "+0%")
-    key = hashlib.sha1(f"{eng}|{voice}|{rate}|{text}".encode()).hexdigest()
+    # Bangla neural voice sounds more natural (less hurried) a little slower than its default
+    rate = db.get_setting(f"tts_rate_{lc}") or db.get_setting("tts_rate", "") or ("-6%" if lc == "bn" else "+0%")
+    if not re.match(r"^[+-]\d{1,2}%$", rate):
+        rate = "-6%" if lc == "bn" else "+0%"
+    use_gem = lc == "bn" and db.get_setting("tts_engine_bn", "edge") == "gemini"
+    key = hashlib.sha1(f"{eng}|{use_gem}|{voice}|{rate}|{text}".encode()).hexdigest()
     f = CACHE / (key + ".mp3")
     if f.exists():
         return f.read_bytes(), eng
-    if eng == "edge":
+    data = b""
+    if use_gem:
+        try:
+            data, eng = _gemini_tts(text, ws_id), "gemini"
+        except Exception as e:
+            log.info("gemini voice skipped (%s), using edge", e)
+            data = b""
+    if data:
+        pass
+    elif eng == "edge":
         data = asyncio.run(_edge(text, voice, rate))
     elif eng == "openai":
         r = httpx.post("https://api.openai.com/v1/audio/speech", timeout=60,

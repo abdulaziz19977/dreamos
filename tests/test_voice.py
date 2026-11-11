@@ -47,3 +47,46 @@ def test_tts_edge_cache_and_browser_fallback(monkeypatch):
     assert len(calls) == 1   # cached
     monkeypatch.setattr(voice, "_has", lambda m: False)
     assert c.post("/api/tts", json={"text": "x", "lang": "en-US"}).status_code == 501
+
+
+def test_bangla_spoken_like_a_bangladeshi():
+    from app import bn_speech
+    n = bn_speech.normalize
+    assert n("২, client meeting, 4:30 PM।") == "দুই, client meeting, বিকাল সাড়ে চারটা।"
+    assert n("কাল 4tay meeting, ৩টা কাজ") == "কাল চারটায় meeting, তিনটা কাজ"
+    assert n("#2 Backup — 10:45 PM") == "দুই নম্বর Backup, রাত পৌনে এগারোটা"
+    assert n("১১ নভেম্বর ২০২৬") == "এগারো নভেম্বর দুই হাজার ছাব্বিশ"
+    assert n("৳1,500 আর 50%") == "এক হাজার পাঁচশো টাকা আর পঞ্চাশ পার্সেন্ট"
+    assert n("1:30 PM") == "দুপুর দেড়টা" and bn_speech.words(125000) == "এক লাখ পঁচিশ হাজার"
+
+
+def test_voice_text_has_no_latin_or_digits(monkeypatch):
+    monkeypatch.setattr(voice, "_fast_ai", lambda t, ws=0: None)
+    out = voice.bn_for_voice("আজ তোমার ১টা কাজ আছে। ১, Backup check, 10:00 PM।", 1)
+    assert out == "আজ তোমার একটা কাজ আছে। এক, ব্যাকআপ চেক, রাত দশটা।"
+
+
+def test_gemini_voice_wav_and_edge_fallback(monkeypatch):
+    import base64 as b64
+    c = client()
+    db.set_setting("key_gemini", "G"); db.set_setting("tts_engine_bn", "gemini")
+    monkeypatch.setattr(voice, "_has", lambda m: m == "edge_tts")
+    monkeypatch.setattr(voice, "_fast_ai", lambda t, ws=0: None)
+    seen = {}
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/L16;codec=pcm;rate=24000", "data": b64.b64encode(b"\0\0" * 50).decode()}}]}}]}
+    def post(url, json=None, headers=None, timeout=None):
+        seen["url"], seen["text"] = url, json["contents"][0]["parts"][0]["text"]; return R()
+    monkeypatch.setattr(voice.httpx, "post", post)
+    try:
+        r = c.post("/api/tts", json={"text": "ami valo achi gemini unique", "lang": "bn-BD"})
+        assert r.status_code == 200 and r.content[:4] == b"RIFF" and r.headers["content-type"] == "audio/wav"
+        assert "tts" in seen["url"] and "Bangladeshi" in seen["text"] and "আমি ভালো আছি" in seen["text"]
+        def bad(*a, **k): raise RuntimeError("429")
+        monkeypatch.setattr(voice.httpx, "post", bad)
+        async def fake(text, v, rate): return b"ID3edge"
+        monkeypatch.setattr(voice, "_edge", fake)
+        assert c.post("/api/tts", json={"text": "fallback unique kaj", "lang": "bn-BD"}).content == b"ID3edge"
+    finally:
+        db.set_setting("tts_engine_bn", "edge"); db.x("DELETE FROM settings WHERE key='key_gemini'")
