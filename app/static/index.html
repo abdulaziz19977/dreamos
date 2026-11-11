@@ -198,7 +198,8 @@ const uiAlert=t=>uiAsk(t,'',false,null);
 let TOKEN=localStorage.getItem('dos_token')||'';
 let WS=+(localStorage.getItem('dos_ws')||1), S=null, mode='idle';
 async function api(path,body,method){
-  if(!TOKEN){TOKEN=(await (window._tokAsk=window._tokAsk||uiPrompt('DreamOS-e dhukte access token dao','Terminal-e <code>dreamos token</code> likhle token dekhabe. Ekbar dile ei browser mone rakhbe.','',true)))||'';window._tokAsk=null;try{localStorage.setItem('dos_token',TOKEN)}catch(e){}}
+  if(!TOKEN){try{const lr=await fetch('/auth/local');if(lr.ok){TOKEN=(await lr.json()).token||'';try{localStorage.setItem('dos_token',TOKEN)}catch(e){}}}catch(e){}}
+  if(!TOKEN){TOKEN=(await (window._tokAsk=window._tokAsk||uiPrompt('DreamOS-e dhukte access token dao','Ei PC-r baire theke (phone/onno computer) khulle token lage. Token pete DreamOS-er PC-te terminal kholo ar likho: <code>dreamos token</code> — je lomba lekha ashe sheta ekhane paste koro. Ekbar dile ei browser mone rakhbe.','',true)))||'';window._tokAsk=null;try{localStorage.setItem('dos_token',TOKEN)}catch(e){}}
   const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:{'x-token':TOKEN,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
   if(r.status==401){localStorage.removeItem('dos_token');TOKEN='';throw new Error('token bhul')}
   return r.json();

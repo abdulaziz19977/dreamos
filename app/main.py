@@ -231,6 +231,20 @@ async def oauth_disconnect(req: Request):
     return {"ok": True}
 
 
+@app.get("/auth/local")
+def auth_local(request: Request):
+    """Login without typing the token, ONLY from this same PC (127.0.0.1) and only when the page itself is on 127.0.0.1/localhost
+    (Host check blocks DNS-rebinding). Any program on this PC can already read the token file, so this adds no new access.
+    From the phone / another computer the token is still needed. Turn off: setting local_auto_login=0."""
+    ip = request.client.host if request.client else ""
+    host = (request.headers.get("host") or "").rsplit(":", 1)[0].strip("[]").lower()
+    if db.get_setting("local_auto_login", "1") != "1" or ip not in ("127.0.0.1", "::1") or host not in ("127.0.0.1", "localhost", "::1"):
+        raise HTTPException(403, "shudhu ei PC theke")
+    if request.headers.get("sec-fetch-site") not in (None, "", "same-origin"):
+        raise HTTPException(403, "same-origin only")
+    return {"token": TOKEN}
+
+
 @app.get("/oauth/callback")
 def oauth_callback(state: str = "", code: str = "", error: str = ""):
     """Google / Canva send the browser back here after you allow access (no DreamOS token needed: the random state proves it)."""

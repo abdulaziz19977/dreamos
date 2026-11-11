@@ -126,3 +126,14 @@ def test_detect_and_code_map(tmp_path):
     (tmp_path / "vendor").mkdir(); (tmp_path / "vendor" / "x.php").write_text("<?php class Vendor {}")
     mp = repomap.build(tmp_path)
     assert "app/Order.php: Order, total, /orders" in mp and "Vendor" not in mp
+
+
+def test_local_auto_login_only_from_this_pc():
+    assert c.get("/auth/local").status_code == 403                                     # test client is not 127.0.0.1
+    lc = TestClient(m.app, client=("127.0.0.1", 5555))
+    assert lc.get("/auth/local", headers={"host": "127.0.0.1:8000"}).json()["token"] == m.TOKEN
+    assert lc.get("/auth/local", headers={"host": "evil.example.com"}).status_code == 403     # DNS rebinding blocked
+    assert lc.get("/auth/local", headers={"host": "localhost:8000", "sec-fetch-site": "cross-site"}).status_code == 403
+    db.set_setting("local_auto_login", "0")
+    assert lc.get("/auth/local", headers={"host": "127.0.0.1:8000"}).status_code == 403
+    db.set_setting("local_auto_login", "1")
