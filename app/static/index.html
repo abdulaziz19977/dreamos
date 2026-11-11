@@ -6,8 +6,24 @@
 <meta name="theme-color" content="#04060d">
 <link rel="manifest" href="/manifest.webmanifest">
 <title>DreamOS</title>
+<script>try{var th=localStorage.dos_theme;if(th==="light"||(!th&&false))document.documentElement.dataset.theme="light"}catch(e){}</script>
 <style>
-:root{--bg:#04060d;--glass:rgba(14,20,38,.62);--line:rgba(120,180,255,.16);--tx:#e6eeff;--mut:#7f8fb3;--c1:#38e8ff;--c2:#8b5cff;--ok:#3dffa8;--warn:#ffb84d;--bad:#ff5c7a}
+:root{--bg:#04060d;--glass:rgba(14,20,38,.62);--line:rgba(120,180,255,.16);--tx:#e6eeff;--mut:#7f8fb3;--c1:#38e8ff;--c2:#8b5cff;--ok:#3dffa8;--warn:#ffb84d;--bad:#ff5c7a;
+  --inp:#050914;--pop:#0a1020;--tx2:#c9d6f5;--mut2:#9fb0d6;--mut3:#5f6f96;--sw:#1b2440;--hi:#fff;--shadow:rgba(0,0,0,.45)}
+html[data-theme=light]{--bg:#eef2f9;--glass:rgba(255,255,255,.82);--line:rgba(30,60,120,.15);--tx:#0f1a33;--mut:#5b6b8c;--c1:#0891b2;--c2:#7c3aed;--ok:#059669;--warn:#c2410c;--bad:#e11d48;
+  --inp:#ffffff;--pop:#ffffff;--tx2:#24324f;--mut2:#56668a;--mut3:#8190ad;--sw:#cfd8ea;--hi:#0f1a33;--shadow:rgba(30,50,90,.14)}
+html[data-theme=light] #caption{--cap:#1f2b48;text-shadow:none}
+html[data-theme=light] #mic{color:var(--c1)}
+html[data-theme=light] .vig{background:radial-gradient(ellipse at center,transparent 55%,rgba(120,140,190,.16) 100%)}
+html[data-theme=light] .panel{box-shadow:0 8px 30px var(--shadow)}
+html[data-theme=light] dialog::backdrop{background:rgba(30,45,80,.35)}
+html[data-theme=light] .pop{box-shadow:0 18px 50px var(--shadow)}
+html[data-theme=light] .msg.user .b{background:rgba(8,145,178,.08);border-color:rgba(8,145,178,.3)}
+html[data-theme=light] .msg.assistant .b{background:rgba(124,58,237,.06);border-color:rgba(124,58,237,.22)}
+html[data-theme=light] .setnav button.on,html[data-theme=light] .ptab.on{color:var(--tx)}
+html[data-theme=light] .hgroup .icon:hover{color:var(--tx)}
+html[data-theme=light] #ctl pre,html[data-theme=light] pre{color:var(--tx)}
+.thbtn .sun{display:none}html[data-theme=light] .thbtn .sun{display:block}html[data-theme=light] .thbtn .moon{display:none}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;overflow:hidden}
 #fx{position:fixed;inset:0;width:100%;height:100%}
@@ -24,14 +40,14 @@ header{gap:10px}
 .hspace{flex:1}
 .ws{flex:0 1 auto}
 .hgroup{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--glass);backdrop-filter:blur(10px)}
-.hgroup .icon{border:0;background:transparent;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#c9d6f5;transition:.15s}
-.hgroup .icon:hover{background:rgba(56,232,255,.1);color:#fff}
-.icon{display:grid;place-items:center;color:#c9d6f5}
+.hgroup .icon{border:0;background:transparent;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--tx2);transition:.15s}
+.hgroup .icon:hover{background:rgba(56,232,255,.1);color:var(--hi)}
+.icon{display:grid;place-items:center;color:var(--tx2)}
 .mchip{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(56,232,255,.10),rgba(139,92,255,.12));color:var(--tx);border-radius:99px;padding:6px 10px 6px 9px;font:inherit;font-size:12.5px;cursor:pointer;backdrop-filter:blur(10px);max-width:260px;white-space:nowrap}
 .mchip:hover{border-color:var(--c1)}
 .mchip span{overflow:hidden;text-overflow:ellipsis}
 .mchip .ic:first-child{color:var(--c1)}
-.pop{position:fixed;z-index:20;width:min(440px,94vw);background:#0a1020;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:10px}
+.pop{position:fixed;z-index:20;width:min(440px,94vw);background:var(--pop);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:10px}
 .pop h5{font-size:10.5px;letter-spacing:.18em;color:var(--mut);text-transform:uppercase;margin:6px 4px 6px}
 .popt{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer;border:1px solid transparent}
 .popt:hover{background:rgba(56,232,255,.06)}
@@ -40,18 +56,18 @@ header{gap:10px}
 .popt b{font-weight:600;font-size:13px}.popt small{display:block;color:var(--mut);font-size:11px}
 .popt .rd{width:14px;height:14px;border-radius:50%;border:2px solid var(--mut);flex:none}
 .popt.on .rd{border-color:var(--c1);background:radial-gradient(circle,var(--c1) 40%,transparent 45%)}
-.pmodel{display:flex;gap:6px;margin:6px 4px 2px}.pmodel input{flex:1;min-width:0;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:7px;font:inherit;font-size:12px}
+.pmodel{display:flex;gap:6px;margin:6px 4px 2px}.pmodel input{flex:1;min-width:0;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:7px;font:inherit;font-size:12px}
 .plink{display:block;text-align:right;font-size:11.5px;color:var(--c1);margin:8px 4px 2px;cursor:pointer}
 .phead{display:flex;flex-direction:column;padding:2px 4px 8px}.phead b{font-size:13.5px}.phead small{color:var(--mut);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ptabs{display:flex;gap:4px;overflow-x:auto;padding:3px;border:1px solid var(--line);border-radius:11px;background:#050914;margin-bottom:8px;scrollbar-width:none}
-.ptab{flex:none;position:relative;border:0;background:transparent;color:#b9c8ee;font:inherit;font-size:12px;padding:6px 11px;border-radius:8px;cursor:pointer;white-space:nowrap}
-.ptab:hover{background:rgba(255,255,255,.05)}.ptab.on{background:linear-gradient(135deg,rgba(56,232,255,.2),rgba(139,92,255,.22));color:#fff}
+.ptabs{display:flex;gap:4px;overflow-x:auto;padding:3px;border:1px solid var(--line);border-radius:11px;background:var(--inp);margin-bottom:8px;scrollbar-width:none}
+.ptab{flex:none;position:relative;border:0;background:transparent;color:var(--tx2);font:inherit;font-size:12px;padding:6px 11px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ptab:hover{background:rgba(127,127,127,.08)}.ptab.on{background:linear-gradient(135deg,rgba(56,232,255,.2),rgba(139,92,255,.22));color:var(--hi)}
 .ptab:disabled{opacity:.35;cursor:default}
 .ptab i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);margin-left:6px;vertical-align:middle;box-shadow:0 0 6px var(--ok)}
-.psearch{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;padding:0 9px;background:#050914;color:var(--mut)}
+.psearch{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;padding:0 9px;background:var(--inp);color:var(--mut)}
 .psearch input{flex:1;min-width:0;border:0;background:transparent;color:var(--tx);font:inherit;font-size:12.5px;padding:8px 0;outline:none}
 .plist{max-height:min(330px,50vh);overflow-y:auto;margin-top:6px;padding-right:2px}
-.pg{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#5f6f96;margin:10px 6px 4px;font-weight:600}
+.pg{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut3);margin:10px 6px 4px;font-weight:600}
 .pm{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:9px;cursor:pointer;font-size:12.5px;border:1px solid transparent}
 .pm:hover{background:rgba(56,232,255,.07)}.pm.on{border-color:rgba(56,232,255,.45);background:rgba(56,232,255,.09)}
 .pm .ck{width:14px;flex:none;color:var(--c1);display:grid;place-items:center}.pm .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
@@ -64,14 +80,14 @@ header{gap:10px}
 .panel h3 .ht{display:flex;align-items:center;gap:7px}
 .panel h3 .ic{width:15px;height:15px;color:var(--c1)}
 .btn.ghost{background:transparent;padding:3px 8px;display:inline-flex;align-items:center;gap:4px}
-.rb{background:transparent;border:1px solid var(--line);color:#c9d6f5;border-radius:50%;width:40px;height:40px;cursor:pointer;display:grid;place-items:center;flex:none;transition:.15s}
-.rb:hover{border-color:var(--c1);color:#fff}
+.rb{background:transparent;border:1px solid var(--line);color:var(--tx2);border-radius:50%;width:40px;height:40px;cursor:pointer;display:grid;place-items:center;flex:none;transition:.15s}
+.rb:hover{border-color:var(--c1);color:var(--hi)}
 .rb.on{border-color:var(--bad);color:var(--bad);box-shadow:0 0 16px rgba(255,92,122,.4);animation:pulse 1.2s infinite}
 #mic{display:grid;place-items:center}
 .toggles{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:2px}
 .tg{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mut);border:1px solid var(--line);background:var(--glass);padding:4px 10px 4px 6px;border-radius:99px;cursor:pointer;backdrop-filter:blur(10px)}
 .tg input{display:none}
-.tg .sw{width:26px;height:15px;border-radius:99px;background:#1b2440;position:relative;transition:.2s;flex:none}
+.tg .sw{width:26px;height:15px;border-radius:99px;background:var(--sw);position:relative;transition:.2s;flex:none}
 .tg .sw:after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#7f8fb3;transition:.2s}
 .tg input:checked+.sw{background:rgba(56,232,255,.35)}
 .tg input:checked+.sw:after{left:13px;background:var(--c1)}
@@ -83,17 +99,17 @@ dialog.big[open]{display:flex}
 .sethead h2{font-size:18px;font-weight:700;letter-spacing:.02em}.sethead p{font-size:12px;color:var(--mut);margin-top:3px}
 .setwrap{display:flex;min-height:0;flex:1}
 .setnav{display:flex;flex-direction:column;gap:2px;padding:12px;border-right:1px solid var(--line);min-width:180px}
-.setnav button{display:flex;align-items:center;gap:9px;background:transparent;border:0;color:#b9c8ee;text-align:left;padding:9px 10px;border-radius:9px;font:inherit;font-size:13px;cursor:pointer}
+.setnav button{display:flex;align-items:center;gap:9px;background:transparent;border:0;color:var(--tx2);text-align:left;padding:9px 10px;border-radius:9px;font:inherit;font-size:13px;cursor:pointer}
 .setnav button .ic{color:var(--mut)}
 .setnav button:hover{background:rgba(255,255,255,.04)}
-.setnav button.on{background:rgba(56,232,255,.1);color:#fff}.setnav button.on .ic{color:var(--c1)}
+.setnav button.on{background:rgba(56,232,255,.1);color:var(--hi)}.setnav button.on .ic{color:var(--c1)}
 .setbody{flex:1;overflow:auto;padding:16px 20px}
 .card{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background:rgba(255,255,255,.015)}
 .card h4{font-size:14px;font-weight:650;margin-bottom:2px}.card>p{font-size:12px;color:var(--mut);margin-bottom:8px}
-.frow{margin-top:8px}.frow label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#9fb0d6;margin:0 0 4px;letter-spacing:.02em}
+.frow{margin-top:8px}.frow label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mut2);margin:0 0 4px;letter-spacing:.02em}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px}
-.fsel{width:100%;background:#050914;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
-.chk{display:flex!important;align-items:center;gap:8px;font-size:12.5px;color:#c9d6f5;margin-top:10px!important;letter-spacing:0!important}
+.fsel{width:100%;background:var(--inp);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+.chk{display:flex!important;align-items:center;gap:8px;font-size:12.5px;color:var(--tx2);margin-top:10px!important;letter-spacing:0!important}
 .chk input{width:auto}
 .pill{font-size:10px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
 .pill.set{color:var(--ok);border-color:rgba(61,255,168,.4)}
@@ -107,9 +123,9 @@ dialog.big[open]{display:flex}
 #who .rl{font-size:10.5px;color:var(--ok);line-height:1.1}
 #who .rl.op{color:var(--warn)}
 #wsSel{background:var(--glass);color:var(--tx);border:1px solid var(--c1);border-radius:99px;padding:6px 12px;font:inherit;font-size:12.5px;max-width:min(320px,48vw);backdrop-filter:blur(10px);box-shadow:0 0 16px rgba(56,232,255,.18)}
-#wsSel option{background:#0a1020}
-dialog select{width:100%;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:8px;font:inherit}
-.pill.on{color:#fff;border-color:var(--c1);box-shadow:0 0 18px rgba(56,232,255,.35) inset,0 0 16px rgba(56,232,255,.18)}
+#wsSel option{background:var(--pop)}
+dialog select{width:100%;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:8px;font:inherit}
+.pill.on{color:var(--hi);border-color:var(--c1);box-shadow:0 0 18px rgba(56,232,255,.35) inset,0 0 16px rgba(56,232,255,.18)}
 .icon{border:1px solid var(--line);background:var(--glass);color:var(--tx);width:34px;height:34px;border-radius:10px;cursor:pointer;backdrop-filter:blur(10px)}
 .panel{position:fixed;z-index:4;background:var(--glass);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(14px);padding:12px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
 .panel h3{font-size:11px;letter-spacing:.2em;color:var(--c1);text-transform:uppercase;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
@@ -122,14 +138,14 @@ dialog select{width:100%;background:#050914;border:1px solid var(--line);color:v
 .row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(120,180,255,.1);font-size:12.5px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#444;margin-right:6px}
 .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-.mem{font-size:12.5px;color:#cbd8ff;padding:6px 8px;border-left:2px solid var(--c2);margin-bottom:6px;background:rgba(139,92,255,.07);border-radius:0 8px 8px 0;display:flex;justify-content:space-between;gap:6px}
+.mem{font-size:12.5px;color:var(--tx2);padding:6px 8px;border-left:2px solid var(--c2);margin-bottom:6px;background:rgba(139,92,255,.07);border-radius:0 8px 8px 0;display:flex;justify-content:space-between;gap:6px}
 .mem button{background:none;border:0;color:var(--mut);cursor:pointer}
 .msg{margin-bottom:10px;max-width:100%}
 .msg .b{padding:8px 10px;border-radius:12px;white-space:pre-wrap;word-break:break-word;font-size:13px}
 .msg.user .b{background:rgba(56,232,255,.1);border:1px solid rgba(56,232,255,.25);margin-left:28px}
 .msg.assistant .b{background:rgba(139,92,255,.1);border:1px solid rgba(139,92,255,.28);margin-right:12px}
 .meta{font-size:10.5px;color:var(--mut);margin-top:3px;display:flex;gap:8px;align-items:center}
-.meta button{background:none;border:0;cursor:pointer;font-size:13px;opacity:.6;color:#c9d6f5;display:inline-flex;align-items:center;gap:2px;padding:2px}
+.meta button{background:none;border:0;cursor:pointer;font-size:13px;opacity:.6;color:var(--tx2);display:inline-flex;align-items:center;gap:2px;padding:2px}
 .meta button small{font-size:10px}
 .meta button:hover{opacity:1}
 .appr{border:1px solid rgba(255,184,77,.4);background:rgba(255,184,77,.07);border-radius:10px;padding:8px;margin-bottom:8px;font-size:12.5px}
@@ -138,7 +154,7 @@ dialog select{width:100%;background:#050914;border:1px solid var(--line);color:v
 .btn.go{border-color:var(--ok);color:var(--ok)}.btn.no{border-color:var(--bad);color:var(--bad)}
 #stage{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 16px calc(18px + env(safe-area-inset-bottom));pointer-events:none}
 #stage>*{pointer-events:auto}
-#caption{max-width:min(620px,92vw);text-align:center;font-size:15px;color:#dbe6ff;min-height:22px;text-shadow:0 0 14px rgba(56,232,255,.5)}
+#caption{max-width:min(620px,92vw);text-align:center;font-size:15px;color:var(--cap,#dbe6ff);min-height:22px;text-shadow:0 0 14px rgba(56,232,255,.5)}
 #status{font-size:11px;letter-spacing:.3em;color:var(--c1);text-transform:uppercase}
 .bar{display:flex;gap:10px;align-items:center;width:min(640px,94vw)}
 #mic{width:58px;height:58px;border-radius:50%;border:1px solid var(--c1);background:radial-gradient(circle,rgba(56,232,255,.25),rgba(139,92,255,.15));color:#fff;font-size:22px;cursor:pointer;box-shadow:0 0 28px rgba(56,232,255,.4);flex:none;transition:.2s}
@@ -148,7 +164,7 @@ dialog select{width:100%;background:#050914;border:1px solid var(--line);color:v
 #inp:focus{border-color:var(--c1);box-shadow:0 0 18px rgba(56,232,255,.25)}
 select.lang{background:var(--glass);color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:4px;font-size:11px}
 #runBox{border-color:rgba(61,255,168,.35)}
-.step{font-size:12px;color:#b9c8ee;padding:2px 0}
+.step{font-size:12px;color:var(--tx2);padding:2px 0}
 .perm{border:1px solid rgba(255,184,77,.55);background:rgba(255,184,77,.08);border-radius:12px;padding:10px;margin-top:8px;font-size:12.5px}
 .perm .risk{font-size:10px;letter-spacing:.15em;padding:1px 6px;border-radius:6px;border:1px solid}
 .risk.low{color:var(--ok)}.risk.med{color:var(--warn)}.risk.high{color:var(--bad)}
@@ -156,30 +172,30 @@ select.lang{background:var(--glass);color:var(--mut);border:1px solid var(--line
 .badge{position:relative}.badge i{position:absolute;top:-4px;right:-4px;background:var(--bad);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;font-style:normal}
 dialog.ctlbig{width:min(1040px,96vw);height:min(780px,92vh)}
 .ctlnav{overflow-y:auto;min-width:210px}
-.navg{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#5f6f96;padding:14px 10px 5px;font-weight:600}
+.navg{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--mut3);padding:14px 10px 5px;font-weight:600}
 .setnav button span{flex:1}
 .setnav button .bdg{font-style:normal;font-size:10px;background:rgba(255,92,122,.2);color:#ff9db0;border-radius:99px;padding:1px 7px}
 .ctlhead{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .ctlhead .hic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,rgba(56,232,255,.18),rgba(139,92,255,.24));border:1px solid rgba(56,232,255,.28);color:var(--c1);box-shadow:0 0 18px rgba(56,232,255,.12)}
 .ctlhead h3{font-size:16px;font-weight:700;margin:0;color:var(--tx);letter-spacing:.01em}.ctlhead p{font-size:12px;color:var(--mut);margin-top:2px}
 .ctl{font-size:13px;line-height:1.5}
-#ctl h3{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8fa2cf;margin:20px 0 8px;font-weight:650}
+#ctl h3{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut2);margin:20px 0 8px;font-weight:650}
 #ctl h3:first-child{margin-top:0}
 #ctl .row{align-items:center;padding:10px 12px;margin-bottom:6px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.022);transition:border-color .15s}
 #ctl .row:hover{border-color:rgba(56,232,255,.3)}
-#ctl input:not([type=checkbox]):not([type=radio]):not([type=range]),#ctl select,#ctl textarea{background:#050914;border:1px solid var(--line);border-radius:9px;padding:9px 11px;color:var(--tx);font:inherit;font-size:12.5px;margin:3px 0;max-width:100%}
+#ctl input:not([type=checkbox]):not([type=radio]):not([type=range]),#ctl select,#ctl textarea{background:var(--inp);border:1px solid var(--line);border-radius:9px;padding:9px 11px;color:var(--tx);font:inherit;font-size:12.5px;margin:3px 0;max-width:100%}
 #ctl input:not([type=checkbox]):not([type=radio]):not([type=range]):not([style*=width]),#ctl select:not([style*=width]){width:100%}
 #ctl input:focus,#ctl select:focus,#ctl textarea:focus{outline:none;border-color:var(--c1);box-shadow:0 0 0 3px rgba(56,232,255,.12)}
-#ctl label{display:block;font-size:11px;color:#9fb0d6;letter-spacing:.04em;margin:12px 0 3px}
-#ctl label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:0;color:#c9d6f5}
-#ctl pre{background:#050914!important;border:1px solid var(--line);border-radius:12px!important}
+#ctl label{display:block;font-size:11px;color:var(--mut2);letter-spacing:.04em;margin:12px 0 3px}
+#ctl label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:0;color:var(--tx2)}
+#ctl pre{background:var(--inp)!important;border:1px solid var(--line);border-radius:12px!important}
 #ctl hr{border:0!important;border-top:1px solid var(--line)!important;margin:18px 0!important}
 #ctl details{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:rgba(255,255,255,.015)}
 #ctl .btn{border-radius:9px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:6px}
 .tile{position:relative;border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:linear-gradient(160deg,rgba(255,255,255,.035),rgba(255,255,255,.01));cursor:pointer;transition:.15s}
 .tile:hover{border-color:rgba(56,232,255,.4);transform:translateY(-1px)}
-.tile .ti{display:flex;align-items:center;gap:8px;color:#9fb0d6;font-size:12px}.tile .ti .ic{color:var(--c1)}
+.tile .ti{display:flex;align-items:center;gap:8px;color:var(--mut2);font-size:12px}.tile .ti .ic{color:var(--c1)}
 .tile .tn{font-size:22px;font-weight:700;margin-top:6px;color:var(--tx)}.tile .ts{font-size:11.5px;color:var(--mut)}
 .tile.warn{border-color:rgba(255,190,90,.45)}.tile.warn .tn{color:var(--warn)}
 .tile.good .tn{color:var(--ok)}
@@ -187,10 +203,10 @@ dialog.ctlbig{width:min(1040px,96vw);height:min(780px,92vh)}
 @media(max-width:700px){dialog.ctlbig{height:92vh}.ctlnav{min-width:0}.navg{display:none}.setnav button span{flex:none}}
 .ctl
 .ctl a{color:var(--c1)}
-dialog{background:#0a1020;color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(460px,92vw);margin:auto}
+dialog{background:var(--pop);color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(460px,92vw);margin:auto}
 dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(4px)}
 dialog label{display:block;font-size:11px;color:var(--mut);margin:10px 0 3px;letter-spacing:.08em}
-dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:8px;font:inherit}
+dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:8px;font:inherit}
 .tabs{display:none}
 @media(max-width:980px){
   header{flex-wrap:wrap;row-gap:8px;gap:6px}
@@ -211,7 +227,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
 </style>
 </head>
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol><symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol><symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol><symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol><symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></symbol><symbol id="i-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol><symbol id="i-notes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol><symbol id="i-rec" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></symbol><symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol><symbol id="i-headset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></symbol><symbol id="i-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol><symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol><symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M16 7l3 3M18 5l2 2"/></symbol><symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></symbol><symbol id="i-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></symbol><symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/></symbol><symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol><symbol id="i-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3z"/><path d="M15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3 3 3 0 0 1-3-3"/></symbol><symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol><symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v11H4V10zM7 10l4-8a3 3 0 0 1 3 3v4h5.5a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.1 21H7"/></symbol><symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V3h3v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4.5a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.9 3H17"/></symbol><symbol id="i-pdf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></symbol><symbol id="i-log" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></symbol><symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol><symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol><symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol><symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></symbol><symbol id="i-rocket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/></symbol><symbol id="i-puzzle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 13a2 2 0 0 0 0-4H18V6a2 2 0 0 0-2-2h-3V2.6a2 2 0 0 0-4 0V4H6a2 2 0 0 0-2 2v3h1.4a2 2 0 0 1 0 4H4v5a2 2 0 0 0 2 2h5v-1.4a2 2 0 0 1 4 0V20h1a2 2 0 0 0 2-2v-5z"/></symbol><symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol><symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol><symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></symbol><symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol></svg>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol><symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol><symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol><symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol><symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></symbol><symbol id="i-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol><symbol id="i-notes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol><symbol id="i-rec" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></symbol><symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol><symbol id="i-headset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></symbol><symbol id="i-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol><symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol><symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M16 7l3 3M18 5l2 2"/></symbol><symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></symbol><symbol id="i-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></symbol><symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/></symbol><symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol><symbol id="i-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3z"/><path d="M15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3 3 3 0 0 1-3-3"/></symbol><symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol><symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v11H4V10zM7 10l4-8a3 3 0 0 1 3 3v4h5.5a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.1 21H7"/></symbol><symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V3h3v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4.5a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.9 3H17"/></symbol><symbol id="i-pdf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></symbol><symbol id="i-log" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></symbol><symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol><symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/></symbol><symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></symbol><symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></symbol><symbol id="i-rocket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/></symbol><symbol id="i-puzzle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 13a2 2 0 0 0 0-4H18V6a2 2 0 0 0-2-2h-3V2.6a2 2 0 0 0-4 0V4H6a2 2 0 0 0-2 2v3h1.4a2 2 0 0 1 0 4H4v5a2 2 0 0 0 2 2h5v-1.4a2 2 0 0 1 4 0V20h1a2 2 0 0 0 2-2v-5z"/></symbol><symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol><symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol><symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></symbol><symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol><symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol><symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol></svg>
 <canvas id="fx"></canvas><div class="vig"></div>
 
 <header>
@@ -222,7 +238,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <div class="tabs"><button class="icon" title="Panel" onclick="tog('left')"><svg class="ic "><use href="#i-panel"/></svg></button><button class="icon" title="Mission log" onclick="tog('right')"><svg class="ic "><use href="#i-chat"/></svg></button></div>
   <div class="hgroup">
     <button class="icon" title="Ei project-er settings" onclick="openWs()"><svg class="ic "><use href="#i-folder"/></svg></button>
-    <button class="icon" title="Help: ami ki ki korte pari" onclick="send('help')"><svg class="ic "><use href="#i-help"/></svg></button>
+    <button class="icon thbtn" title="Din / rat theme" onclick="toggleTheme()"><svg class="ic moon"><use href="#i-moon"/></svg><svg class="ic sun"><use href="#i-sun"/></svg></button><button class="icon" title="Help: ami ki ki korte pari" onclick="send('help')"><svg class="ic "><use href="#i-help"/></svg></button>
     <button class="icon badge" id="ctlBtn" title="Control center: apps, permissions, workflows, models" onclick="openCtl()"><svg class="ic "><use href="#i-shield"/></svg><i id="unread" style="display:none">0</i></button>
     <button class="icon" id="setBtn" title="Settings" onclick="openSettings()"><svg class="ic "><use href="#i-sliders"/></svg></button>
   </div>
@@ -234,7 +250,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <div class="panel"><h3><span class="ht"><svg class="ic "><use href="#i-chip"/></svg>AI</span><button class="btn ghost" onclick="openModels()">Models</button></h3><div id="prov"></div></div>
   <div class="panel" id="taskBox"><h3><span class="ht"><svg class="ic "><use href="#i-cal"/></svg><span id="taskDay">Ajker kaj</span></span> <button class="btn ghost" onclick="taskWeek()" title="Samner 7 din">7 din</button></h3>
     <div class="scroll" id="taskList" style="max-height:24vh"></div>
-    <div style="display:flex;gap:4px;margin-top:6px"><input id="taskIn" placeholder="kal 4tay client meeting…" style="flex:1;min-width:0;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:6px;font:inherit;font-size:12px" onkeydown="if(event.key=='Enter')taskAdd()"><button class="btn go" onclick="taskAdd()"><svg class="ic sm"><use href="#i-plus"/></svg></button></div></div>
+    <div style="display:flex;gap:4px;margin-top:6px"><input id="taskIn" placeholder="kal 4tay client meeting…" style="flex:1;min-width:0;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:6px;font:inherit;font-size:12px" onkeydown="if(event.key=='Enter')taskAdd()"><button class="btn go" onclick="taskAdd()"><svg class="ic sm"><use href="#i-plus"/></svg></button></div></div>
   <div class="panel grow"><h3><span class="ht"><svg class="ic "><use href="#i-brain"/></svg>Memory</span> <button class="btn ghost" onclick="addMem()"><svg class="ic sm"><use href="#i-plus"/></svg> add</button></h3><div class="scroll" id="mem"></div></div>
   <div class="panel"><h3><span class="ht"><svg class="ic "><use href="#i-chart"/></svg>Usage</span></h3><div id="usage"></div></div>
 </aside>
@@ -300,7 +316,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
       <section data-s="assist" hidden>
         <div class="card"><h4>Tomar assistant</h4><p>"ok &lt;naam&gt;" bolle shunbe. Banglish uttor-o Bangla horofe pore shonay.</p>
           <div class="g2"><div class="frow"><label>Naam</label><input id="s_an" placeholder="Don"></div>
-          <div class="frow"><label>Kontho (Bangla voice)</label><select id="s_vo" class="fsel"><option value="">(bodlabo na)</option><option value="bn-BD-PradeepNeural">Pradeep — chhele, Bangladesh</option><option value="bn-BD-NabanitaNeural">Nabanita — meye, Bangladesh</option><option value="bn-IN-BashkarNeural">Bashkar — chhele, Kolkata</option><option value="bn-IN-TanishaaNeural">Tanishaa — meye, Kolkata</option></select></div></div>
+          <div class="frow"><label>Kontho (Bangla voice)</label><select id="s_vo" class="fsel"><option value="">(bodlabo na)</option><option value="bn-BD-PradeepNeural">Pradeep — chhele, Bangladesh</option><option value="bn-BD-NabanitaNeural">Nabanita — meye, Bangladesh</option><option value="bn-IN-BashkarNeural">Bashkar — chhele, Kolkata</option><option value="bn-IN-TanishaaNeural">Tanishaa — meye, Kolkata</option></select></div><div class="frow"><label>Banglish → Bangla uchcharon</label><select id="s_bne" class="fsel"><option value="ai">AI (shob theke shuddho, ~1 sec)</option><option value="fast">Instant (AI chhara, ekdom shathe shathe)</option></select></div></div>
           <label class="chk"><input type="checkbox" id="s_hello"> Protidin prothom bar khulle Don nijei hello bolbe</label></div>
       </section>
       <section data-s="work" hidden>
@@ -417,7 +433,7 @@ function setSec(k){document.querySelectorAll('#setnav button').forEach(x=>x.clas
 async function openSettings(){setSec('ai');$('setMsg').textContent='';$('dlgSet').showModal();try{const r=await api('/api/settings/view');const v=r.values;
   const put=(id,val)=>{if($(id)&&val!==undefined&&val!==null)$(id).value=val};
   put('m_c',v.model_claude);put('m_o',v.model_openai);put('m_g',v.model_gemini);put('s_cb',v.cloud_base);put('s_cm',v.model_cloud);put('s_mc_code',v.model_cloud_code);put('s_mc_ads',v.model_cloud_ads);
-  put('s_mc_research',v.model_cloud_research);put('s_mc_write',v.model_cloud_write);put('s_lm',v.model_local);put('s_an',v.assistant_name);put('s_vo',v.tts_voice_bn||'');put('s_plan',v.plan_mode||'');
+  put('s_mc_research',v.model_cloud_research);put('s_mc_write',v.model_cloud_write);put('s_lm',v.model_local);put('s_an',v.assistant_name);put('s_vo',v.tts_voice_bn||'');put('s_bne',v.tts_bn_engine||'ai');put('s_plan',v.plan_mode||'');
   put('s_teach',v.teacher_provider||'');put('s_brief',v.brief_time);put('s_par',v.max_parallel);put('s_git',v.git_mode||'');put('s_gcid',v.gads_customer_id);put('s_gmax',v.gads_max_daily);
   $('s_l').value=v.local_enabled==='1'?'1':v.local_enabled==='0'?'0':'';$('s_cf').checked=v.cloud_first==='1';$('s_und').checked=v.auto_understand!=='0';$('s_hello').checked=v.don_auto_hello!=='0';
   for(const [k,on] of Object.entries(r.keys_set)){const el=$('k_'+k.replace('key_',''));if(el){el.textContent=on?'● set':'nai';el.classList.toggle('set',on)}}}catch(e){}}
@@ -425,6 +441,8 @@ async function openSettings(){setSec('ai');$('setMsg').textContent='';$('dlgSet'
 let MP=null;
 async function loadModelChip(){try{MP=await api('/api/models/targets?ws='+WS);const t=MP.targets.find(x=>x.target==MP.main);
   $('mchipT').textContent=MP.main!='auto'&&t?`${t.label} · ${t.current}`:(MP.auto_label?`Auto · ${MP.auto_label} ${MP.auto_model}`:'AI connect nai')}catch(e){}}
+function toggleTheme(){const L=document.documentElement.dataset.theme!='light';if(L)document.documentElement.dataset.theme='light';else delete document.documentElement.dataset.theme;
+  try{localStorage.dos_theme=L?'light':'dark'}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=L?'#eef2f9':'#04060d'}
 let MPV=null,MLC={},MQ='',MALL=false,MLIST=[];
 const mainOf=t=>t.startsWith('cloud:')?'cloud':t;
 const pShort=t=>({gemini:'Gemini',claude:'Claude',openai:'GPT',local:'Local'})[t.target]||('☁ '+t.target.split(':')[1]);
@@ -543,22 +561,26 @@ async function send(text){
     if(res.status==401){localStorage.removeItem('dos_token');TOKEN='';throw new Error('token bhul')}
     if(!res.ok||!res.body)throw new Error('HTTP '+res.status);
     $('log').insertAdjacentHTML('beforeend','<div class="msg assistant"><div class="b" id="liveB">…</div><div class="meta" id="liveM">lekhchhi…</div></div>');
-    const B=$('liveB'),rd=res.body.getReader(),dec=new TextDecoder();let buf='',full='',r=null;
+    const B=$('liveB'),rd=res.body.getReader(),dec=new TextDecoder();let buf='',full='',r=null,said=0,live=false;
     while(true){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
       let i;while((i=buf.indexOf('\n\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+2);if(!line.startsWith('data:'))continue;
         const e=JSON.parse(line.slice(5));
-        if(e.t=='c'){full+=e.d;B.textContent=full;$('log').scrollTop=1e9;$('caption').textContent=full.length>260?'…'+full.slice(-260):full}
+        if(e.t=='c'){full+=e.d;B.textContent=full;$('log').scrollTop=1e9;$('caption').textContent=full.length>260?'…'+full.slice(-260):full;
+          if($('tts').checked&&!full.includes('```')){const rest=full.slice(said),m=rest.match(/^[\s\S]*(?:[।!?\n]|\.(?=\s))/);
+            if(m&&vclean(m[0]).length>=(live?25:12)){if(!live){vqStop();VQ.open=true;live=true}vqAdd(m[0]);said+=m[0].length}}}
         else if(e.t=='done')r=e}}
     B.removeAttribute('id');$('liveM')?.removeAttribute('id');
     if(!r)throw new Error('uttor shesh hoy nai');
-    if(r.run_id){trackRun(r.run_id,r.suggest_workflow,text);return}
+    if(r.run_id){if(live){VQ.open=false}trackRun(r.run_id,r.suggest_workflow,text);return}
     if(r.task_type=='help'){$('caption').textContent='Puro list Mission Log e dilam 👉';setMode('idle');await refresh();return}
     const plain=r.reply.replace(/^#{1,6}\s+/gm,'').replace(/\*\*|`/g,'');
     $('caption').textContent=plain.length>260?plain.slice(0,260)+'…':plain;
     $('status').textContent=(r.model+' · '+r.task_type).toUpperCase();
     const conv=r.task_type=='persona'&&vm&&!HF;if(r.task_type=='persona'&&HF)HFCONV=/\?\s*$/.test(plain);
-    speak(r.speak||plain,conv?()=>setTimeout(toggleMic,250):null);await refresh();
-  }catch(e){$('caption').textContent='Error: '+e.message;setMode('idle')}
+    const after=conv?()=>setTimeout(toggleMic,250):null;
+    if(live){vqAdd(full.slice(said));VQ.done=after;VQ.open=false;if(!VQ.busy&&!VQ.q.length&&!curAudio){VQ.done=null;after&&after()}}
+    else speak(r.speak||plain,after);await refresh();
+  }catch(e){VQ.open=false;$('caption').textContent='Error: '+e.message;setMode('idle')}
 }
 $('inp').addEventListener('keydown',e=>{if(e.key=='Enter')send($('inp').value)});
 async function fb(id,s){let note='';if(s<0)note=await uiPrompt('Ki bhul chilo? (eta rule hishebe mone thakbe, khali rakhte paro)')||'';await api('/api/feedback',{msg_id:id,score:s,note});refresh()}
@@ -571,7 +593,7 @@ async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh
 async function addMem(){const t=await uiPrompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
-  await api('/api/settings',{assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
+  await api('/api/settings',{assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,tts_bn_engine:$('s_bne').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
   ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('setMsg').textContent='✓ Save hoyeche';setTimeout(()=>$('dlgSet').close(),700);refresh();loadModelChip()}
 let WSNEW=false;
 function fillWs(w){$('w_n').value=w.name||'';$('w_k').value=w.kind||'own';$('w_c').value=w.client||'';$('w_f').value=w.folder||'';$('w_o').value=w.notes||'';
@@ -622,7 +644,7 @@ function listenOnce({onText,onStart,onEnd,onInterim}){
   try{r.start()}catch(e){rec=null;safe(()=>localStorage.srBad='1');viaServer()}
 }
 function toggleMic(){
-  if(curAudio){curAudio.pause();curAudio=null}safe(()=>speechSynthesis.cancel());
+  vqStop();
   if(rec){rec.stop();return}
   if(mrec){mrec.stop();return}
   listenOnce({onStart:()=>{$('mic').classList.add('rec');setMode('listening');$('caption').textContent='Shunchi…'},
@@ -638,18 +660,30 @@ function browserSpeak(t,done){
   const v=vs.find(v=>/natural|neural|online|google/i.test(v.name))||vs[0];if(v)u.voice=v;
   u.rate=.97;u.onstart=()=>setMode('speaking');u.onend=u.onerror=()=>{setMode('idle');done&&done()};speechSynthesis.cancel();speechSynthesis.speak(u);
 }
-// Natural voice from the server (edge neural voices); falls back to the best browser voice.
+// Natural voice from the server (edge neural voices), sentence by sentence: the first sentence plays while the next ones are made.
+const VQ={gen:0,q:[],busy:0,open:false,done:null};
+const vsleep=ms=>new Promise(r=>setTimeout(r,ms));
+function vclean(t){return String(t||'').replace(/```[\s\S]*?```/g,' ').replace(/\[\[[^\]]*\]\]/g,' ').replace(/https?:\/\/\S+/g,'').replace(/[*#`_>|~]/g,'')
+  .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{25A0}-\u{25FF}\u{FE0F}\u{200D}]/gu,' ').replace(/\s+/g,' ').trim()}
+function vsplit(t){const parts=t.split(/(?<=[।!?\n])\s*|(?<=\.)\s+/).map(x=>x.trim()).filter(Boolean),out=[];let cur='';
+  for(const p of parts){const lim=out.length?170:60;if(cur&&(cur+' '+p).length>lim){out.push(cur);cur=p}else cur=cur?cur+' '+p:p}
+  if(cur)out.push(cur);return out.flatMap(x=>x.length>260?(x.match(/.{1,220}(?:[,،;]\s|\s|$)/g)||[x]).map(y=>y.trim()).filter(Boolean):[x])}
+function ttsGet(t){return fetch('/api/tts',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({text:t,lang:$('lang').value,ws:WS})})
+  .then(r=>r.ok?r.blob():null).catch(()=>null)}
+function vqFill(){let n=0;for(const it of VQ.q){if(n++>=3)break;if(!it.p)it.p=ttsGet(it.t)}}
+function vqStop(){VQ.gen++;VQ.q=[];VQ.open=false;VQ.done=null;if(curAudio){const a=curAudio;curAudio=null;safe(()=>a.pause())}safe(()=>speechSynthesis.cancel())}
+function vqAdd(t){if(!$('tts').checked)return;t=vclean(t);if(!t)return;for(const x of vsplit(t))VQ.q.push({t:x,p:null});vqFill();vqPump()}
+function playBlob(b,g){return new Promise(res=>{const a=new Audio(URL.createObjectURL(b));curAudio=a;const end=()=>{if(curAudio===a)curAudio=null;res()};
+  a.onplay=()=>{if(VQ.gen==g)setMode('speaking')};a.onended=a.onerror=a.onpause=end;a.play().catch(end)})}
+async function vqPump(){const g=VQ.gen;if(VQ.busy===g)return;VQ.busy=g;
+  while(VQ.gen==g){if(!VQ.q.length){if(!VQ.open)break;await vsleep(100);continue}
+    const it=VQ.q.shift();if(!it.p)it.p=ttsGet(it.t);vqFill();const b=await it.p;if(VQ.gen!=g)break;
+    if(b)await playBlob(b,g);else await new Promise(r=>browserSpeak(it.t,r))}
+  if(VQ.busy===g)VQ.busy=0;if(VQ.gen==g){setMode('idle');const d=VQ.done;VQ.done=null;d&&d()}}
+function voiceBusy(){return !!(curAudio||VQ.busy||safe(()=>speechSynthesis.speaking))}
 async function speak(t,done){
-  if(!$('tts').checked){setMode('idle');done&&done();return}
-  t=t.replace(/```[\s\S]*?```/g,' ').replace(/[*#`_>|]/g,'').replace(/https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim().slice(0,700);
-  if(!t){setMode('idle');return}
-  try{
-    const r=await fetch('/api/tts',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({text:t,lang:$('lang').value,ws:WS})});
-    if(!r.ok)throw 0;
-    const a=new Audio(URL.createObjectURL(await r.blob()));curAudio=a;
-    a.onplay=()=>setMode('speaking');a.onended=a.onerror=()=>{curAudio=null;setMode('idle');done&&done()};await a.play();
-  }catch(e){browserSpeak(t,done)}
-}
+  vqStop();if(!$('tts').checked||!vclean(t)){setMode('idle');done&&done();return}
+  VQ.done=done||null;vqAdd(t)}
 function setMode(m){mode=m;if(m=='idle')$('status').textContent='STANDBY';if(m=='listening')$('status').textContent='LISTENING';if(m=='thinking')$('status').textContent='THINKING';if(m=='speaking')$('status').textContent='SPEAKING'}
 
 // ---------- orb ----------
@@ -657,13 +691,14 @@ const cv=$('fx'),g=cv.getContext('2d');let W,H,DPR=Math.min(devicePixelRatio||1,
 function size(){W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;g.setTransform(DPR,0,0,DPR,0,0)}size();addEventListener('resize',size);
 const N=1500,P=[];for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),th=Math.PI*(1+Math.sqrt(5))*i;P.push([Math.cos(th)*r,y,Math.sin(th)*r,Math.random()])}
 const stars=Array.from({length:120},()=>[Math.random(),Math.random(),Math.random()]);
-const COL={idle:[56,232,255],listening:[255,92,122],thinking:[139,92,255],speaking:[61,255,168]};
+const COL_D={idle:[56,232,255],listening:[255,92,122],thinking:[139,92,255],speaking:[61,255,168]},COL_L={idle:[8,145,178],listening:[225,29,72],thinking:[124,58,237],speaking:[5,150,105]};
+const isLight=()=>document.documentElement.dataset.theme=='light';
 let cur=[56,232,255],t0=0,amp=1;
 function frame(t){
   requestAnimationFrame(frame);const dt=(t-t0)/1000||0.016;t0=t;
-  const tgt=COL[mode];for(let i=0;i<3;i++)cur[i]+=(tgt[i]-cur[i])*Math.min(1,dt*3);
-  g.clearRect(0,0,W,H);g.globalCompositeOperation='lighter';
-  for(const s of stars){g.fillStyle=`rgba(150,190,255,${.15+.25*Math.abs(Math.sin(t/1500+s[2]*9))})`;g.fillRect(s[0]*W,s[1]*H,1.2,1.2)}
+  const tgt=(isLight()?COL_L:COL_D)[mode];for(let i=0;i<3;i++)cur[i]+=(tgt[i]-cur[i])*Math.min(1,dt*3);
+  g.clearRect(0,0,W,H);const LT=isLight();g.globalCompositeOperation=LT?'source-over':'lighter';
+  if(!LT)for(const s of stars){g.fillStyle=`rgba(150,190,255,${.15+.25*Math.abs(Math.sin(t/1500+s[2]*9))})`;g.fillRect(s[0]*W,s[1]*H,1.2,1.2)}
   const cx=W/2,cy=H*(W<980?.36:.44),R=Math.min(W,H)*(W<980?.2:.22);
   const spd=mode=='thinking'?1.6:mode=='speaking'?.9:.35;
   const wob=mode=='speaking'?.1*Math.abs(Math.sin(t/110)+Math.sin(t/170)):mode=='listening'?.06*Math.sin(t/140):.015*Math.sin(t/900);
@@ -714,7 +749,7 @@ async function pollRun(suggest,text){
   }else if(r.status=='needs_input'&&r.pending_input){
     const q=r.pending_input;
     act=`<div class="perm" style="border-color:rgba(56,232,255,.5);background:rgba(56,232,255,.06)"><b>❓ ${esc(q.q)}</b>
-      <div style="display:flex;gap:6px;margin-top:8px"><input id="ai" placeholder="${esc(q.example||'')}" style="flex:1;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:7px;font:inherit" onkeydown="if(event.key=='Enter')sendAns()">
+      <div style="display:flex;gap:6px;margin-top:8px"><input id="ai" placeholder="${esc(q.example||'')}" style="flex:1;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:7px;font:inherit" onkeydown="if(event.key=='Enter')sendAns()">
       <button class="btn" onclick="dictate()">🎙</button><button class="btn go" onclick="sendAns()">Send</button></div></div>`;
     if(lastPermKey!='in'+q.q){lastPermKey='in'+q.q;speakShort(q.q)}
     if(!document.getElementById('ai'))$('runAct').innerHTML=act;
@@ -738,7 +773,7 @@ function dictate(){listenOnce({onText:t=>{$('ai').value=t}})}
 async function loginReady(){await api('/api/run/'+RUN+'/ready',{});$('runAct').innerHTML=''}
 function stopPerm(){safe(()=>rec&&rec.stop());safe(()=>mrec&&mrec.stop());permRec=null}
 function listenDecision(){
-  const busy=curAudio||safe(()=>speechSynthesis.speaking);
+  const busy=voiceBusy();
   if(!RUN||permRec||busy){if(RUN&&!permRec)setTimeout(listenDecision,1200);return}
   permRec=true;
   const decide=async t=>{const low=t.toLowerCase();
@@ -808,10 +843,10 @@ async function renderCtl(){
     `<h3 style="margin-top:12px">Notun operator</h3><input id="u_n" placeholder="Nam (e.g. Nawaz)" style="width:100%;margin:4px 0"><input id="u_w" placeholder="Workspace id (comma) — khali = sob. IDs: ${S.workspaces.map(w=>w.id+'='+esc(w.name)).join(', ')}" style="width:100%"><div style="margin-top:6px"><button class="btn go" onclick="addUser()">Create</button></div><div id="u_out" style="margin-top:8px;word-break:break-all"></div>
     <p style="color:var(--mut);margin-top:8px">Operator chat/run korte pare, kintu Settings, permission grant, key, backup dekhte pare na. Permission lagle tomar kache (ei panel + ntfy push) approve er jonno ashe.</p>`;return}
   if(ctabId=='r'){const rs=await api('/api/runs');el.innerHTML='<h3>Run history</h3>'+(rs.length?rs.map(r=>`<div class="row"><span>${r.status=='done'?'✅':r.status=='error'?'❌':'⏳'} <b>${esc(r.user)}</b> · ${esc(r.text.slice(0,80))}<br><small style="color:var(--mut);white-space:pre-wrap">${esc((r.result||'').slice(0,160))}</small></span><small style="color:var(--mut)">${T(r.ts)}</small></div>`).join(''):'<div style="color:var(--mut)">Kono run nai.</div>');return}
-  if(ctabId=='l'){const l=await api('/api/logs');el.innerHTML='<h3>Server log (last 300)</h3><pre style="white-space:pre-wrap;font-size:11px;max-height:50vh;overflow:auto;background:#050914;padding:8px;border-radius:8px">'+esc(l.log||'(khali — kono error nai)')+'</pre>';return}
+  if(ctabId=='l'){const l=await api('/api/logs');el.innerHTML='<h3>Server log (last 300)</h3><pre style="white-space:pre-wrap;font-size:11px;max-height:50vh;overflow:auto;background:var(--inp);padding:8px;border-radius:8px">'+esc(l.log||'(khali — kono error nai)')+'</pre>';return}
   if(ctabId=='c'){const cn=await api('/api/connectors');window.CN=cn;
     el.innerHTML='<h3>Connected software</h3>'+(cn.items.length?cn.items.map(i=>`<div class="row"><span>${esc(i.name)} <small style="color:var(--mut)">${esc(i.preset)} · ${esc(i.base_url)} · ${i.ws_id?'workspace '+i.ws_id:'sob workspace'} · keys: ${esc(i.fields_set.join(', ')||'-')}</small></span><button class="btn no" onclick="delConn(${i.id})">✕</button></div>`).join(''):'<div style="color:var(--mut)">Kono connector nai.</div>')+
-    `<h3 style="margin-top:12px">Notun connector</h3><select id="cn_p" onchange="cnFields()" style="width:100%;background:#050914;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px">${Object.entries(cn.presets).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('')}</select>
+    `<h3 style="margin-top:12px">Notun connector</h3><select id="cn_p" onchange="cnFields()" style="width:100%;background:var(--inp);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px">${Object.entries(cn.presets).map(([k,v])=>`<option value="${k}">${esc(v.label)}</option>`).join('')}</select>
     <input id="cn_n" placeholder="naam (e.g. gads, wp, shopify)" style="width:100%;margin:4px 0"><input id="cn_u" placeholder="base URL" style="width:100%"><div id="cn_f"></div>
     <label><input type="checkbox" id="cn_w" checked> Sudhu ei workspace er jonno (${esc(S.workspaces.find(w=>w.id==WS).name)})</label>
     <div style="margin-top:6px"><button class="btn go" onclick="addConn()">Save</button></div><p id="cn_note" style="color:var(--mut)"></p>
@@ -820,7 +855,7 @@ async function renderCtl(){
     el.innerHTML=`<h3>Amar AI — DreamOS tomake je bhabe chene</h3>
     <label>Admin / owner naam: <input id="pf_o" value="${esc(p.owner)}" style="width:160px"></label>
     <p style="color:var(--mut)">Niche tomar ar DreamLance IT er tottho. Proti ta AI prompt e eta jay. Bodle Save koro.${p.custom?' (tomar edit kora copy)':''}</p>
-    <textarea id="pf_t" style="width:100%;height:42vh;background:#050914;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px">${esc(p.text)}</textarea>
+    <textarea id="pf_t" style="width:100%;height:42vh;background:var(--inp);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px">${esc(p.text)}</textarea>
     <div style="margin-top:6px"><button class="btn go" onclick="pfSave(false)">Save</button>
     <input id="pf_b" value="qwen2.5:7b" style="width:130px" title="base model"> <button class="btn" onclick="pfSave(true)">Amar nijer local model banao</button> <span id="pf_out" style="color:var(--mut)"></span></div>
     <p style="color:var(--mut)">"Amar nijer local model" = Ollama te <b>dreamlance-${esc(p.owner.toLowerCase())}</b> naam e model banay, je ei profile jane ar API/internet chhara chole (Ollama install + base model pull lagbe). Ekhon local model: <b>${esc(p.local_model||'-')}</b></p>`;return}
@@ -913,7 +948,7 @@ async function renderCtl(){
     '<h3 style="margin-top:12px">Download (free)</h3>'+o.catalog.map(m=>{const p=o.pulls[m.name];return `<div class="row"><span>${esc(m.name)}<br><small style="color:var(--mut)">${esc(m.note)}</small></span><span>${p&&p.status!='done'&&p.status!='error'?p.pct+'%':`<button class="btn" onclick="olPull('${m.name}')">${p&&p.status=='done'?'✓ done':'Pull'}</button>`}</span></div>`}).join('')+
     `<input id="ol_m" placeholder="onno model nam (e.g. mistral:7b)" style="width:100%;margin-top:8px"><div style="margin-top:6px"><button class="btn go" onclick="olPull($('ol_m').value)">Pull</button></div>
     <hr style="border-color:var(--line);margin:12px 0"><h3>Local server type</h3>
-    <select id="lk" onchange="setKind(this.value)" style="width:100%;background:#050914;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px"><option value="ollama" ${o.kind=='ollama'?'selected':''}>Ollama (default, :11434)</option><option value="openai" ${o.kind=='openai'?'selected':''}>OpenAI-compatible: LM Studio / llama.cpp / vLLM / Jan</option></select>
+    <select id="lk" onchange="setKind(this.value)" style="width:100%;background:var(--inp);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px"><option value="ollama" ${o.kind=='ollama'?'selected':''}>Ollama (default, :11434)</option><option value="openai" ${o.kind=='openai'?'selected':''}>OpenAI-compatible: LM Studio / llama.cpp / vLLM / Jan</option></select>
     <p style="color:var(--mut)">Onno server hole host o dao (e.g. http://127.0.0.1:1234 for LM Studio): <input id="lh" placeholder="http://127.0.0.1:1234" style="width:100%;margin-top:4px"><button class="btn" style="margin-top:4px" onclick="setHost()">Save host</button></p>
     <hr style="border-color:var(--line);margin:12px 0"><h3>🧠 Self-learning</h3>
     <div class="row"><span>Auto-memory (nijei kaj-er fact/preference mone rakhe)</span><button class="btn ${L.auto_learn?'go':''}" onclick="setLearn(${L.auto_learn?0:1})">${L.auto_learn?'ON':'OFF'}</button></div>

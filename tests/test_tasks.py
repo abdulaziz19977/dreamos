@@ -98,13 +98,23 @@ def test_tasks_api(monkeypatch):
 
 
 def test_banglish_spoken_in_bangla_script(monkeypatch):
-    from app import agent
-    monkeypatch.setattr(agent, "llm", lambda ws, s, u, t="simple": "আজ তোমার দুইটা কাজ আছে, প্রথমটা ক্লায়েন্ট মিটিং।")
+    monkeypatch.setattr(voice, "_fast_ai", lambda t, ws=0: "আজ তোমার দুইটা কাজ আছে, প্রথমটা ক্লায়েন্ট মিটিং।")
     assert voice.to_bangla_script("Aj tomar duita kaj ache, prothomta client meeting.", 1).startswith("আজ")
     assert voice.to_bangla_script("আজ তোমার কাজ আছে", 1) == "আজ তোমার কাজ আছে"
     db.set_setting("tts_banglish", "0")
     assert voice.to_bangla_script("Aj tomar duita kaj ache, prothomta client meeting.", 1).startswith("Aj")
     db.set_setting("tts_banglish", "1")
+
+
+def test_bangla_voice_without_ai_is_instant_local(monkeypatch):
+    from app import banglish
+    def boom(t, ws=0):
+        raise RuntimeError("timeout")
+    monkeypatch.setattr(voice, "_fast_ai", boom)
+    out = voice.to_bangla_script("Shune bhalo laglo, kal tomar 3 ta kaj ache.", 1)
+    assert out.startswith("শুনে ভালো লাগলো") and "৩" in out and "কাজ আছে" in out
+    assert banglish.to_bangla("shopnowbd.net er jonno") == "shopnowbd.net এর জন্য"
+    assert voice.EMOJI.sub("", "📅 Aj ☐ kaj") == " Aj  kaj"
 
 
 def test_voice_bangla_script_sentences():

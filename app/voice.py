@@ -1,6 +1,6 @@
 """Voice for any browser/OS: server-side speech-to-text (works when the browser's own mic recognition does not, e.g. Chromium/Linux)
 and natural text-to-speech. Free + local: faster-whisper (STT) and edge-tts (neural voices). Optional paid: OpenAI / Gemini."""
-import asyncio, base64, hashlib, importlib, subprocess, sys, tempfile, threading, time
+import asyncio, base64, hashlib, importlib, re, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 import httpx
 from . import db
@@ -112,36 +112,58 @@ async def _edge(text, voice, rate):
 
 
 _bn_cache = {}
+BN_PROMPT = ("Convert the text into natural SPOKEN Bangla written in Bangla script (বাংলা), for a text-to-speech voice. Same meaning — do not add, "
+             "drop or answer anything. Write English/tech words the way Bangladeshis say them, in Bangla script (website -> ওয়েবসাইট, client -> ক্লায়েন্ট). "
+             "Times and numbers as spoken (4tay -> চারটায়). No emojis, no markdown. Reply with the converted text only.")
+EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D\u2190-\u21FF\u25A0-\u25FF]")
+
+
+def _fast_ai(text, ws_id=0):
+    """One quick call to the small fast Gemini model (no thinking, short timeout) so the voice is not kept waiting."""
+    from . import providers
+    k = providers.key("gemini", ws_id)
+    if not k:
+        return None
+    m = db.get_setting("model_gemini_fast", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
+    body = {"systemInstruction": {"parts": [{"text": BN_PROMPT}]}, "contents": [{"role": "user", "parts": [{"text": text}]}],
+            "generationConfig": {"temperature": 0.2}}
+    if m.startswith("gemini-3") and "lite" not in m:
+        body["generationConfig"]["thinkingConfig"] = {"thinkingLevel": "minimal"}
+    wait = float(db.get_setting("tts_ai_timeout", "4") or 4)
+    r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", json=body,
+                   headers={"x-goog-api-key": k}, timeout=httpx.Timeout(wait, connect=3))
+    r.raise_for_status()
+    return "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"] if not p.get("thought"))
 
 
 def to_bangla_script(text, ws_id=0):
-    """Banglish (Bangla in English letters) sounds wrong in a Bangla voice: rewrite it in Bangla script first (fast AI, cached).
-    English product names stay English. Without an AI it returns the text unchanged."""
+    """Banglish (Bangla in English letters) sounds wrong in a Bangla voice, so it is rewritten in Bangla script first:
+    the small fast AI (a second or so) and, if that is slow/missing, the instant local converter (banglish.py). Cached."""
     latin = sum(c.isascii() and c.isalpha() for c in text)
     bangla = sum("\u0980" <= c <= "\u09ff" for c in text)
-    if latin < 12 or latin < bangla * 2 or db.get_setting("tts_banglish", "1") != "1":
+    if latin < 4 or latin < bangla * 2 or db.get_setting("tts_banglish", "1") != "1":
         return text
     k = hashlib.sha1(text.encode()).hexdigest()
     if k in _bn_cache:
         return _bn_cache[k]
-    try:
-        from . import agent
-        out = agent.llm(ws_id, "Rewrite the text in natural SPOKEN Bangla using Bangla script (বাংলা), exactly the same meaning, friendly tone. "
-                        "Keep brand/product names, URLs-free. Numbers as Bangla words or digits. Reply with the rewritten text only.", text[:900], "simple")
-    except Exception:
-        out = None
-    out = (out or "").strip()
-    if out and sum("\u0980" <= c <= "\u09ff" for c in out) > 5:
-        _bn_cache[k] = out
-        if len(_bn_cache) > 300:
-            _bn_cache.pop(next(iter(_bn_cache)))
-        return out
-    return text
+    out = ""
+    if db.get_setting("tts_bn_engine", "ai") == "ai":
+        try:
+            out = (_fast_ai(text[:900], ws_id) or "").strip()
+        except Exception as e:
+            log.info("fast bangla convert skipped: %s", e)
+    if not (out and sum("\u0980" <= c <= "\u09ff" for c in out) > 3):
+        from . import banglish
+        out = banglish.to_bangla(text)
+    _bn_cache[k] = out
+    if len(_bn_cache) > 500:
+        _bn_cache.pop(next(iter(_bn_cache)))
+    return out
 
 
 def synth(text, lang="en-US", ws_id=0):
     """Returns (mp3 bytes, engine) or raises. Short phrases are cached on disk."""
-    text = text.strip()[:900]
+    text = EMOJI.sub(" ", text).strip()[:900]
     eng, lc = tts_engine(), lang_code(lang)
     if lc == "bn" and eng != "browser":
         text = to_bangla_script(text, ws_id)
