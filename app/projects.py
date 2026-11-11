@@ -77,6 +77,18 @@ def drives():
     return [p for p in out if os.access(p, os.W_OK)]
 
 
+FILLER = set("""amar amader tomar apnar ekta akta ekti jonno er ar o and the a an for of to with in on page-er
+banao baniye banate dao de kore koro korte hobe chai lagbe please plz make build create need want website-ta site-ta
+ta ti ki je ja moto shundor sundor valo bhalo kichu""".split())
+
+
+def folder_name(brief, kind="website"):
+    """'amar jonno akta 1 page er website banao, Bangla portfolio' -> '1-page-website-bangla-portfolio'."""
+    words = [w for w in re.findall(r"[a-z0-9]+", brief.lower()) if w not in FILLER]
+    name = slug("-".join(words[:5]))
+    return name if len(name) >= 4 else f"{kind}-{dt.date.today():%Y%m%d}"
+
+
 def kind_of(brief):
     b = brief.lower()
     if re.search(r"\bplugin\b", b):
@@ -124,7 +136,7 @@ def build(ctx, brief, llm=None):
     if not root:
         return "Kothay rakhbo sheta pai ni, tai kichu banai ni. Abar `build: ...` dao, ba project settings-e folder boshao."
     kind = kind_of(brief)
-    name = slug(re.sub(r"^(ekta|amar|a|an)\s+", "", brief, flags=re.I).split(",")[0])[:30]
+    name = folder_name(brief, kind)
     target = root / name
     n = 2
     while target.exists() and any(target.iterdir()):

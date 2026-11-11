@@ -4,6 +4,10 @@ import re
 from . import devloop, deploy, code
 
 
+CLAUDE_FAIL = re.compile(r"Failed to authenticate|OAuth session expired|Invalid API key|Please run /login|not logged in|/login|"
+                         r"credit balance is too low|usage limit|rate limit reached|authentication_error", re.I)
+
+
 def _claude_build(ctx, folder, instruction, test_cmd):
     """Claude Code CLI (your Claude plan, flat cost, top-model coding) writes the code; DreamOS runs the tests itself.
     Returns the result text, or None to fall back to DreamOS's own dev loop."""
@@ -21,6 +25,11 @@ def _claude_build(ctx, folder, instruction, test_cmd):
     res = code.code_task(ctx, folder, instruction + f"\n\nWhen done, make sure this test command passes: {test}")
     if res == "DENIED" or res.startswith(("Folder nai", "git install", "Claude Code CLI install nai")):
         return res if res == "DENIED" or res.startswith("Folder nai") else None
+    if CLAUDE_FAIL.search(res) or "(kono file bodlayni)" in res:
+        why = "login-er meyad shesh / login nai" if CLAUDE_FAIL.search(res) else "kono file bodlay ni"
+        ctx.log(f"⚠️ Claude Code kaj korlo na ({why}) — DreamOS-er nijer AI diye korchi. Thik korte terminal-e `claude` chalie /login koro.")
+        ctx.claude_note = f"(Claude Code {why}, tai DreamOS-er nijer AI diye banalam. Claude diye korate chaile terminal-e `claude` likhe /login koro.)"
+        return None
     if not ctx.need("shell.run", test, f"Test chalate ('{p}' e): {test}"):
         return res + "\n\n❌ test FAIL (test chalanor permission dao ni)"
     try:
@@ -36,6 +45,9 @@ def ship(ctx, folder, instruction, test_cmd=None, staging=None, llm=None):
     res = _claude_build(ctx, folder, instruction, test_cmd) if llm is None else None
     if res is None:
         res = devloop.dev_task(ctx, folder, instruction, test_cmd, llm=llm)
+        note = getattr(ctx, "claude_note", "")
+        if note:
+            res = note + "\n\n" + res
     if res in ("DENIED",) or res.startswith("Folder nai") or res.startswith("AI connect nai"):
         return res
     passed = "✅ test PASS" in res

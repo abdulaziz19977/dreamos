@@ -88,3 +88,18 @@ def test_ship_uses_claude_code_and_runs_tests_itself(tmp_path, monkeypatch):
     assert ship._claude_build(c, str(tmp_path), "add x", None) is None        # no tests found -> dev loop
     db.set_setting("ship_engine", "dreamos")
     assert ship._claude_build(c, str(tmp_path), "add x", "true") is None
+
+
+def test_claude_code_login_expired_falls_back_to_dreamos(tmp_path, monkeypatch):
+    db.set_setting("ship_engine", "auto")
+    import shutil
+    monkeypatch.setattr(shutil, "which", lambda n: "/usr/bin/claude" if n == "claude" else None)
+    monkeypatch.setattr(ship.code, "code_task", lambda ctx, f, i: "Failed to authenticate: OAuth session expired and could not be refreshed\n\n--- Changed files ---\n(kono file bodlayni)")
+    monkeypatch.setattr(devloop, "dev_task", lambda *a, **k: "built\n\n✅ test PASS — 1 bar")
+    c = Ctx()
+    assert ship._claude_build(c, str(tmp_path), "x", "true") is None and "/login" in c.claude_note
+    out = ship.ship(c, str(tmp_path), "x", "true")
+    assert "DreamOS-er nijer AI diye" in out and "✅ test PASS" in out
+    db.set_setting("ship_engine", "dreamos")
+    from app.projects import folder_name
+    assert folder_name("amar jonno akta 1 page er website banao bangla portfolio") == "1-page-website-bangla-portfolio"
