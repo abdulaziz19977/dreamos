@@ -22,6 +22,8 @@ REPORT_SYS = ("Write a short, friendly monthly/weekly report for a small-busines
 def ensure():
     for d in DDL:
         db.x(d)
+    if "phone" not in {r["name"] for r in db.q("PRAGMA table_info(clients)")}:
+        db.x("ALTER TABLE clients ADD COLUMN phone TEXT DEFAULT ''")
 
 
 def _parts(s):
@@ -31,7 +33,7 @@ def _parts(s):
 def _kv(parts):
     out, rest = {}, []
     for p in parts:
-        m = re.match(r"^(site|email|ad|due|folder)\s*:\s*(.+)$", p, re.I)
+        m = re.match(r"^(site|email|ad|due|folder|phone)\s*:\s*(.+)$", p, re.I)
         if m:
             out[m.group(1).lower()] = m.group(2).strip()
         elif p:
@@ -53,10 +55,10 @@ def client_add(ws_id, s):
         return "Naam dao: `client add: Rahim Fashion | site: rahimfashion.com | email: x@y.com | ad: act_123`"
     name = rest[0][:80]
     if find(ws_id, name) and find(ws_id, name)["name"].lower() == name.lower():
-        db.x("UPDATE clients SET site=COALESCE(NULLIF(?,''),site), email=COALESCE(NULLIF(?,''),email), ad_account=COALESCE(NULLIF(?,''),ad_account) WHERE id=?",
-             (kv.get("site", ""), kv.get("email", ""), kv.get("ad", ""), find(ws_id, name)["id"]))
+        db.x("UPDATE clients SET site=COALESCE(NULLIF(?,''),site), email=COALESCE(NULLIF(?,''),email), ad_account=COALESCE(NULLIF(?,''),ad_account), phone=COALESCE(NULLIF(?,''),phone) WHERE id=?",
+             (kv.get("site", ""), kv.get("email", ""), kv.get("ad", ""), kv.get("phone", ""), find(ws_id, name)["id"]))
         return f"Client '{name}' update korlam."
-    db.x("INSERT INTO clients(ws_id,name,site,email,ad_account,ts) VALUES(?,?,?,?,?,?)", (ws_id, name, kv.get("site", ""), kv.get("email", ""), kv.get("ad", ""), time.time()))
+    db.x("INSERT INTO clients(ws_id,name,site,email,ad_account,phone,ts) VALUES(?,?,?,?,?,?,?)", (ws_id, name, kv.get("site", ""), kv.get("email", ""), kv.get("ad", ""), kv.get("phone", ""), time.time()))
     return f"✅ Client '{name}' add korlam."
 
 

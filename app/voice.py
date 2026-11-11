@@ -66,12 +66,12 @@ def _openai_stt(audio, lang, ws_id):
     return r.json().get("text", "").strip()
 
 
-def _gemini_stt(audio, lang, ws_id):
+def _gemini_stt(audio, lang, ws_id, mime="audio/webm", prompt=None):
     names = {"bn": "Bangla", "en": "English", "hi": "Hindi", "ar": "Arabic"}
     r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{db.get_setting('model_gemini', 'gemini-3.8-flash')}:generateContent", timeout=120,
                    headers={"x-goog-api-key": db.get_setting_ws(ws_id, "key_gemini")},
-                   json={"contents": [{"parts": [{"text": f"Transcribe this speech exactly as spoken ({names[lang_code(lang)]}, may mix English words). Output ONLY the transcript."},
-                                                 {"inline_data": {"mime_type": "audio/webm", "data": base64.b64encode(audio).decode()}}]}]})
+                   json={"contents": [{"parts": [{"text": prompt or f"Transcribe this speech exactly as spoken ({names[lang_code(lang)]}, may mix English words). Output ONLY the transcript."},
+                                                 {"inline_data": {"mime_type": mime, "data": base64.b64encode(audio).decode()}}]}]})
     r.raise_for_status()
     return "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"]).strip()
 

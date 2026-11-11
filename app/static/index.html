@@ -125,12 +125,14 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <div id="caption">Ami ready. Mic chepe bolo, ba likho.</div>
   <div class="bar">
     <button id="mic" onclick="toggleMic()">🎙</button>
+    <button id="meetBtn" title="Meeting / call record: notes, decision ar kaj-er list" onclick="meetToggle()" style="background:transparent;border:1px solid var(--line);color:var(--tx);border-radius:50%;width:38px;height:38px;cursor:pointer">📝</button>
     <button id="att" title="Image attach (ba paste koro)" onclick="$('fileIn').click()" style="background:transparent;border:1px solid var(--line);color:var(--tx);border-radius:50%;width:38px;height:38px;cursor:pointer">📎</button><input type="file" id="fileIn" accept="image/*" multiple hidden onchange="addFiles(this.files)">
     <input id="inp" placeholder="Command dao… (e.g. notun client er jonno Meta ad plan koro)" autocomplete="off">
     <select class="lang" id="lang"><option value="bn-BD">বাংলা</option><option value="en-US">English</option><option value="hi-IN">हिन्दी</option><option value="ar-QA">العربية</option></select>
   </div>
   <div id="atts" style="display:flex;gap:6px;justify-content:center;margin-top:4px"></div>
   <div style="display:flex;gap:14px;justify-content:center;font-size:11px;color:var(--mut)"><label><input type="checkbox" id="tts" checked> voice reply</label>
+  <label title="Kaj-er reminder computer-er notification-e ashbe (tab pichone thakleo)"><input type="checkbox" id="ntf" onchange="ntfToggle(this.checked)"> 🔔 notification</label>
   <label title="Mic khola thakbe; nam dhore dakle (jemon 'ok Don') shunbe"><input type="checkbox" id="hf" onchange="handsFree(this.checked)"> 🎧 hands-free (<span class="aname">Don</span> bolle shunbe)</label></div>
 </div>
 
@@ -213,6 +215,29 @@ async function dlPath(p){$('caption').textContent='Download hocche…';const f=a
   if(!f.ok){let d='';try{d=(await f.json()).detail}catch(e){}alert('Download hoy ni: '+(d||f.status));return}
   const cd=f.headers.get('content-disposition')||'';const m=cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)/i);
   const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=m?decodeURIComponent(m[1]):(p.split(/[\\/]/).pop()||'download');a.click();$('caption').textContent='✅ Download hoyeche'}
+// meeting recorder: 📝 once = start, again = stop -> notes, decisions, tasks
+let meetRec=null,meetT0=0,meetTimer=null;
+async function meetToggle(){
+  if(meetRec){meetRec.stop();return}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){alert('Mic permission dao.');return}
+  const chunks=[];const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'';
+  meetRec=new MediaRecorder(st,mime?{mimeType:mime}:{});meetRec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  meetRec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());clearInterval(meetTimer);$('meetBtn').textContent='📝';$('meetBtn').style.borderColor='';meetRec=null;
+    const blob=new Blob(chunks,{type:chunks[0]?.type||'audio/webm'});if(blob.size<4000){$('caption').textContent='Recording khub chhoto chhilo.';return}
+    $('caption').textContent='Meeting notes banachhi… ('+Math.round(blob.size/1024)+' KB)';
+    const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(blob)});
+    const res=await fetch('/api/meeting',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({ws:WS,b64,mime:blob.type})});const j=await res.json();
+    if(!res.ok){$('caption').textContent='❌ '+(j.detail||'hoy ni');return}trackRun(j.run_id,false,'meeting notes')};
+  meetRec.start(5000);meetT0=Date.now();$('meetBtn').style.borderColor='var(--bad)';
+  meetTimer=setInterval(()=>{const s=Math.floor((Date.now()-meetT0)/1000);$('meetBtn').textContent='⏺';$('caption').textContent=`● Meeting record hocche ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')} — shesh hole 📝 abar chapo`},1000)}
+// desktop notifications for task reminders
+async function ntfToggle(on){if(!on){try{localStorage.ntf='0'}catch(e){}return}
+  if(!('Notification' in window)){alert('Ei browser-e notification nai.');$('ntf').checked=false;return}
+  const p=await Notification.requestPermission();if(p!='granted'){alert('Notification allow koro (browser-er address bar-e 🔒).');$('ntf').checked=false;return}
+  try{localStorage.ntf='1'}catch(e){}notify2('DreamOS','Reminder ekhane ashbe ✅')}
+async function notify2(title,body){try{if(localStorage.ntf!='1'||Notification.permission!='granted')return;const reg=await navigator.serviceWorker.getRegistration();
+  if(reg)reg.showNotification(title,{body,icon:'/static/icon-192.png',tag:'dreamos-'+Date.now()});else new Notification(title,{body})}catch(e){}}
+try{if(localStorage.ntf=='1'&&window.Notification&&Notification.permission=='granted')setTimeout(()=>{$('ntf').checked=true},0)}catch(e){}
 let HELLO_DONE=false;
 async function donHello(){if(HELLO_DONE)return;HELLO_DONE=true;try{const r=await api('/api/don/hello?ws='+WS);if(!r.reply)return;
   $('log').insertAdjacentHTML('beforeend',bubble({role:'assistant',content:r.reply,model:r.model,task_type:'persona',id:r.id}));$('log').scrollTop=1e9;$('caption').textContent=r.reply;
@@ -241,7 +266,7 @@ function handsFree(on){HF=on;if(!on){try{hfRec&&hfRec.stop()}catch(e){}hfRec=nul
     try{r.start()}catch(e){}};start()}
 let HFCONV=false;
 let ANN=Date.now()/1000;
-setInterval(async()=>{try{const r=await api('/api/tasks/announce?ws='+WS+'&since='+ANN);ANN=r.now;for(const a of r.items){$('caption').textContent=a.text;speak(a.speak);loadTasks()}}catch(e){}},60000);
+setInterval(async()=>{try{const r=await api('/api/tasks/announce?ws='+WS+'&since='+ANN);ANN=r.now;for(const a of r.items){$('caption').textContent=a.text;speak(a.speak);notify2((S.assistant||'Don')+' — reminder',a.text.replace(/^⏰\s*/,''));loadTasks()}}catch(e){}},60000);
 async function hydrateImages(){
   for(const b of document.querySelectorAll('#log .dlp')){const p=decodeURIComponent(b.dataset.p);if(b.dataset.img||!/\.(png|jpe?g|webp)$/i.test(p))continue;b.dataset.img=1;
     try{const r=await fetch('/api/dl?path='+encodeURIComponent(p),{headers:{'x-token':TOKEN}});if(r.ok){const u=URL.createObjectURL(await r.blob());
@@ -255,6 +280,7 @@ function bubble(m){
   const fb=m.role=='assistant'&&m.id?`<button onclick="fb(${m.id},1)">👍</button><button onclick="fb(${m.id},-1)">👎</button>`:'';
   const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}${m.id&&m.content.length>120?` <button onclick="exportMsg(${m.id},'pdf')" title="PDF">📄</button><button onclick="exportMsg(${m.id},'docx')" title="Word">📝</button>`:''}</div>`:'';
   return `<div class="msg ${m.role}"><div class="b">${md(m.content).replace(/\[\[file:([\w.\-]+)\]\]/g,(x,f)=>`<button class="btn" onclick="dlFile('${f}')">⬇ ${f}</button>`)
+    .replace(/\[\[link:(https:\/\/[^\]\s|]+)\|([^\]\n]+)\]\]/g,(x,u,l)=>`<a class="btn go" style="display:inline-block;text-decoration:none;margin:4px 0" href="${unesc(u).replace(/"/g,'%22')}" target="_blank" rel="noopener">💬 ${l}</a>`)
     .replace(/\[\[path:([^\]\n]+)\]\]/g,(x,p)=>{const raw=unesc(p);const nm=raw.split(/[\\/]/).filter(Boolean).pop()||raw;return `<button class="btn dlp" data-p="${encodeURIComponent(raw)}" onclick="dlPath(decodeURIComponent(this.dataset.p))">⬇ ${esc(nm)}${/\.\w{1,5}$/.test(nm)?'':'.zip'}</button>`})}</div>${meta}</div>`;
 }
 // light markdown (after escaping, so no HTML from the AI ever runs)

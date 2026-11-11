@@ -247,6 +247,29 @@ def oauth_callback(state: str = "", code: str = "", error: str = ""):
                         f"<div style='max-width:520px;text-align:center'><h2 style='color:{color}'>DreamOS</h2><p>{_h.escape(msg)}</p></div>")
 
 
+@app.post("/api/meeting")
+async def meeting_upload(request: Request):
+    """Browser recording (base64) -> saved in DreamOS data -> meeting notes run (tracked like any run)."""
+    import base64 as _b64
+    d = await request.json()
+    ws = int(d.get("ws", 1))
+    need_ws(request, ws)
+    try:
+        audio = _b64.b64decode(d.get("b64", ""))
+    except Exception:
+        raise HTTPException(400, "audio bhul")
+    if len(audio) < 2000:
+        raise HTTPException(400, "recording khub chhoto")
+    if len(audio) > 400_000_000:
+        raise HTTPException(400, "recording khub boro")
+    ext = ".webm" if "webm" in str(d.get("mime", "webm")) else ".ogg" if "ogg" in str(d.get("mime", "")) else ".m4a"
+    f = db.DATA / "meetings" / f"rec-{time.strftime('%Y%m%d-%H%M%S')}{ext}"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(audio)
+    run = agent.start(ws, f"meeting {f}", ("meeting", str(f)), user=request.state.user["name"])
+    return {"run_id": run.id}
+
+
 @app.get("/api/don/hello")
 def don_hello(request: Request, ws: int = 1):
     from . import persona

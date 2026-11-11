@@ -47,6 +47,36 @@ def send(chat_id, text, buttons=None):
         _call("sendMessage", **data)
 
 
+def send_voice(chat_id, text):
+    """Reply with a real voice note (same human Bangla voice as the app). Silent no-op if TTS/ffmpeg is missing."""
+    import shutil, subprocess, tempfile, re as _re
+    from . import voice
+    text = _re.sub(r"\[\[[^\]]+\]\]|https?://\S+|[*#`_>|]", " ", text or "").strip()[:700]
+    if not text or not token() or not shutil.which("ffmpeg"):
+        return False
+    try:
+        mp3, _eng = voice.synth(text, "bn-BD")
+        d = tempfile.mkdtemp()
+        src, dst = os.path.join(d, "a.mp3"), os.path.join(d, "a.ogg")
+        open(src, "wb").write(mp3)
+        subprocess.run(["ffmpeg", "-hide_banner", "-y", "-i", src, "-c:a", "libopus", "-b:a", "48k", dst], capture_output=True, timeout=120, check=True)
+        with open(dst, "rb") as fh:
+            httpx.post(f"{API}/bot{token()}/sendVoice", data={"chat_id": chat_id}, files={"voice": ("don.ogg", fh, "audio/ogg")}, timeout=120)
+        shutil.rmtree(d, ignore_errors=True)
+        return True
+    except Exception:
+        return False
+
+
+def _download(file_id, suffix):
+    f = _call("getFile", file_id=file_id).get("result", {})
+    data = httpx.get(f"{API}/file/bot{token()}/{f['file_path']}", timeout=300).content
+    p = db.DATA / "meetings" / f"tg-{time.strftime('%Y%m%d-%H%M%S')}{suffix}"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+    return p
+
+
 def broadcast(title, body):
     for c in chats():
         send(c, f"🔔 {title}\n{body[:1500]}")
@@ -122,6 +152,19 @@ def handle_update(u):
         else:
             send(chat, "Ei bot private. Age /pair <code> dao (DreamOS Settings e ache).")
         return
+    long_audio = msg.get("audio") or (msg.get("voice") and int(msg["voice"].get("duration", 0)) > int(db.get_setting("tg_meeting_secs", "90") or 90))
+    if long_audio:                                   # a recorded call / meeting -> notes + tasks
+        a = msg.get("audio") or msg["voice"]
+        try:
+            p = _download(a["file_id"], ".ogg" if msg.get("voice") else os.path.splitext(a.get("file_name") or "a.mp3")[1] or ".mp3")
+        except Exception as e:
+            send(chat, f"Audio namate parini: {type(e).__name__}")
+            return
+        run = agent.start(int(db.get_setting("telegram_ws", "1") or 1), f"meeting {p}", ("meeting", str(p)), user="telegram")
+        send(chat, "📝 Lomba recording — meeting notes, decision ar kaj-er list banachhi…")
+        threading.Thread(target=_watch_run, args=(run.id, chat), daemon=True).start()
+        return
+    was_voice = bool(msg.get("voice"))
     if msg.get("voice"):
         text = _voice_text(msg["voice"]) or ""
         if not text:
@@ -153,6 +196,8 @@ def handle_update(u):
         threading.Thread(target=_watch_run, args=(res["run_id"], chat), daemon=True).start()
     else:
         send(chat, str(res.get("reply") or res.get("detail") or "…"))
+        if was_voice and db.get_setting("tg_voice_reply", "1") == "1":
+            threading.Thread(target=send_voice, args=(chat, res.get("speak") or res.get("reply") or ""), daemon=True).start()
 
 
 def _voice_text(v):

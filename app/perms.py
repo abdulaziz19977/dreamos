@@ -18,6 +18,7 @@ SCOPES = {
     "desktop.control":  {"label": "Tomar SCREEN dekhe mouse/keyboard chalano (screenshot AI te jay)", "risk": "high"},
     "deploy.staging":   {"label": "STAGING server e deploy (test site)", "risk": "high"},
     "deploy.production": {"label": "PRODUCTION (live site) e deploy", "risk": "high", "once_only": True},
+    "message.send":     {"label": "CUSTOMER/CLIENT-KE message PATHANO (ei ekta message, tumi text dekhe approve korle)", "risk": "high", "once_only": True},
     "ads.draft":        {"label": "Meta e DRAFT/PAUSED ad banano (publish na)", "risk": "high"},
 }
 SESSION_SECS = 12 * 3600

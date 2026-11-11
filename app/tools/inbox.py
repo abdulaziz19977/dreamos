@@ -6,6 +6,7 @@
  bookings       upcoming Cal.com bookings (read-only; no AI, no data leaves your PC except the Cal.com call itself).
 Written against the public Chatwoot / Cal.com API docs; check with a real account (a test inbox first)."""
 import datetime as dt
+import re
 import json
 import httpx
 from .. import db, vault, privacy
@@ -101,6 +102,32 @@ def inbox(ctx, llm):
         _DRAFTS[(ctx.ws_id, int(cid))] = draft
         out.append(f"\n━━ #{cid} {name or '(naam nai)'} ━━\n{draft}\n→ Team-er chat-e private note hishebe rakhte: `inbox note {cid}`")
     return "\n".join(out)
+
+
+def send(ctx, conv_id):
+    """Send the drafted reply to the customer (any Chatwoot channel, e.g. WhatsApp Business) — only after Noman approves THIS text."""
+    row = _row(ctx.ws_id, "chatwoot")
+    draft = _DRAFTS.get((ctx.ws_id, int(conv_id)))
+    if not row:
+        return "Chatwoot connector nai."
+    if not draft:
+        return f"#{conv_id} er draft nai. Age `inbox` chalao."
+    m = re.search(r"Draft reply:\s*(.+?)(?:\n(?:Escalate|Missing info):|$)", draft, re.S)
+    body = (m.group(1) if m else draft).strip()
+    if "[CONFIRM" in body or re.search(r"\[(PHONE|EMAIL|CUSTOMER|ID|NUMBER)-\d+\]", body):
+        return "Draft-e [CONFIRM]/placeholder ache — pathabo na. Chatwoot-e nije thik kore pathao."
+    sec = json.loads(vault.dec(row["secret_json"]) or "{}")
+    acc = str(sec.get("account_id", "")).strip()
+    if not acc.isdigit():
+        return "Chatwoot connector-e account_id nai."
+    if not ctx.need("message.send", f"chatwoot reply #{conv_id}", f"Customer-ke (chat #{conv_id}) EI message pathabo:\n\n{body[:700]}"):
+        return "DENIED — pathai ni."
+    try:
+        _req(row, "POST", f"/api/v1/accounts/{acc}/conversations/{int(conv_id)}/messages", body={"content": body, "message_type": "outgoing", "private": False})
+    except Exception as e:
+        return f"❌ Chatwoot: {e}"
+    _DRAFTS.pop((ctx.ws_id, int(conv_id)), None)
+    return f"✅ #{conv_id} e reply pathano holo (tumi approve korechho)."
 
 
 def note(ctx, conv_id):

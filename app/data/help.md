@@ -31,6 +31,14 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - Don protidin rat-e diner kotha guchiye mone rakhe (decision, tottho, follow-up); porer din hello-te "Kal bolechhile…" bole
 - `kal ki kotha holo`, `shoptaher summary`
 
+## 0e. Phone, WhatsApp, meeting
+- Telegram-e voice message dao → Don kaj kore ar **voice-e uttor** dey (setting tg_voice_reply); 90 second-er beshi voice ba audio file = meeting notes
+- `whatsapp <number ba client>: <ki bolte chao>` → ready message + "WhatsApp-e kholo" button (tomar WhatsApp-e lekha boshe thake, Send tumi chapo); client-er phone: `client add: Rahim | phone: 017…`
+- `inbox send <id>` → Chatwoot-e (WhatsApp Business shoho) draft reply PATHAY, tobe tumi oi text dekhe approve korle tobei; [CONFIRM]/placeholder thakle pathay na
+- 📝 button: meeting/call record (abar chaple shesh) → transcript, summary, decision, tomar kaj gulo task-e (tarikh shoho), onner kaj alada, follow-up message draft; notes project-er meetings/ folder-e
+- `meeting <audio file>` — ager recording theke-o
+- 🔔 notification tik dile kaj-er reminder computer-er notification-e ashe; DreamOS app hishebe install kora jay (browser address bar-e install icon)
+
 ## 0b. Kaj (task) — tarikh ar din onujayi
 - `task: kal bikal 4tay Rahim-er sathe meeting` ba "15 tarikh invoice pathate hobe, save kore rakho" — aj, kal, porshu, shombar…robibar, "agami shukrobar", "15 tarikh", "20 Nov", "3 din por", sokal/dupur/bikal/sondha/rat bujhe
 - Mic-e Banglay bolleo hoy: "কাল বিকাল সাড়ে চারটায় রহিমের সাথে মিটিং সেভ করে রাখো", "আজকে কী কী কাজ আছে", "তিন নম্বর কাজ শেষ"

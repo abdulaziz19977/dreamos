@@ -211,6 +211,15 @@ def detect(text):
     mmd = re.match(r"^\s*models?\s*$", text, re.I) or re.match(r"^\s*models?\s+((?:claude|openai|gemini|gemini_fast|local|strong|cloud:[\w\-]+)(?:\s+\S+)?)\s*$", text, re.I)
     if mmd:
         return ("model", (mmd.group(1) if mmd.groups() else "") or "")
+    mmt = re.match(r"^\s*(?:meeting|meeting notes|call notes)\s*[:\-]?\s+(.+\.(?:mp3|m4a|wav|ogg|oga|opus|webm|mp4|aac|flac|mkv|mov))\s*$", text, re.I)
+    if mmt:
+        return ("meeting", mmt.group(1).strip().strip("\"'"))
+    mwa = re.match(r"^\s*(?:whatsapp|wa|hoatsapp)\s+(.+?)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mwa:
+        return ("whatsapp", mwa.group(1).strip(), mwa.group(2).strip())
+    mis = re.match(r"^\s*inbox send\s+#?(\d+)\s*$", text, re.I)
+    if mis:
+        return ("inbox_send", mis.group(1))
     mve = re.match(r"^\s*(reel|reel banao|video edit|video subtitle|subtitle|video cut|silence cut)\s*[:\-]?\s+(.+\.(?:mp4|mov|mkv|webm|avi|m4v))\s*[\"']?\s*$", text, re.I)
     if mve:
         w = mve.group(1).lower()
@@ -773,6 +782,13 @@ def dispatch(run, intent):
             from . import quality
             res = quality.command(intent[1])
         elif k == "deep": res = flow_deep(run, intent[1])
+        elif k == "meeting":
+            from . import meeting
+            res = meeting.run(run, intent[1], llm)
+        elif k == "whatsapp":
+            from .tools import whatsapp
+            res = whatsapp.draft(run, intent[1], intent[2], llm)
+        elif k == "inbox_send": res = inbox.send(run, intent[1])
         elif k == "videoedit":
             from .tools import videoedit
             res = videoedit.run(run, intent[1], intent[2], llm)
@@ -872,7 +888,7 @@ def _plan_and_run(run, task):
 
 def plan_needed(run, intent):
     mode = db.get_setting("plan_mode", "auto")
-    if run.unattended or mode == "off" or intent[0] == "goal" or intent[0].startswith(("task_", "routine", "eval_", "recall", "videoedit")):   # goals carry their own approval
+    if run.unattended or mode == "off" or intent[0] == "goal" or intent[0].startswith(("task_", "routine", "eval_", "recall", "videoedit", "meeting", "whatsapp", "inbox_send")):   # goals carry their own approval
         return False
     return mode == "always" and intent[0] not in ("sk_list", "sk_show", "bp_list", "bp_show", "lessons", "deploy_list", "seo_changes", "brief") \
         or intent[0] in brain.PLAN_FOR
