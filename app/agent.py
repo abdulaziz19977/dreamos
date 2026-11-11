@@ -173,6 +173,12 @@ def detect(text):
     mapi = re.match(r"^\s*(?:public api|free api|api khujo|api)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mapi:
         return ("apis", mapi.group(1).strip())
+    from . import team as _team, improve as _imp
+    from .tools import mobile as _mob
+    for _d in (_team.detect, _imp.detect, _mob.detect):
+        _i = _d(text)
+        if _i:
+            return _i
     mbd = re.match(r"^\s*(?:build|banao|website banao|site banao|toiri koro)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mbd:
         return ("build", mbd.group(1).strip())
@@ -782,6 +788,16 @@ def dispatch(run, intent):
             from . import quality
             res = quality.command(intent[1])
         elif k == "deep": res = flow_deep(run, intent[1])
+        elif k.startswith("team_"):
+            from . import team
+            res = (team.run(run, intent[1], llm) if k == "team_run" else team.listing(run.ws_id) if k == "team_list"
+                   else team.weekly_report(run.ws_id) if k == "team_report" else team.ask(run, intent[1], intent[2], llm))
+        elif k.startswith("improve_"):
+            from . import improve
+            res = (improve.propose(llm) if k == "improve_run" else improve.listing() if k == "improve_list" else improve.decide(intent[1], k == "improve_ok"))
+        elif k.startswith("app_"):
+            from .tools import mobile
+            res = (mobile.setup_status()[0] if k == "app_setup" else mobile.build_apk(run, intent[1]) if k == "app_build" else mobile.new_app(run, intent[1], llm))
         elif k == "meeting":
             from . import meeting
             res = meeting.run(run, intent[1], llm)
@@ -888,7 +904,7 @@ def _plan_and_run(run, task):
 
 def plan_needed(run, intent):
     mode = db.get_setting("plan_mode", "auto")
-    if run.unattended or mode == "off" or intent[0] == "goal" or intent[0].startswith(("task_", "routine", "eval_", "recall", "videoedit", "meeting", "whatsapp", "inbox_send")):   # goals carry their own approval
+    if run.unattended or mode == "off" or intent[0] == "goal" or intent[0].startswith(("task_", "routine", "eval_", "recall", "videoedit", "meeting", "whatsapp", "inbox_send", "team_", "improve_", "app_")):   # goals carry their own approval
         return False
     return mode == "always" and intent[0] not in ("sk_list", "sk_show", "bp_list", "bp_show", "lessons", "deploy_list", "seo_changes", "brief") \
         or intent[0] in brain.PLAN_FOR

@@ -19,6 +19,8 @@ TEMPLATES = {
             "jobs": [("SEO plan {site}", "seo plan {site}", "weekly mon 10:00")], "needs_site": True},
     "money": {"label": "Taka-poisha", "desc": "proti shombar 11:00 unpaid invoice ar client-er obostha",
               "jobs": [("Invoice check", "invoices", "weekly mon 11:00"), ("Client check", "clients", "weekly mon 11:05")]},
+    "weekly": {"label": "Shoptaher hishab", "desc": "robibar 20:00 team report (ke ki korlo, task, quality, khoroch); 20:30 bhul theke notun rule proposal",
+               "jobs": [("Team report", "team report", "weekly sun 20:00"), ("Improve", "improve", "weekly sun 20:30")]},
     "youtube": {"label": "YouTube weekly", "desc": "proti shukrobar 20:00 channel stats",
                 "jobs": [("YouTube stats", "youtube", "weekly fri 20:00")]},
 }

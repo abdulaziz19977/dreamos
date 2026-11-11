@@ -39,6 +39,13 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `meeting <audio file>` — ager recording theke-o
 - 🔔 notification tik dile kaj-er reminder computer-er notification-e ashe; DreamOS app hishebe install kora jay (browser address bar-e install icon)
 
+## 0f. Agent team, nijeke thik kora, mobile app
+- `team: <boro lokkho>` — Don kaj bhag kore dey Dev (Rafi), SEO (Sadia), Ads (Tanvir), Content (Mim), Support (Nadia), Research (Arif)-ke; tumi OK dile ekshathe kaj kore, ekjon-er result arekjon-er kaje lage, shesh-e ekta team report
+- `ask seo: ...` (ba dev, ads, content, support, research) — ekjon specialist-ke shoja proshno; `team` — team ar shesh kaj; `team report` — shoptaher hishab
+- `improve` — 👎, fail kora kaj, durbol eval dekhe notun rule PROPOSE kore; `improve ok 2` dile tobei rule hoy, `improve no 2`, `improve list`
+- `routine on weekly` — robibar rat-e team report + improve nijei
+- `app setup` — Flutter / Android ready kina, na thakle steps; `app new: <ki app>` — notun Flutter app (screen + test); `app build <folder>` — test pass hole Android APK (⬇); iPhone-er jonno Mac lage
+
 ## 0b. Kaj (task) — tarikh ar din onujayi
 - `task: kal bikal 4tay Rahim-er sathe meeting` ba "15 tarikh invoice pathate hobe, save kore rakho" — aj, kal, porshu, shombar…robibar, "agami shukrobar", "15 tarikh", "20 Nov", "3 din por", sokal/dupur/bikal/sondha/rat bujhe
 - Mic-e Banglay bolleo hoy: "কাল বিকাল সাড়ে চারটায় রহিমের সাথে মিটিং সেভ করে রাখো", "আজকে কী কী কাজ আছে", "তিন নম্বর কাজ শেষ"

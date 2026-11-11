@@ -24,6 +24,7 @@ woo {}                                ShopNow BD sales/orders report
 gmail {}                              read unread Gmail and draft replies (never sends)
 calendar {}                           Google Calendar next 7 days
 canva {brief}                         make a new Canva design (right size) + design text plan
+team {goal}                           a big multi-part goal for the agent team (dev, seo, ads, content, support, research) managed by Don
 build {brief}                         build a website / app / plugin as real files in the project folder (asks where the first time)
 sitecheck {target}                    check a built website (folder or URL): broken links, mobile view, console errors, screenshots
 deep {question}                       an important question that needs the best-quality answer (strong model plans + reviews)
@@ -114,6 +115,8 @@ def to_intent(action, a, text=""):
         return (action,)
     if action == "canva" and g("brief", text):
         return ("canva", g("brief", text))
+    if action == "team" and g("goal", text):
+        return ("team_run", g("goal", text))
     if action == "build" and g("brief", text):
         return ("build", g("brief", text))
     if action == "sitecheck":
