@@ -16,6 +16,7 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 
 ## 0b. Kaj (task) — tarikh ar din onujayi
 - `task: kal bikal 4tay Rahim-er sathe meeting` ba "15 tarikh invoice pathate hobe, save kore rakho" — aj, kal, porshu, shombar…robibar, "agami shukrobar", "15 tarikh", "20 Nov", "3 din por", sokal/dupur/bikal/sondha/rat bujhe
+- Mic-e Banglay bolleo hoy: "কাল বিকাল সাড়ে চারটায় রহিমের সাথে মিটিং সেভ করে রাখো", "আজকে কী কী কাজ আছে", "তিন নম্বর কাজ শেষ"
 - Repeat: "protidin sokal 9tay…", "proti shukrobar…", "protimash 5 tarikh…"
 - `aj ki kaj`, `kal ki kaj`, `shukrobar ki kaj`, `15 tarikh e ki kaj`, `ei shoptaher kaj`, `tasks`
 - `task done 3`, `task delete 3`, `task move 3 shukrobar 4tay`; bam panel-e "Aj" list-e tik diye shesh

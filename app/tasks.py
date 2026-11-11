@@ -231,8 +231,57 @@ def clean_title(rest):
     return t[:1].upper() + t[1:] if t else ""
 
 
+# ---------------- spoken Bangla (voice) -> the words the parser knows ----------------
+_B = r"(?<![\u0980-\u09FF])"          # Bangla-safe word edges (\b breaks inside Bangla words)
+_E = r"(?![\u0980-\u09FF])"
+NUM_BN = {"এক": 1, "দুই": 2, "দু": 2, "তিন": 3, "চার": 4, "পাঁচ": 5, "ছয়": 6, "ছয়": 6, "সাত": 7, "আট": 8, "নয়": 9, "নয়": 9, "দশ": 10,
+          "এগারো": 11, "এগার": 11, "বারো": 12, "বার": 12}
+NUM_EN = {"ek": 1, "dui": 2, "du": 2, "tin": 3, "char": 4, "panch": 5, "pach": 5, "chhoy": 6, "choy": 6, "soy": 6, "sat": 7, "saat": 7, "at": 8, "aat": 8,
+          "noy": 9, "dosh": 10, "egaro": 11, "baro": 12}
+WORDS_BN = [  # longest first
+    (r"সেভ করে রাখো|সেভ করে রাখ|সেভ করে রেখো|সেভ করো|সেভ কর|সেভ রাখো", "save kore rakho"), (r"মনে করিয়ে দিও|মনে করিয়ে দিবে|মনে করিয়ে দেবে|মনে করিয়ে দিবা|মনে করাবে|রিমাইন্ড করো", "mone koriye dio"),
+    (r"লিখে রাখো|নোট করো", "likhe rakho"), (r"অ্যাড করে রাখো|অ্যাড করো|এড করো|যোগ করো|রেখে দাও|রাখো|রেখো", "add koro"), (r"হয়ে গেছে|হয়ে গেছে|শেষ হয়েছে|শেষ", "done"), (r"মুছে দাও|মুছে ফেলো|ডিলিট করো|ডিলিট", "delete"),
+    (r"টাস্ক|টাক্স", "task"), (r"কাজের লিস্ট|কাজের তালিকা", "kaj list"), (r"কাজগুলো|কাজগুলা|কাজ", "kaj"), (r"কী কী|কি কি", "ki ki"), (r"কী|কি", "ki"), (r"আছে", "ache"),
+    (r"নম্বর|নাম্বার", "number"), (r"এই সপ্তাহের|এই সপ্তাহে", "ei shoptaher"), (r"আগামী সপ্তাহে|আগামী সপ্তাহ", "next week"),
+    (r"আজকের|আজকে|আজ", "aj"), (r"আগামীকাল|কালকের|কালকে|কাল", "kal"), (r"পরশু", "porshu"), (r"প্রতিদিন|রোজ", "protidin"), (r"প্রতি মাসে|প্রতিমাসে", "protimash"),
+    (r"প্রতি", "proti"), (r"আগামী", "agami"), (r"তারিখে|তারিখ", "tarikh"), (r"দিন পর|দিন পরে", "din por"),
+    (r"ভোরে|ভোর|সকালে|সকাল", "sokal"), (r"দুপুরে|দুপুর", "dupur"), (r"বিকালে|বিকেলে|বিকাল|বিকেল", "bikal"), (r"সন্ধ্যায়|সন্ধ্যায়|সন্ধ্যা", "sondha"), (r"রাতে|রাত", "rat"),
+    (r"সোমবারে|সোমবার", "shombar"), (r"মঙ্গলবারে|মঙ্গলবার", "mongolbar"), (r"বুধবারে|বুধবার", "budhbar"), (r"বৃহস্পতিবারে|বৃহস্পতিবার", "brihoshpotibar"),
+    (r"শুক্রবারে|শুক্রবার", "shukrobar"), (r"শনিবারে|শনিবার", "shonibar"), (r"রবিবারে|রবিবার", "robibar"),
+    (r"জানুয়ারি|জানুয়ারি", "jan"), (r"ফেব্রুয়ারি|ফেব্রুয়ারি", "feb"), (r"মার্চ", "mar"), (r"এপ্রিল", "apr"), (r"মে", "may"), (r"জুন", "jun"), (r"জুলাই", "jul"),
+    (r"আগস্ট|আগষ্ট", "aug"), (r"সেপ্টেম্বর", "sep"), (r"অক্টোবর", "oct"), (r"নভেম্বর", "nov"), (r"ডিসেম্বর", "dec"),
+]
+
+
+def normalize(text):
+    """'কাল বিকাল সাড়ে চারটায় রহিমের সাথে মিটিং সেভ করে রাখো' -> 'kal bikal 4:30 রহিমের সাথে মিটিং save kore rakho'."""
+    t = text.translate(BN_DIGITS)
+    nb = "|".join(sorted(NUM_BN, key=len, reverse=True))
+    def bn_time(m):
+        h = NUM_BN[m.group(2)]
+        add = {"সাড়ে": 30, "সাড়ে": 30, "সোয়া": 15, "সোয়া": 15, "পৌনে": -15}.get(m.group(1) or "", 0)
+        if add < 0:
+            h, mm = (h - 1) or 12, 45
+        else:
+            mm = add
+        return f" {h}:{mm:02d} "
+    t = re.sub(rf"{_B}(সাড়ে|সাড়ে|সোয়া|সোয়া|পৌনে)?\s*({nb})\s*টা(?:য়|য়|র|ই)?{_E}", bn_time, t)
+    t = re.sub(rf"{_B}({nb})\s*(নম্বর|নাম্বার){_E}", lambda m: f" {NUM_BN[m.group(1)]} number ", t)
+    t = re.sub(rf"{_B}({nb}){_E}(?=\s*(দিন|সপ্তাহ|তারিখ))", lambda m: str(NUM_BN[m.group(1)]), t)
+    ne = "|".join(sorted(NUM_EN, key=len, reverse=True))
+    def en_time(m):
+        h = NUM_EN[m.group(2).lower()]
+        add = {"sare": 30, "saare": 30, "soa": 15, "shoa": 15, "poune": -15, "pone": -15}.get((m.group(1) or "").lower(), 0)
+        return f" {(h - 1) or 12}:45 " if add < 0 else f" {h}:{add:02d} "
+    t = re.sub(rf"\b(sare|saare|soa|shoa|poune|pone)?\s*\b({ne})\s*(?:ta|tay|tai|tar)\b", en_time, t, flags=re.I)
+    for rx, rep in WORDS_BN:
+        t = re.sub(rf"{_B}(?:{rx}){_E}", f" {rep} ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
 # ---------------- storage ----------------
 def add(ws_id, text, today=None):
+    text = normalize(text)
     date, tm, rep, rest = parse_when(text, today)
     title = clean_title(rest) or clean_title(text) or text.strip()
     tid = db.x("INSERT INTO tasks(ws_id,title,due_date,due_time,repeat,created) VALUES(?,?,?,?,?,?)",
@@ -382,10 +431,10 @@ LIST_RX = re.compile(r"^\s*(?:(?:aj|ajke|ajker|today|kal|kalke|kalker|tomorrow|p
 
 
 def detect(text):
-    t = text.strip()
+    t = normalize(text.strip())
     low = t.lower()
     m = re.match(r"^\s*(?:task|kaj)\s+(done|shesh|complete|hoye geche|delete|remove|muche dao|undo)\s+#?(\d+)\s*$", low) or \
-        re.match(r"^\s*#?(\d+)\s+(done|shesh|hoye geche|complete)\s*$", low)
+        re.match(r"^\s*(?:task|kaj)?\s*#?(\d+)\s*(?:number|no\.?)?\s*(?:kaj|task)?\s*(?:ta|ti)?\s*(done|shesh|hoye geche|complete|delete)\s*(?:koro|kore dao|dao)?\s*$", low)
     if m:
         g = m.groups()
         verb, num = (g[0], g[1]) if not g[0].isdigit() else (g[1], g[0])
@@ -398,6 +447,10 @@ def detect(text):
         return ("task_add", m.group(1).strip())
     if re.search(r"\b(save kore rakho|save koro|mone koriye dio|mone koriye diyo|remind koro|reminder dao|task e rakho|task hishebe rakho|kaj ta rakho|likhe rakho)\s*[.!]?\s*$", low):
         return ("task_add", t)
+    if re.search(r"\b(add koro|add kore dao|add kore rakho|jog koro|rekhe dao|rakho|rekho)\s*[.!]?\s*$", low):
+        d, tm, _, _ = parse_when(t)
+        if d or tm:
+            return ("task_add", t)
     if re.match(r"^\s*(?:aj|ajke)?\s*(?:ki ki |ki )?kaj (?:ki )?(?:ki )?ache\s*\??\s*$", low):
         return ("task_day", now().date().isoformat())
     if LIST_RX.match(t) and len(t) < 80 and not re.search(r"korte (paro|paren|pare)|can you|ki ki paro", low):

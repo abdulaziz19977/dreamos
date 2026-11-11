@@ -105,3 +105,20 @@ def test_banglish_spoken_in_bangla_script(monkeypatch):
     db.set_setting("tts_banglish", "0")
     assert voice.to_bangla_script("Aj tomar duita kaj ache, prothomta client meeting.", 1).startswith("Aj")
     db.set_setting("tts_banglish", "1")
+
+
+def test_voice_bangla_script_sentences():
+    ws = db.x("INSERT INTO workspaces(name,created) VALUES('Voice WS',0)")
+    D = tasks.detect
+    i = D("কাল বিকাল সাড়ে চারটায় রহিমের সাথে মিটিং সেভ করে রাখো")
+    assert i[0] == "task_add"
+    t = tasks.add(ws, i[1])
+    assert t["title"] == "রহিমের সাথে মিটিং" and t["due_time"] == "16:30"
+    t = tasks.add(ws, D("১৫ তারিখে ক্লায়েন্টের ইনভয়েস পাঠাতে হবে, মনে করিয়ে দিও")[1])
+    assert t["due_date"].endswith("-15") and "ইনভয়েস" in t["title"]
+    assert tasks.add(ws, "প্রতিদিন সকাল নয়টায় ইমেইল চেক")["repeat"] == "daily"
+    assert D("শুক্রবার দুপুর দুইটায় জুমা রেখে দাও")[0] == "task_add"
+    assert D("আজকে কী কী কাজ আছে")[0] == "task_day" and D("কালকে কী কাজ আছে")[0] == "task_day" and D("এই সপ্তাহের কাজ") == ("task_week",)
+    assert D("তিন নম্বর কাজ শেষ") == ("task_done", 3) and D("টাস্ক ডিলিট ৪") == ("task_del", 4)
+    assert tasks.normalize("kal sare char tay Karim meeting") == "kal 4:30 Karim meeting"
+    assert tasks.normalize("পৌনে পাঁচটায়") == "4:45" and D("আমি ভালো আছি") is None and D("বিকালে কি করবা") is None
