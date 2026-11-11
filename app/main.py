@@ -32,7 +32,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models")
 
 
 def hash_tok(t):
@@ -137,26 +137,122 @@ def state(request: Request, ws: int = 1):
     }
 
 
+PROJECT_FIELDS = ("name", "kind", "client", "folder", "notes", "brand_voice", "rules", "monthly_budget", "archived")
+
+
+def _project_vals(d, old=None):
+    old = old or {}
+    v = {k: d.get(k, old.get(k)) for k in PROJECT_FIELDS}
+    v["name"] = str(v["name"] or "").strip()[:80]
+    if not v["name"]:
+        raise HTTPException(400, "project-er naam dao")
+    v["kind"] = "client" if v["kind"] == "client" else "own"
+    for k in ("client", "folder", "notes", "brand_voice", "rules"):
+        v[k] = str(v[k] or "").strip()[:4000]
+    if v["folder"]:
+        f = Path(v["folder"]).expanduser()
+        if not f.is_absolute():
+            raise HTTPException(400, "folder-er puro path dao (e.g. /home/noman/Projects/x ba D:\\Work\\x)")
+        v["folder"] = str(f)
+    try:
+        v["monthly_budget"] = float(v["monthly_budget"] if v["monthly_budget"] not in (None, "") else 15)
+    except ValueError:
+        v["monthly_budget"] = 15.0
+    v["archived"] = 1 if v["archived"] in (1, "1", True, "true") else 0
+    return v
+
+
 @app.post("/api/workspace")
 async def add_workspace(req: Request):
-    d = await req.json()
-    name = d.get("name", "").strip()
-    if not name:
-        raise HTTPException(400, "name required")
+    v = _project_vals(await req.json())
     try:
-        i = db.x("INSERT INTO workspaces(name,brand_voice,rules,monthly_budget,created) VALUES(?,?,?,?,?)",
-                 (name, d.get("brand_voice", ""), d.get("rules", ""), float(d.get("monthly_budget", 15)), time.time()))
+        i = db.x("INSERT INTO workspaces(name,kind,client,folder,notes,brand_voice,rules,monthly_budget,archived,created) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                 (v["name"], v["kind"], v["client"], v["folder"], v["notes"], v["brand_voice"], v["rules"], v["monthly_budget"], v["archived"], time.time()))
     except Exception:
-        raise HTTPException(400, "workspace already exists")
+        raise HTTPException(400, "ei naame project already ache")
     return {"id": i}
 
 
 @app.post("/api/workspace/{ws_id}")
 async def update_workspace(ws_id: int, req: Request):
-    d = await req.json()
-    db.x("UPDATE workspaces SET brand_voice=?, rules=?, monthly_budget=? WHERE id=?",
-         (d.get("brand_voice", ""), d.get("rules", ""), float(d.get("monthly_budget", 15)), ws_id))
+    old = db.q("SELECT * FROM workspaces WHERE id=?", (ws_id,), one=True)
+    if not old:
+        raise HTTPException(404)
+    v = _project_vals(await req.json(), old)
+    if v["archived"] and not db.q("SELECT 1 FROM workspaces WHERE archived=0 AND id!=?", (ws_id,), one=True):
+        raise HTTPException(400, "shesh active project archive kora jabe na")
+    try:
+        db.x("UPDATE workspaces SET name=?,kind=?,client=?,folder=?,notes=?,brand_voice=?,rules=?,monthly_budget=?,archived=? WHERE id=?",
+             (v["name"], v["kind"], v["client"], v["folder"], v["notes"], v["brand_voice"], v["rules"], v["monthly_budget"], v["archived"], ws_id))
+    except Exception:
+        raise HTTPException(400, "ei naame project already ache")
     return {"ok": True}
+
+
+@app.get("/api/models/targets")
+def models_targets(ws: int = 1):
+    from . import models
+    return {"targets": models.targets(ws)}
+
+
+@app.get("/api/models/list")
+def models_list(target: str, ws: int = 1, fresh: int = 0):
+    from . import models
+    ms, err = models.list_models(target, ws, bool(fresh))
+    return {"models": ms, "error": err}
+
+
+@app.post("/api/models/set")
+async def models_set(req: Request):
+    from . import models
+    d = await req.json()
+    try:
+        models.set_model(str(d.get("target", "")), str(d.get("model", "")))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+def _dl_roots(user):
+    roots = [db.DATA.resolve()]
+    for w in db.q("SELECT id, folder FROM workspaces WHERE folder!=''"):
+        if ws_allowed(user, w["id"]):
+            try:
+                roots.append(Path(w["folder"]).expanduser().resolve())
+            except Exception:
+                pass
+    return roots
+
+
+@app.get("/api/dl")
+def download(request: Request, path: str):
+    """Download a file DreamOS made (folders come as a .zip). Only inside DreamOS data or your projects' folders."""
+    import zipfile
+    try:
+        p = Path(path).expanduser().resolve()
+    except Exception:
+        raise HTTPException(400)
+    if not any(p == r or r in p.parents for r in _dl_roots(request.state.user)):
+        raise HTTPException(403, "ei jayga theke download kora jabe na")
+    if p.name in ("dreamos.db", ".token") or p.suffix in (".db", ".key") or re.search(r"(^|/)\.env", str(p)):
+        raise HTTPException(403, "secret file")
+    if p.is_file():
+        return FileResponse(p, filename=p.name)
+    if not p.is_dir():
+        raise HTTPException(404)
+    out = db.DATA / "exports" / f"{p.name}-{int(time.time())}.zip"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    total = 0
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in p.rglob("*"):
+            rel = f.relative_to(p)
+            if not f.is_file() or set(rel.parts) & {".git", "node_modules", "vendor", "__pycache__"} or f.name.startswith(".env"):
+                continue
+            total += f.stat().st_size
+            if total > 300_000_000:
+                break
+            z.write(f, Path(p.name) / rel)
+    return FileResponse(out, filename=out.name)
 
 
 def _say(ws_id, reply, model, task, why, cost=0, **extra):
@@ -237,7 +333,8 @@ def _prepare(d, user):
     provider, why = router.choose("research" if imgs else task, ws_id, need_vision=bool(imgs))
     mems = relevant_memories(ws_id, text)
     from . import profile
-    system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}. Active workspace: {ws['name']}.\n" + profile.prompt_block(2500) +
+    from . import projects
+    system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}.\n" + projects.prompt_block(ws) + profile.prompt_block(2500) +
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
               "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use. "
               "Short question -> short direct answer.\n")

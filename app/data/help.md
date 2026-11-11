@@ -9,6 +9,23 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - Voice: mic e bolo, ami pore shonai
 - `mone rakho: ...` — kichu mone rakhte
 
+## 1a. Project (nijer ar client-er)
+- Upore dropdown theke project bodlao; "＋ Notun project" diye client project khulo (naam, client, folder, notes, brand voice, rules, budget)
+- Protita project-er alada chat, memory, key, budget; client project-e DreamOS shudhu oi client-er kaj kore, onno client-er data mishay na
+- Purono project "Archive" korle list theke lukay, data thake
+- 🗂 button: ei project-er settings
+
+## 1c. Website / software banano (file hishebe, chat-e code na)
+- `build: <ki banabo>` ba shadharon bhashay "ekta website banao ..." — prothom bar jigesh kore kon drive/folder-e rakhbo
+- Tarpor `<drive>/DreamLance-Projects/<project>/<kaj>/` e shajano folder: README, docs/brief, assets/css, assets/js, assets/images, tests
+- Banano shesh hole test, chokhe-dekha check (desktop + mobile screenshot, broken link, console error), ar puro folder zip download
+- `site check <folder ba https://...>` — je kono site check
+- DreamOS je file banay (launch pack, report, screenshot, project) shob-er pashe ⬇ download button
+
+## 1d. Model bodlano
+- Control center > Models (ba bam-er "Core circuits"-e click): protita API-r shob model live list, bechhe "Use"
+- Chat/Telegram: `model` (ekhon kon model), `models gemini` (ki ki ache), `model gemini gemini-3.6-flash` (bodlao)
+
 ## 1b. Saver brain (kom khoroche Opus/Fable-er moto kaj)
 - Claude key + ekta cheap cloud model (DeepSeek / Qwen / Kimi / Groq / Gemini Flash) thakle nijei chalu hoy
 - Daami model (Opus / Fable) shudhu PLAN ar REVIEW kore; lomba lekha cheap model lekhe, review-er fix boshay

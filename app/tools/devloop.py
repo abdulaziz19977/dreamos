@@ -58,6 +58,15 @@ def detect_test_cmd(folder):
     return ""
 
 
+def _project_view(folder):
+    """Small project: the file tree. Bigger one: the code map (files + classes/functions/routes), so the agent opens the right files."""
+    tree = _tree(folder)
+    if "aro file ache" not in tree:
+        return "Project files:\n" + tree
+    from . import repomap
+    return _tree(folder, 40) + "\n\n" + repomap.build(folder, 6000)
+
+
 def _tree(folder, limit=120):
     out = []
     for p in sorted(Path(folder).rglob("*")):
@@ -138,7 +147,7 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
     if used:
         ctx.log(f"🧠 {len(used)} ta ager lesson kaje lagachhi")
     from .. import profile
-    hist = (profile.prompt_block(600) + f"Task: {instruction}\nTest command: {test_cmd or '(none found — tell the user to give one)'}\nProject files:\n{_tree(p)}\n"
+    hist = (profile.prompt_block(600) + f"Task: {instruction}\nTest command: {test_cmd or '(none found — tell the user to give one)'}\n{_project_view(p)}\n"
             + lessons.render(used) + blueprints.render(instruction) + skills.render(instruction, k=2, budget=3500) + _api_hint(instruction))
     base_llm = llm
     tests_run, last_test, passed, summary = 0, "", False, ""

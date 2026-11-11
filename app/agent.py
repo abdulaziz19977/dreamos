@@ -173,6 +173,19 @@ def detect(text):
     mapi = re.match(r"^\s*(?:public api|free api|api khujo|api)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mapi:
         return ("apis", mapi.group(1).strip())
+    mbd = re.match(r"^\s*(?:build|banao|website banao|site banao|toiri koro)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mbd:
+        return ("build", mbd.group(1).strip())
+    if (re.search(r"\b(website|web ?site|landing page|webpage|wordpress plugin|wp plugin|plugin|theme|web app|software|management system)\b", t)
+            and re.search(r"\b(banao|baniye dao|baniye de|banate hobe|build kor|toiri kor|create kor|make a|build a|create a)\b", t)
+            and not brain.is_question(text) and len(text) < 600):
+        return ("build", text.strip())
+    msc = re.match(r"^\s*(?:site ?check|website check|check site)\s*(.*)$", text, re.I)
+    if msc:
+        return ("sitecheck", msc.group(1).strip())
+    mmd = re.match(r"^\s*models?\s*$", text, re.I) or re.match(r"^\s*models?\s+((?:claude|openai|gemini|gemini_fast|local|strong|cloud:[\w\-]+)(?:\s+\S+)?)\s*$", text, re.I)
+    if mmd:
+        return ("model", (mmd.group(1) if mmd.groups() else "") or "")
     msv = re.match(r"^\s*saver(?:\s+(.*))?\s*$", text, re.I)
     if msv:
         return ("saver", (msv.group(1) or "").strip())
@@ -545,9 +558,11 @@ def flow_newclient(run):
     acct = run.ask_input("Client er Ad Account ID ta dao (Ads Manager e uporer dike, shudhu number).", "e.g. 1234567890").strip()
     plan = None
     try:
-        plan = llm(run.ws_id, "You are an experienced Meta Ads strategist for Bangladesh/Gulf markets. Produce a ready-to-use ad plan: campaign structure, audiences, "
+        from . import quality
+        plan, _qi = quality.smart(run.ws_id, "You are an experienced Meta Ads strategist for Bangladesh/Gulf markets. Produce a ready-to-use ad plan: campaign structure, audiences, "
                    "budget split, 3 creative concepts, 3 full copy variants (headline, primary text, CTA) in the right language for the audience, KPIs, 7-day test plan, "
-                   "and a pre-publish checklist. Soft-sell, value-first. Do not invent claims or results.", json.dumps(b, ensure_ascii=False), "ads")
+                   "and a pre-publish checklist. Soft-sell, value-first. Do not invent claims or results.", json.dumps(b, ensure_ascii=False), "ads", llm=llm,
+                   checklist="Meta ad policy (no personal-attribute questions, no guaranteed results), headline <=40 chars, budget split adds up, 7-day test plan present")
     except Exception as e:
         run.log(f"AI plan fail: {e}")
     plan = plan or FALLBACK_PLAN.format(**b)
@@ -711,6 +726,17 @@ def dispatch(run, intent):
             from . import quality
             res = quality.command(intent[1])
         elif k == "deep": res = flow_deep(run, intent[1])
+        elif k == "build":
+            from . import projects
+            res = projects.build(run, intent[1], llm)
+        elif k == "sitecheck":
+            from . import projects
+            from .tools import sitecheck
+            tgt = intent[1] or ((projects.get(run.ws_id) or {}).get("folder") or "")
+            res = sitecheck.check(tgt) if tgt else "Kon site? `site check <folder ba https://...>`"
+        elif k == "model":
+            from . import models
+            res = models.command(intent[1], run.ws_id)
         elif k == "launch": res = launch.make(run, intent[1], intent[2], llm)
         elif k == "launches": res = launch.listing()
         elif k == "inbox": res = inbox.inbox(run, llm)

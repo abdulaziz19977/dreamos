@@ -61,7 +61,13 @@ def build_ops(cid, c, max_budget):
 
 
 def make(run, brief, llm):
-    out = llm(run.ws_id, COPY_SYS + "\n\n" + skills.render("ads", 2, 3500, ["ads", "ad-creative"]), brief, "ads")
+    sysm = COPY_SYS + "\n\n" + skills.render("ads", 2, 3500, ["ads", "ad-creative"])
+    from .. import quality
+    out, _info = quality.smart(run.ws_id, sysm, brief, "ads", llm=llm,
+                               checklist="Output stays ONE valid JSON object in the same schema; headlines <=30 chars, descriptions <=90; "
+                                         "keywords people really search; no invented claims/prices; fixes must keep it JSON")
+    if not out or not re.search(r"\{.*\}", out, re.S):
+        out = llm(run.ws_id, sysm, brief, "ads")
     if out is None:
         return "AI connect nai. Settings e model dao."
     m = re.search(r"\{.*\}", out, re.S)

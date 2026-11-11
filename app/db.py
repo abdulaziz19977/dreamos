@@ -50,11 +50,11 @@ CREATE TABLE IF NOT EXISTS connectors(
 CREATE TABLE IF NOT EXISTS cmdcount(norm TEXT, ws_id INTEGER, n INTEGER DEFAULT 0, PRIMARY KEY(norm, ws_id));
 """
 
-DEFAULT_WORKSPACES = [
+DEFAULT_WORKSPACES = [      # a fresh install starts with one project; you add your own (and client) projects
     ("DreamLance IT", "Professional, clear, solution-focused. Tech agency voice.", "", 30),
-    ("ShopNow BD", "Friendly Bangla/Banglish, e-commerce, offer-driven.", "", 15),
-    ("Al Masud Academy", "Gulf Arabic teaching brand. Soft-sell, value-first.", "Gulf dialect only (never MSA).", 15),
 ]
+PROJECT_COLS = (("kind", "TEXT DEFAULT 'own'"), ("client", "TEXT DEFAULT ''"), ("folder", "TEXT DEFAULT ''"),
+                ("notes", "TEXT DEFAULT ''"), ("archived", "INTEGER DEFAULT 0"))
 
 
 def init():
@@ -64,6 +64,10 @@ def init():
             c.execute("ALTER TABLE memories ADD COLUMN emb TEXT")  # semantic-recall vector (JSON), filled lazily
         except Exception:
             pass
+        have = {r[1] for r in c.execute("PRAGMA table_info(workspaces)").fetchall()}
+        for col, typ in PROJECT_COLS:          # workspaces are "projects" now (own or client)
+            if col not in have:
+                c.execute(f"ALTER TABLE workspaces ADD COLUMN {col} {typ}")
         if c.execute("SELECT COUNT(*) FROM workspaces").fetchone()[0] == 0:
             for n, v, r, b in DEFAULT_WORKSPACES:
                 c.execute("INSERT INTO workspaces(name,brand_voice,rules,monthly_budget,created) VALUES(?,?,?,?,?)",

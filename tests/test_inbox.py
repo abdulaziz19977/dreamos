@@ -65,8 +65,8 @@ def test_inbox_drafts_masked_and_private_note_only(monkeypatch):
         return "Category: order status\nDraft reply: [CUSTOMER-1] bhai, apnar order check kore bolchi.\nEscalate: no\nMissing info: order number"
     try:
         out = inbox.inbox(Ctx(), llm)
-        p = prompts[0]
-        assert len(prompts) == 1                                   # chat 13: team already answered -> no AI call
+        p = "\n".join(prompts)                                     # draft + self-review calls (saver brain)
+        assert prompts and not any("dhonnobad" in x for x in prompts)  # chat 13: team already answered -> no AI call
         for leak in ("01712345678", "Rahim", "Uddin", "cw-secret"):
             assert leak not in p, leak
         assert "internal note" not in p and "[PHONE-1]" in p and "customer-support" in p.lower() or "Skill" in p

@@ -204,7 +204,7 @@ def make(ctx, target, brief, llm):
     if errs:
         readme += ["", "## Jeta hoy ni"] + [f"- {e}" for e in errs]
     (out / "README.md").write_text("\n".join(readme), encoding="utf-8")
-    head = f"📣 Launch pack ready: {name}\n📁 {out}\n" + "\n".join(f"✅ {fn}" for fn in sorted(files))
+    head = f"📣 Launch pack ready: {name}\n📁 {out}\n" + "\n".join(f"✅ {fn}  [[path:{out / fn}]]" for fn in sorted(files)) + f"\n⬇ Shob ekshathe: [[path:{out}]]"
     if errs:
         head += "\n⚠️ Hoy ni: " + "; ".join(errs)
     head += f"\n\n❓ {len(uniq)} ta [CONFIRM] ache (price, offer, link, proof) — README.md te list ache." if uniq else ""

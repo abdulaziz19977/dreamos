@@ -175,7 +175,10 @@ def report(ctx, name, llm):
         from . import monitor
         rows, err = monitor.ads_insights(ctx.ws_id, c["ad_account"])
         data["meta_ads_7d"] = rows or err
-    text = llm(ctx.ws_id, REPORT_SYS, json.dumps(data, ensure_ascii=False, default=str)[:12000], "write") or json.dumps(data, ensure_ascii=False, indent=1, default=str)
+    from . import quality
+    text, _qi = quality.smart(ctx.ws_id, REPORT_SYS, json.dumps(data, ensure_ascii=False, default=str)[:12000], "write", llm=llm,
+                              checklist="every number comes from the data (no invented figures); clear wins / problems / next steps; client-friendly language")
+    text = text or json.dumps(data, ensure_ascii=False, indent=1, default=str)
     out = db.DATA / "exports"
     out.mkdir(parents=True, exist_ok=True)
     fn = f"report_{re.sub(r'[^a-z0-9]+', '-', c['name'].lower())}_{dt.date.today():%Y%m%d}.md"
