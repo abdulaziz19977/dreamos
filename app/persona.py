@@ -111,6 +111,16 @@ def day_brief(ws_id, lead="", lead_bn=""):
     return text, speak
 
 
+def hello_once(ws_id):
+    """First time DreamOS is opened each day: Don greets by himself. -> (text, speak) or None."""
+    key = f"don_hello_ws{ws_id}"
+    today = tasks.now().date().isoformat()
+    if db.get_setting(key) == today or db.get_setting("don_auto_hello", "1") != "1":
+        return None
+    db.set_setting(key, today)
+    return greet(ws_id)
+
+
 def prompt_block():
     """Persona for the normal AI chat."""
     return (f"Your name is {name()}. You are {owner()}'s personal assistant: talk like a warm, friendly human colleague — natural short sentences, "

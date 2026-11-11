@@ -14,6 +14,11 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - 🎧 hands-free tik dile mic khola thake: "Don, aj ki kaj?" bolei kaj (Google Chrome-e)
 - Kontho: Settings > KONTHO (Pradeep chhele / Nabanita meye, Bangladesh); Banglish uttor-o Bangla horofe pore shonay, tai manusher moto shonay
 
+## 0a. Routine ar din-er review
+- Protidin prothom bar DreamOS khulle Don nijei hello bole (Settings-e bondho kora jay: don_auto_hello)
+- `aj ki holo` — aj ki shesh holo, ki baki, kal ki ache; `baki kal` — baki kaj shob kal-e
+- `routines` — ready routine: morning (brief + calendar + Gmail), evening (rat-er review), inbox, ads, seo (`routine on seo shopnowbd.net`), money, youtube; `routine on morning`, `routine off morning`
+
 ## 0b. Kaj (task) — tarikh ar din onujayi
 - `task: kal bikal 4tay Rahim-er sathe meeting` ba "15 tarikh invoice pathate hobe, save kore rakho" — aj, kal, porshu, shombar…robibar, "agami shukrobar", "15 tarikh", "20 Nov", "3 din por", sokal/dupur/bikal/sondha/rat bujhe
 - Mic-e Banglay bolleo hoy: "কাল বিকাল সাড়ে চারটায় রহিমের সাথে মিটিং সেভ করে রাখো", "আজকে কী কী কাজ আছে", "তিন নম্বর কাজ শেষ"

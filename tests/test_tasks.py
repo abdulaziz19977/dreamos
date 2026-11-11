@@ -122,3 +122,28 @@ def test_voice_bangla_script_sentences():
     assert D("তিন নম্বর কাজ শেষ") == ("task_done", 3) and D("টাস্ক ডিলিট ৪") == ("task_del", 4)
     assert tasks.normalize("kal sare char tay Karim meeting") == "kal 4:30 Karim meeting"
     assert tasks.normalize("পৌনে পাঁচটায়") == "4:45" and D("আমি ভালো আছি") is None and D("বিকালে কি করবা") is None
+
+
+def test_review_carry_routines_and_daily_hello():
+    from app import agent, routines
+    ws = db.x("INSERT INTO workspaces(name,created) VALUES('Review WS',0)")
+    a = tasks.add(ws, "aj 11tay report")
+    b = tasks.add(ws, "aj rat 10tay backup")
+    tasks.set_done(ws, a["id"])
+    out, sp = tasks.handle(ws, ("task_review",))
+    assert "Shesh 1" in out and "Baki 1" in out and "baki kal" in out and "আজ" in sp
+    assert agent.detect("aj ki holo") == ("task_review",) and agent.detect("baki kal") == ("task_carry",)
+    out, _ = tasks.handle(ws, ("task_carry",))
+    assert "1 ta" in out and tasks.get(b["id"])["due_date"] == (tasks.now().date() + dt.timedelta(days=1)).isoformat()
+    assert agent.detect("routines") == ("routines",) and agent.detect("routine on seo shopnowbd.net") == ("routine_on", "seo", "shopnowbd.net")
+    assert "Site-er naam" in routines.turn_on(ws, "seo")
+    assert "chalu" in routines.turn_on(ws, "seo", "shopnowbd.net")
+    rows = db.q("SELECT * FROM workflows WHERE ws_id=?", (ws,))
+    assert rows[0]["command"] == "seo plan shopnowbd.net" and rows[0]["schedule"] == "weekly mon 10:00"
+    assert "chalu" in routines.turn_on(ws, "morning") and len(db.q("SELECT * FROM workflows WHERE ws_id=?", (ws,))) == 4
+    assert "🟢 morning" in routines.listing(ws) and "3 ta job" in routines.turn_off(ws, "morning")
+    assert agent.detect("aj ki holo") and agent.detect("brief") == ("brief",)          # morning/evening jobs resolve
+    db.x("DELETE FROM settings WHERE key=?", (f"don_hello_ws{ws}",))
+    r = c.get(f"/api/don/hello?ws={ws}", headers=A).json()
+    assert r["model"] == "Don" and "Noman" in r["reply"] and r["speak"]
+    assert c.get(f"/api/don/hello?ws={ws}", headers=A).json() == {}                 # only once a day

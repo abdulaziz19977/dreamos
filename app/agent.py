@@ -211,6 +211,10 @@ def detect(text):
     mmd = re.match(r"^\s*models?\s*$", text, re.I) or re.match(r"^\s*models?\s+((?:claude|openai|gemini|gemini_fast|local|strong|cloud:[\w\-]+)(?:\s+\S+)?)\s*$", text, re.I)
     if mmd:
         return ("model", (mmd.group(1) if mmd.groups() else "") or "")
+    from . import routines as _rt
+    rti = _rt.detect(text)
+    if rti:
+        return rti
     msv = re.match(r"^\s*saver(?:\s+(.*))?\s*$", text, re.I)
     if msv:
         return ("saver", (msv.group(1) or "").strip())
@@ -363,6 +367,10 @@ def detect(text):
         return ("woo",)
     if re.search(r"\b(folder|file|desktop|downloads|documents)\b", t) and re.search(r"dekh|list|poro|read|show|ki ki|kholo", t):
         return ("files", t)
+    from . import tasks as _tk
+    tki = _tk.detect(text)          # scheduled jobs ("aj ki holo") and the planner can use task commands too
+    if tki:
+        return tki
     if re.search(r"\b(shell|terminal|command chalao|run command|browse|research|khuje|website e giye|login kore)\b", t):
         return ("plan",)
     return None
@@ -751,6 +759,12 @@ def dispatch(run, intent):
             from . import quality
             res = quality.command(intent[1])
         elif k == "deep": res = flow_deep(run, intent[1])
+        elif k.startswith("task_"):
+            from . import tasks as tk
+            res = tk.handle(run.ws_id, intent)[0]
+        elif k in ("routines", "routine_on", "routine_off"):
+            from . import routines as rt
+            res = rt.listing(run.ws_id) if k == "routines" else rt.turn_on(run.ws_id, intent[1], intent[2]) if k == "routine_on" else rt.turn_off(run.ws_id, intent[1])
         elif k == "build":
             from . import projects
             res = projects.build(run, intent[1], llm)
@@ -835,7 +849,7 @@ def _plan_and_run(run, task):
 
 def plan_needed(run, intent):
     mode = db.get_setting("plan_mode", "auto")
-    if run.unattended or mode == "off" or intent[0] == "goal":       # goals carry their own approval
+    if run.unattended or mode == "off" or intent[0] == "goal" or intent[0].startswith(("task_", "routine")):   # goals carry their own approval
         return False
     return mode == "always" and intent[0] not in ("sk_list", "sk_show", "bp_list", "bp_show", "lessons", "deploy_list", "seo_changes", "brief") \
         or intent[0] in brain.PLAN_FOR

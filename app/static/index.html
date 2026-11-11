@@ -18,6 +18,11 @@ header{position:fixed;top:0;left:0;right:0;display:flex;gap:12px;align-items:cen
 .ws::-webkit-scrollbar{display:none}
 .pill{white-space:nowrap;border:1px solid var(--line);background:var(--glass);color:var(--mut);padding:6px 12px;border-radius:99px;cursor:pointer;backdrop-filter:blur(10px);font-size:12.5px;transition:.2s}
 .pill:hover{color:var(--tx)}
+#who{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--glass);border-radius:99px;padding:3px 10px 3px 3px;backdrop-filter:blur(10px)}
+#who .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#04060d;background:linear-gradient(135deg,var(--c1),var(--c2))}
+#who .nm{font-size:13px;font-weight:600;color:var(--tx);line-height:1.1}
+#who .rl{font-size:10.5px;color:var(--ok);line-height:1.1}
+#who .rl.op{color:var(--warn)}
 #wsSel{background:var(--glass);color:var(--tx);border:1px solid var(--c1);border-radius:99px;padding:6px 12px;font:inherit;font-size:12.5px;max-width:min(320px,48vw);backdrop-filter:blur(10px);box-shadow:0 0 16px rgba(56,232,255,.18)}
 #wsSel option{background:#0a1020}
 dialog select{width:100%;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:8px;font:inherit}
@@ -78,7 +83,8 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   header .icon{width:32px;height:32px}
   .ws{order:9;flex-basis:100%}
   #wsSel{max-width:100%;width:100%}
-  #who{display:none}
+  #who .tx{display:none}
+  #who{padding:3px}
   #left,#right{display:none;top:104px;bottom:170px;left:10px;right:10px;width:auto;z-index:6}
   #left.show,#right.show{display:flex}
   .tabs{display:flex;gap:6px}
@@ -93,7 +99,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <div class="ws" id="wsbar"></div>
   <div class="tabs"><button class="icon" onclick="tog('left')">🧠</button><button class="icon" onclick="tog('right')">💬</button></div>
   <button class="icon" title="Ei project-er settings" onclick="openWs()">🗂</button>
-  <span id="who" style="font-size:11px;color:var(--mut);align-self:center"></span>
+  <div id="who" title=""></div>
   <button class="icon" title="Help: ami ki ki korte pari" onclick="send('help')">❓</button>
   <button class="icon badge" id="ctlBtn" title="Control: permissions, workflows, notifications" onclick="openCtl()">🛡<i id="unread" style="display:none">0</i></button>
   <button class="icon" id="setBtn" title="Settings" onclick="document.getElementById('dlgSet').showModal()">⚙</button>
@@ -191,14 +197,15 @@ async function refresh(){
   if(!S.workspaces.find(w=>w.id==WS)){WS=(S.workspaces.find(w=>!w.archived)||S.workspaces[0]).id}
   const vis=S.workspaces.filter(w=>!w.archived||w.id==WS);
   $('wsbar').innerHTML=`<select id="wsSel" title="Project bodlao" onchange="this.value=='new'?newWs():setWs(+this.value)">`+vis.map(w=>`<option value="${w.id}" ${w.id==WS?'selected':''}>${w.kind=='client'?'👤 ':'🏢 '}${esc(w.name)}${w.kind=='client'&&w.client?' — '+esc(w.client.split(',')[0]):''}${w.archived?' (archived)':''}</option>`).join('')+(S.me.role=='admin'?'<option value="new">＋ Notun project…</option>':'')+`</select>`;
-  const ADM=S.me.role=='admin';$('who').textContent=S.me.name+(ADM?' (admin)':'');$('ctlBtn').style.display=ADM?'':'none';$('setBtn').style.display=ADM?'':'none';
+  const ADM=S.me.role=='admin';$('who').innerHTML=`<span class="av">${esc((S.me.name||'?')[0].toUpperCase())}</span><span class="tx"><div class="nm">${esc(S.me.name)}</div><div class="rl ${ADM?'':'op'}">${ADM?'● Malik — shob access':'● Team — shudhu nijer project'}</div></span>`;
+  $('who').title=ADM?'Tumi login acho '+S.me.name+' hishebe: settings, key, permission shob tumi bodlate paro.':'Tumi team member hishebe login acho: shudhu tomake deya project dekhte paro.';$('ctlBtn').style.display=ADM?'':'none';$('setBtn').style.display=ADM?'':'none';
   $('prov').innerHTML=Object.values(S.providers).map(p=>`<div class="row" style="cursor:pointer" title="Model bodlate click koro" onclick="openModels()"><span><i class="dot ${p.connected?'on':''}"></i>${p.label}</span><span style="color:var(--mut)">${p.connected?esc(p.model):'not connected'}</span></div>`).join('');
   $('mem').innerHTML=S.memories.length?S.memories.map(m=>`<div class="mem"><span>${esc(m.text)}</span><button onclick="delMem(${m.id})">✕</button></div>`).join(''):'<div style="color:var(--mut);font-size:12px">Khali. "mone rakho: …" bolo.</div>';
   const w=S.workspaces.find(w=>w.id==WS);
   $('usage').innerHTML=`<div class="row"><span>${esc(w.name)}</span><span>$${w.spent} / $${w.monthly_budget}</span></div>`+S.stats.map(s=>`<div class="row"><span>${esc(s.model)}</span><span style="color:var(--mut)">${s.n} calls · $${s.cost}</span></div>`).join('');
   $('apprBox').dataset.n=S.pending.length;syncAppr();
   $('appr').innerHTML=S.pending.map(a=>`<div class="appr">#${a.id} ${esc(a.detail)}<div class="btns"><button class="btn go" onclick="decide(${a.id},1)">Approve</button><button class="btn no" onclick="decide(${a.id},0)">Reject</button></div></div>`).join('');
-  document.querySelectorAll('.aname').forEach(e=>e.textContent=S.assistant||'Don');loadTasks();
+  document.querySelectorAll('.aname').forEach(e=>e.textContent=S.assistant||'Don');loadTasks();setTimeout(donHello,600);
   $('log').innerHTML=S.history.map(m=>bubble(m)).join('');
   $('log').scrollTop=1e9;hydrateImages();
 }
@@ -206,6 +213,11 @@ async function dlPath(p){$('caption').textContent='Download hocche…';const f=a
   if(!f.ok){let d='';try{d=(await f.json()).detail}catch(e){}alert('Download hoy ni: '+(d||f.status));return}
   const cd=f.headers.get('content-disposition')||'';const m=cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)/i);
   const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=m?decodeURIComponent(m[1]):(p.split(/[\\/]/).pop()||'download');a.click();$('caption').textContent='✅ Download hoyeche'}
+let HELLO_DONE=false;
+async function donHello(){if(HELLO_DONE)return;HELLO_DONE=true;try{const r=await api('/api/don/hello?ws='+WS);if(!r.reply)return;
+  $('log').insertAdjacentHTML('beforeend',bubble({role:'assistant',content:r.reply,model:r.model,task_type:'persona',id:r.id}));$('log').scrollTop=1e9;$('caption').textContent=r.reply;
+  const go=()=>speak(r.speak||r.reply,()=>{if(HF)HFCONV=true});
+  if(navigator.userActivation&&navigator.userActivation.hasBeenActive)go();else{const once=()=>{removeEventListener('pointerdown',once);removeEventListener('keydown',once);go()};addEventListener('pointerdown',once);addEventListener('keydown',once)}}catch(e){}}
 let TASKWEEK=false;
 async function loadTasks(){try{const r=await api('/api/tasks?ws='+WS+'&scope='+(TASKWEEK?'week':'today'));
   $('taskDay').textContent=TASKWEEK?'Samner 7 din':'Aj — '+r.day.split(' (')[0];

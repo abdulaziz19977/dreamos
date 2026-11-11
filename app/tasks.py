@@ -447,6 +447,10 @@ def detect(text):
         return ("task_add", m.group(1).strip())
     if re.search(r"\b(save kore rakho|save koro|mone koriye dio|mone koriye diyo|remind koro|reminder dao|task e rakho|task hishebe rakho|kaj ta rakho|likhe rakho)\s*[.!]?\s*$", low):
         return ("task_add", t)
+    if re.match(r"^\s*(aj ki holo|ajke ki holo|ajker review|day review|din shesh|diner shesh|end of day|aj ki ki korlam)\s*\??\s*$", low):
+        return ("task_review",)
+    if re.match(r"^\s*(baki kal|baki gula kal(?: e)?(?: nao| dao| shoraw)?|pending kal|baki kaj kal(?: e)? nao|carry over)\s*$", low):
+        return ("task_carry",)
     if re.search(r"\b(add koro|add kore dao|add kore rakho|jog koro|rekhe dao|rakho|rekho)\s*[.!]?\s*$", low):
         d, tm, _, _ = parse_when(t)
         if d or tm:
@@ -491,6 +495,25 @@ def handle(ws_id, intent):
         left = len(for_day(ws_id, now().date()))
         return (f"✅ Shabash! #{t['id']} shesh: {t['title']}" + (" (porer bar-er ta-o rekhe dilam)" if t["repeat"] else "") + (f"\nAj ar {left} ta baki." if left else "\nAjker shob kaj shesh! 🎉"),
                 "শাবাশ! কাজটা শেষ।" + (f" আজ আর {E(left)}টা বাকি।" if left else " আজকের সব কাজ শেষ!"))
+    if k == "task_review":
+        today = now().date()
+        start = dt.datetime.combine(today, dt.time(0), BD).timestamp()
+        done = db.q("SELECT * FROM tasks WHERE ws_id=? AND done=1 AND done_at>=? ORDER BY done_at", (ws_id, start))
+        left = for_day(ws_id, today) + overdue(ws_id)
+        nxt = for_day(ws_id, today + dt.timedelta(days=1))
+        out = [f"🌙 Aj-er review ({day_line(today).split(' (')[0]})"]
+        out += [f"\n✅ Shesh {len(done)} ta:"] + [f"  • {t['title']}" for t in done] if done else ["\nAj kono kaj tik dewa hoy ni."]
+        if left:
+            out += [f"\n⏳ Baki {len(left)} ta:"] + ["  " + line(t) for t in left[:12]] + ["→ Shob kal-e nite: `baki kal`"]
+        out.append(f"\n📅 Kal {len(nxt)} ta kaj." if nxt else "\n📅 Kal-er jonno ekhono kichu save kora nai.")
+        sp = f"আজ {E(len(done))}টা কাজ শেষ হয়েছে" + (f", {E(len(left))}টা বাকি" if left else "") + "। " + (f"কাল {E(len(nxt))}টা কাজ আছে।" if nxt else "")
+        return "\n".join(out), sp
+    if k == "task_carry":
+        tom = (now().date() + dt.timedelta(days=1)).isoformat()
+        rows = for_day(ws_id, now().date()) + overdue(ws_id)
+        for t in rows:
+            db.x("UPDATE tasks SET due_date=?, reminded=0 WHERE id=?", (tom, t["id"]))
+        return (f"📅 {len(rows)} ta baki kaj kal-e shoralam." if rows else "Shoranor moto baki kaj nai. 👍"), (f"{E(len(rows))}টা কাজ কালকে সরিয়ে দিলাম।" if rows else "বাকি কাজ নেই।")
     if k == "task_del":
         ok = delete(ws_id, intent[1])
         return (f"🗑 #{intent[1]} muche dilam." if ok else f"#{intent[1]} number kaj pai ni."), ("মুছে দিলাম।" if ok else "ওই নম্বরের কাজ পাইনি।")

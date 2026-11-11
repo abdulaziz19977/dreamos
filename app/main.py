@@ -247,6 +247,17 @@ def oauth_callback(state: str = "", code: str = "", error: str = ""):
                         f"<div style='max-width:520px;text-align:center'><h2 style='color:{color}'>DreamOS</h2><p>{_h.escape(msg)}</p></div>")
 
 
+@app.get("/api/don/hello")
+def don_hello(request: Request, ws: int = 1):
+    from . import persona
+    need_ws(request, ws)
+    h = persona.hello_once(ws)
+    if not h:
+        return {}
+    r = _say(ws, h[0], persona.name(), "persona", "daily hello", speak=h[1])
+    return r
+
+
 @app.get("/api/tasks")
 def tasks_list(request: Request, ws: int = 1, scope: str = "today"):
     from . import tasks as tk
@@ -603,7 +614,7 @@ async def settings(req: Request):
     if "local_enabled" in d and str(d["local_enabled"]).strip() != "":
         d["local_enabled"] = "1" if str(d["local_enabled"]).strip().lower() in ("1", "on", "true", "yes", "hae", "ha") else "0"
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model", "assistant_name", "tts_voice_bn", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model", "don_auto_hello", "assistant_name", "tts_voice_bn", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:
