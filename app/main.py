@@ -341,7 +341,23 @@ def tasks_announce(request: Request, ws: int = 1, since: float = 0):
 @app.get("/api/models/targets")
 def models_targets(ws: int = 1):
     from . import models
-    return {"targets": models.targets(ws)}
+    p, _ = router.choose("write", ws)
+    return {"targets": models.targets(ws), "main": db.get_setting("main_provider", "auto"), "auto_pick": p,
+            "auto_label": providers.PROVIDERS[p]["label"] if p else "", "auto_model": providers.model_name(p) if p else ""}
+
+
+VIEW_KEYS = ("assistant_name", "tts_voice_bn", "local_enabled", "model_local", "model_claude", "model_openai", "model_gemini", "cloud_base", "model_cloud",
+             "cloud_first", "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id",
+             "gads_max_daily", "plan_mode", "auto_understand", "brief_time", "max_parallel", "git_mode", "main_provider", "don_auto_hello", "tts_banglish",
+             "quality_mode", "strong_budget", "strong_model")
+
+
+@app.get("/api/settings/view")
+def settings_view():
+    """Current non-secret settings (to fill the Settings form) + which secret keys are set (never their values)."""
+    vals = {k: db.get_setting(k, "") for k in VIEW_KEYS}
+    keys = {k: bool(db.get_setting(k)) for k in ("key_anthropic", "key_openai", "key_gemini", "key_cloud", "telegram_token")}
+    return {"values": vals, "keys_set": keys}
 
 
 @app.get("/api/models/list")
@@ -651,7 +667,7 @@ async def settings(req: Request):
     if "local_enabled" in d and str(d["local_enabled"]).strip() != "":
         d["local_enabled"] = "1" if str(d["local_enabled"]).strip().lower() in ("1", "on", "true", "yes", "hae", "ha") else "0"
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model", "don_auto_hello", "assistant_name", "tts_voice_bn", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model", "main_provider", "don_auto_hello", "assistant_name", "tts_voice_bn", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:

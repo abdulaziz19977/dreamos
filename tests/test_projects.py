@@ -1,6 +1,6 @@
 """Projects (own/client) instead of fixed tabs, website builder writes real files in a chosen folder, downloads, model picker,
 site check, code map."""
-import io, subprocess, sys, zipfile
+import io, json, subprocess, sys, zipfile
 import httpx
 from fastapi.testclient import TestClient
 from app import db, agent, projects, models
@@ -137,3 +137,20 @@ def test_local_auto_login_only_from_this_pc():
     db.set_setting("local_auto_login", "0")
     assert lc.get("/auth/local", headers={"host": "127.0.0.1:8000"}).status_code == 403
     db.set_setting("local_auto_login", "1")
+
+
+def test_main_ai_top_bar_and_settings_view():
+    from app import router
+    db.set_setting("key_gemini", "gem-secret-xyz"); db.set_setting("key_openai", "oai-secret-xyz")
+    db.set_setting("main_provider", "openai")
+    assert router.choose("code", 1)[0] == "openai" and router.choose("simple", 1)[0] == "openai"
+    t = c.get("/api/models/targets?ws=1", headers=A).json()
+    assert t["main"] == "openai" and t["auto_pick"] == "openai"
+    db.set_setting("main_provider", "claude")                    # not connected -> normal routing
+    assert router.choose("simple", 1)[0] in ("gemini", "openai")
+    db.set_setting("main_provider", "auto")
+    v = c.get("/api/settings/view", headers=A).json()
+    assert v["keys_set"]["key_gemini"] is True and v["keys_set"]["key_anthropic"] is False
+    assert "secret-xyz" not in json.dumps(v) and "main_provider" in v["values"]
+    assert c.post("/api/settings", json={"main_provider": "gemini"}, headers=A).status_code == 200 and db.get_setting("main_provider") == "gemini"
+    db.set_setting("main_provider", "auto")

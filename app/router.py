@@ -78,6 +78,9 @@ def choose(task_type, ws_id, need_vision=False):
         else:
             order.insert(order.index("claude") + 1 if "claude" in order else 0, "cloud")
     cands = [p for p in order if providers.available(p, ws_id) and (not need_vision or providers.vision(p))]
+    main = db.get_setting("main_provider", "auto")      # top-bar "Main AI": you picked one AI for everything
+    if main in cands and not over_budget:
+        return main, f"task={task_type}; tumi Main AI hishebe {providers.PROVIDERS[main]['label']} bechhe niyechho"
     if len(cands) > 1:      # saver brain: the strong (expensive) model only plans + reviews, never the everyday work
         try:
             from . import quality

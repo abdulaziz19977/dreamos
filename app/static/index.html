@@ -18,6 +18,70 @@ header{position:fixed;top:0;left:0;right:0;display:flex;gap:12px;align-items:cen
 .ws::-webkit-scrollbar{display:none}
 .pill{white-space:nowrap;border:1px solid var(--line);background:var(--glass);color:var(--mut);padding:6px 12px;border-radius:99px;cursor:pointer;backdrop-filter:blur(10px);font-size:12.5px;transition:.2s}
 .pill:hover{color:var(--tx)}
+.ic{width:18px;height:18px;flex:none;display:inline-block;vertical-align:middle}
+.ic.sm{width:14px;height:14px}.ic.lg{width:26px;height:26px}
+header{gap:10px}
+.hspace{flex:1}
+.ws{flex:0 1 auto}
+.hgroup{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--glass);backdrop-filter:blur(10px)}
+.hgroup .icon{border:0;background:transparent;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#c9d6f5;transition:.15s}
+.hgroup .icon:hover{background:rgba(56,232,255,.1);color:#fff}
+.icon{display:grid;place-items:center;color:#c9d6f5}
+.mchip{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(56,232,255,.10),rgba(139,92,255,.12));color:var(--tx);border-radius:99px;padding:6px 10px 6px 9px;font:inherit;font-size:12.5px;cursor:pointer;backdrop-filter:blur(10px);max-width:260px;white-space:nowrap}
+.mchip:hover{border-color:var(--c1)}
+.mchip span{overflow:hidden;text-overflow:ellipsis}
+.mchip .ic:first-child{color:var(--c1)}
+.pop{position:fixed;z-index:20;width:min(360px,94vw);background:#0a1020;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:10px}
+.pop h5{font-size:10.5px;letter-spacing:.18em;color:var(--mut);text-transform:uppercase;margin:6px 4px 6px}
+.popt{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;cursor:pointer;border:1px solid transparent}
+.popt:hover{background:rgba(56,232,255,.06)}
+.popt.on{border-color:rgba(56,232,255,.45);background:rgba(56,232,255,.08)}
+.popt.off{opacity:.45;cursor:default}
+.popt b{font-weight:600;font-size:13px}.popt small{display:block;color:var(--mut);font-size:11px}
+.popt .rd{width:14px;height:14px;border-radius:50%;border:2px solid var(--mut);flex:none}
+.popt.on .rd{border-color:var(--c1);background:radial-gradient(circle,var(--c1) 40%,transparent 45%)}
+.pmodel{display:flex;gap:6px;margin:6px 4px 2px}.pmodel input{flex:1;min-width:0;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:7px;font:inherit;font-size:12px}
+.plink{display:block;text-align:right;font-size:11.5px;color:var(--c1);margin:8px 4px 2px;cursor:pointer}
+.panel h3 .ht{display:flex;align-items:center;gap:7px}
+.panel h3 .ic{width:15px;height:15px;color:var(--c1)}
+.btn.ghost{background:transparent;padding:3px 8px;display:inline-flex;align-items:center;gap:4px}
+.rb{background:transparent;border:1px solid var(--line);color:#c9d6f5;border-radius:50%;width:40px;height:40px;cursor:pointer;display:grid;place-items:center;flex:none;transition:.15s}
+.rb:hover{border-color:var(--c1);color:#fff}
+.rb.on{border-color:var(--bad);color:var(--bad);box-shadow:0 0 16px rgba(255,92,122,.4);animation:pulse 1.2s infinite}
+#mic{display:grid;place-items:center}
+.toggles{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:2px}
+.tg{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mut);border:1px solid var(--line);background:var(--glass);padding:4px 10px 4px 6px;border-radius:99px;cursor:pointer;backdrop-filter:blur(10px)}
+.tg input{display:none}
+.tg .sw{width:26px;height:15px;border-radius:99px;background:#1b2440;position:relative;transition:.2s;flex:none}
+.tg .sw:after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#7f8fb3;transition:.2s}
+.tg input:checked+.sw{background:rgba(56,232,255,.35)}
+.tg input:checked+.sw:after{left:13px;background:var(--c1)}
+.tg:has(input:checked){color:var(--tx);border-color:rgba(56,232,255,.35)}
+.tg small{color:var(--mut)}
+dialog.big{width:min(860px,96vw);padding:0;max-height:92vh;display:none;flex-direction:column}
+dialog.big[open]{display:flex}
+.sethead{display:flex;justify-content:space-between;align-items:flex-start;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.sethead h2{font-size:18px;font-weight:700;letter-spacing:.02em}.sethead p{font-size:12px;color:var(--mut);margin-top:3px}
+.setwrap{display:flex;min-height:0;flex:1}
+.setnav{display:flex;flex-direction:column;gap:2px;padding:12px;border-right:1px solid var(--line);min-width:180px}
+.setnav button{display:flex;align-items:center;gap:9px;background:transparent;border:0;color:#b9c8ee;text-align:left;padding:9px 10px;border-radius:9px;font:inherit;font-size:13px;cursor:pointer}
+.setnav button .ic{color:var(--mut)}
+.setnav button:hover{background:rgba(255,255,255,.04)}
+.setnav button.on{background:rgba(56,232,255,.1);color:#fff}.setnav button.on .ic{color:var(--c1)}
+.setbody{flex:1;overflow:auto;padding:16px 20px}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;background:rgba(255,255,255,.015)}
+.card h4{font-size:14px;font-weight:650;margin-bottom:2px}.card>p{font-size:12px;color:var(--mut);margin-bottom:8px}
+.frow{margin-top:8px}.frow label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#9fb0d6;margin:0 0 4px;letter-spacing:.02em}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px}
+.fsel{width:100%;background:#050914;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+.chk{display:flex!important;align-items:center;gap:8px;font-size:12.5px;color:#c9d6f5;margin-top:10px!important;letter-spacing:0!important}
+.chk input{width:auto}
+.pill{font-size:10px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.pill.set{color:var(--ok);border-color:rgba(61,255,168,.4)}
+.setfoot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--line)}
+.setfoot #setMsg{margin-right:auto;font-size:12px;color:var(--ok)}
+@media(max-width:700px){.setwrap{flex-direction:column}.setnav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);min-width:0}.setnav button{white-space:nowrap}.g2,.g3{grid-template-columns:1fr}.mchip{max-width:150px}}
+
 #who{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--glass);border-radius:99px;padding:3px 10px 3px 3px;backdrop-filter:blur(10px)}
 #who .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#04060d;background:linear-gradient(135deg,var(--c1),var(--c2))}
 #who .nm{font-size:13px;font-weight:600;color:var(--tx);line-height:1.1}
@@ -46,7 +110,8 @@ dialog select{width:100%;background:#050914;border:1px solid var(--line);color:v
 .msg.user .b{background:rgba(56,232,255,.1);border:1px solid rgba(56,232,255,.25);margin-left:28px}
 .msg.assistant .b{background:rgba(139,92,255,.1);border:1px solid rgba(139,92,255,.28);margin-right:12px}
 .meta{font-size:10.5px;color:var(--mut);margin-top:3px;display:flex;gap:8px;align-items:center}
-.meta button{background:none;border:0;cursor:pointer;font-size:13px;opacity:.7}
+.meta button{background:none;border:0;cursor:pointer;font-size:13px;opacity:.6;color:#c9d6f5;display:inline-flex;align-items:center;gap:2px;padding:2px}
+.meta button small{font-size:10px}
 .meta button:hover{opacity:1}
 .appr{border:1px solid rgba(255,184,77,.4);background:rgba(255,184,77,.07);border-radius:10px;padding:8px;margin-bottom:8px;font-size:12.5px}
 .appr .btns{display:flex;gap:6px;margin-top:6px}
@@ -60,7 +125,7 @@ dialog select{width:100%;background:#050914;border:1px solid var(--line);color:v
 #mic{width:58px;height:58px;border-radius:50%;border:1px solid var(--c1);background:radial-gradient(circle,rgba(56,232,255,.25),rgba(139,92,255,.15));color:#fff;font-size:22px;cursor:pointer;box-shadow:0 0 28px rgba(56,232,255,.4);flex:none;transition:.2s}
 #mic.rec{background:radial-gradient(circle,rgba(255,92,122,.5),rgba(255,92,122,.1));border-color:var(--bad);box-shadow:0 0 36px rgba(255,92,122,.6);animation:pulse 1s infinite}
 @keyframes pulse{50%{transform:scale(1.09)}}
-#inp{flex:1;background:var(--glass);border:1px solid var(--line);color:var(--tx);border-radius:14px;padding:13px 14px;font:inherit;outline:none;backdrop-filter:blur(10px)}
+#inp{flex:1;min-width:0;background:var(--glass);border:1px solid var(--line);color:var(--tx);border-radius:14px;padding:13px 14px;font:inherit;outline:none;backdrop-filter:blur(10px)}
 #inp:focus{border-color:var(--c1);box-shadow:0 0 18px rgba(56,232,255,.25)}
 select.lang{background:var(--glass);color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:4px;font-size:11px}
 #runBox{border-color:rgba(61,255,168,.35)}
@@ -81,6 +146,11 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
 @media(max-width:980px){
   header{flex-wrap:wrap;row-gap:8px;gap:6px}
   header .icon{width:32px;height:32px}
+  .hspace{display:none}
+  select.lang{max-width:58px}
+  .bar{gap:6px}
+  .rb{width:36px;height:36px}
+  .hgroup{padding:2px}
   .ws{order:9;flex-basis:100%}
   #wsSel{max-width:100%;width:100%}
   #who .tx{display:none}
@@ -92,75 +162,114 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol><symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol><symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol><symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol><symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"/></symbol><symbol id="i-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></symbol><symbol id="i-notes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol><symbol id="i-rec" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></symbol><symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol><symbol id="i-headset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></symbol><symbol id="i-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol><symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol><symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M16 7l3 3M18 5l2 2"/></symbol><symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></symbol><symbol id="i-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4"/></symbol><symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/></symbol><symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol><symbol id="i-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3z"/><path d="M15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3 3 3 0 0 1-3-3"/></symbol><symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol><symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v11H4V10zM7 10l4-8a3 3 0 0 1 3 3v4h5.5a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.1 21H7"/></symbol><symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V3h3v11zM17 14l-4 8a3 3 0 0 1-3-3v-4H4.5a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 5.9 3H17"/></symbol><symbol id="i-pdf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></symbol><symbol id="i-log" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></symbol></svg>
 <canvas id="fx"></canvas><div class="vig"></div>
 
 <header>
   <div class="logo">DREAMOS</div>
   <div class="ws" id="wsbar"></div>
-  <div class="tabs"><button class="icon" onclick="tog('left')">🧠</button><button class="icon" onclick="tog('right')">💬</button></div>
-  <button class="icon" title="Ei project-er settings" onclick="openWs()">🗂</button>
+  <button class="mchip" id="mchip" onclick="modelPop(event)" title="Kon AI kaj korbe — bodlao"><svg class="ic "><use href="#i-spark"/></svg><span id="mchipT">AI</span><svg class="ic sm"><use href="#i-chev"/></svg></button>
+  <div class="hspace"></div>
+  <div class="tabs"><button class="icon" title="Panel" onclick="tog('left')"><svg class="ic "><use href="#i-panel"/></svg></button><button class="icon" title="Mission log" onclick="tog('right')"><svg class="ic "><use href="#i-chat"/></svg></button></div>
+  <div class="hgroup">
+    <button class="icon" title="Ei project-er settings" onclick="openWs()"><svg class="ic "><use href="#i-folder"/></svg></button>
+    <button class="icon" title="Help: ami ki ki korte pari" onclick="send('help')"><svg class="ic "><use href="#i-help"/></svg></button>
+    <button class="icon badge" id="ctlBtn" title="Control center: apps, permissions, workflows, models" onclick="openCtl()"><svg class="ic "><use href="#i-shield"/></svg><i id="unread" style="display:none">0</i></button>
+    <button class="icon" id="setBtn" title="Settings" onclick="openSettings()"><svg class="ic "><use href="#i-sliders"/></svg></button>
+  </div>
   <div id="who" title=""></div>
-  <button class="icon" title="Help: ami ki ki korte pari" onclick="send('help')">❓</button>
-  <button class="icon badge" id="ctlBtn" title="Control: permissions, workflows, notifications" onclick="openCtl()">🛡<i id="unread" style="display:none">0</i></button>
-  <button class="icon" id="setBtn" title="Settings" onclick="document.getElementById('dlgSet').showModal()">⚙</button>
 </header>
+<div id="mpop" class="pop" style="display:none"></div>
 
 <aside id="left">
-  <div class="panel"><h3>Core circuits</h3><div id="prov"></div></div>
-  <div class="panel" id="taskBox"><h3><span id="taskDay">Ajker kaj</span> <button class="btn" onclick="taskWeek()" title="Samner 7 din">7 din</button></h3>
+  <div class="panel"><h3><span class="ht"><svg class="ic "><use href="#i-chip"/></svg>AI</span><button class="btn ghost" onclick="openModels()">Models</button></h3><div id="prov"></div></div>
+  <div class="panel" id="taskBox"><h3><span class="ht"><svg class="ic "><use href="#i-cal"/></svg><span id="taskDay">Ajker kaj</span></span> <button class="btn ghost" onclick="taskWeek()" title="Samner 7 din">7 din</button></h3>
     <div class="scroll" id="taskList" style="max-height:24vh"></div>
-    <div style="display:flex;gap:4px;margin-top:6px"><input id="taskIn" placeholder="kal 4tay client meeting…" style="flex:1;min-width:0;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:6px;font:inherit;font-size:12px" onkeydown="if(event.key=='Enter')taskAdd()"><button class="btn go" onclick="taskAdd()">+</button></div></div>
-  <div class="panel grow"><h3>Memory <button class="btn" onclick="addMem()">+ add</button></h3><div class="scroll" id="mem"></div></div>
-  <div class="panel"><h3>Usage</h3><div id="usage"></div></div>
+    <div style="display:flex;gap:4px;margin-top:6px"><input id="taskIn" placeholder="kal 4tay client meeting…" style="flex:1;min-width:0;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:6px;font:inherit;font-size:12px" onkeydown="if(event.key=='Enter')taskAdd()"><button class="btn go" onclick="taskAdd()"><svg class="ic sm"><use href="#i-plus"/></svg></button></div></div>
+  <div class="panel grow"><h3><span class="ht"><svg class="ic "><use href="#i-brain"/></svg>Memory</span> <button class="btn ghost" onclick="addMem()"><svg class="ic sm"><use href="#i-plus"/></svg> add</button></h3><div class="scroll" id="mem"></div></div>
+  <div class="panel"><h3><span class="ht"><svg class="ic "><use href="#i-chart"/></svg>Usage</span></h3><div id="usage"></div></div>
 </aside>
 
 <aside id="right">
   <div class="panel" id="apprBox" style="display:none"><h3>Approvals</h3><div id="appr"></div><div id="wait"></div></div>
   <div class="panel" id="runBox" style="display:none"><h3>Live run <span id="runSt" style="color:var(--mut)"></span></h3><div id="runSteps" class="scroll" style="max-height:22vh"></div><div id="runAct"></div></div>
-  <div class="panel grow"><h3>Mission log</h3><div class="scroll" id="log"></div></div>
+  <div class="panel grow"><h3><span class="ht"><svg class="ic "><use href="#i-log"/></svg>Mission log</span></h3><div class="scroll" id="log"></div></div>
 </aside>
 
 <div id="stage">
   <div id="status">STANDBY</div>
   <div id="caption">Ami ready. Mic chepe bolo, ba likho.</div>
   <div class="bar">
-    <button id="mic" onclick="toggleMic()">🎙</button>
-    <button id="meetBtn" title="Meeting / call record: notes, decision ar kaj-er list" onclick="meetToggle()" style="background:transparent;border:1px solid var(--line);color:var(--tx);border-radius:50%;width:38px;height:38px;cursor:pointer">📝</button>
-    <button id="att" title="Image attach (ba paste koro)" onclick="$('fileIn').click()" style="background:transparent;border:1px solid var(--line);color:var(--tx);border-radius:50%;width:38px;height:38px;cursor:pointer">📎</button><input type="file" id="fileIn" accept="image/*" multiple hidden onchange="addFiles(this.files)">
+    <button id="mic" onclick="toggleMic()" title="Bolo (mic)"><svg class="ic lg"><use href="#i-mic"/></svg></button>
+    <button id="meetBtn" class="rb" title="Meeting / call record: notes, decision ar kaj-er list" onclick="meetToggle()"><svg class="ic "><use href="#i-notes"/></svg></button>
+    <button id="att" class="rb" title="Chobi attach (ba paste koro)" onclick="$('fileIn').click()"><svg class="ic "><use href="#i-clip"/></svg></button><input type="file" id="fileIn" accept="image/*" multiple hidden onchange="addFiles(this.files)">
     <input id="inp" placeholder="Command dao… (e.g. notun client er jonno Meta ad plan koro)" autocomplete="off">
     <select class="lang" id="lang"><option value="bn-BD">বাংলা</option><option value="en-US">English</option><option value="hi-IN">हिन्दी</option><option value="ar-QA">العربية</option></select>
   </div>
   <div id="atts" style="display:flex;gap:6px;justify-content:center;margin-top:4px"></div>
-  <div style="display:flex;gap:14px;justify-content:center;font-size:11px;color:var(--mut)"><label><input type="checkbox" id="tts" checked> voice reply</label>
-  <label title="Kaj-er reminder computer-er notification-e ashbe (tab pichone thakleo)"><input type="checkbox" id="ntf" onchange="ntfToggle(this.checked)"> 🔔 notification</label>
-  <label title="Mic khola thakbe; nam dhore dakle (jemon 'ok Don') shunbe"><input type="checkbox" id="hf" onchange="handsFree(this.checked)"> 🎧 hands-free (<span class="aname">Don</span> bolle shunbe)</label></div>
+  <div class="toggles">
+    <label class="tg" title="Uttor kotha bole shonabe"><input type="checkbox" id="tts" checked><span class="sw"></span><svg class="ic sm"><use href="#i-volume"/></svg>Voice</label>
+    <label class="tg" title="Kaj-er reminder computer-er notification-e ashbe (tab pichone thakleo)"><input type="checkbox" id="ntf" onchange="ntfToggle(this.checked)"><span class="sw"></span><svg class="ic sm"><use href="#i-bell"/></svg>Notification</label>
+    <label class="tg" title="Mic khola thakbe; nam dhore dakle (jemon 'ok Don') shunbe"><input type="checkbox" id="hf" onchange="handsFree(this.checked)"><span class="sw"></span><svg class="ic sm"><use href="#i-headset"/></svg>Hands-free <small>(<span class="aname">Don</span>)</small></label>
+  </div>
 </div>
 
-<dialog id="dlgSet"><h3 style="margin-bottom:6px">Settings</h3>
-  <p style="font-size:12px;color:var(--mut)">API key pore dile cholbe. Key gulo shudhu tomar server PC te thake.</p>
-  <label>ANTHROPIC (CLAUDE) KEY</label><input id="s_a" type="password" placeholder="sk-ant-…">
-  <label>OPENAI KEY</label><input id="s_o" type="password" placeholder="sk-…">
-  <label>GEMINI KEY</label><input id="s_g" type="password" placeholder="AI…">
-  <label>LOCAL MODEL (OLLAMA)</label><select id="s_l"><option value="">(bodlabo na)</option><option value="1">ON — local model chalu</option><option value="0">OFF</option></select>
-  <label>OPEN CLOUD MODEL (OpenRouter / DeepSeek / Kimi / Qwen — OpenAI-compatible)</label>
-  <input id="s_cb" placeholder="API base URL, e.g. https://openrouter.ai/api/v1"><input id="s_ck" type="password" placeholder="API key"><input id="s_cm" placeholder="model name, e.g. deepseek/deepseek-chat">
-  <label style="font-size:11px;color:var(--mut)"><input type="checkbox" id="s_cf"> Boro kaj e Claude er age eta use koro (shosta)</label>
-  <div style="font-size:11px;color:var(--mut);margin-top:6px">Kaj onujayi cloud model (khali = upore-r model):</div>
-  <input id="s_mc_code" placeholder="code model, e.g. glm-5.3"><input id="s_mc_ads" placeholder="ads/marketing model, e.g. kimi-k3">
-  <input id="s_mc_research" placeholder="research/SEO model, e.g. mimo-v2.6-pro"><input id="s_mc_write" placeholder="lekha (post/caption) model">
-  <label style="font-size:11px;color:var(--mut)">Teacher (cloud model atke gele ke kaj nibe): <select id="s_teach"><option value="">(bodlabo na)</option><option value="auto">auto</option><option value="claude">Claude</option><option value="openai">GPT</option><option value="gemini">Gemini</option><option value="off">off</option></select></label>
-  <label style="font-size:11px;color:var(--mut)">Kaj er age plan: <select id="s_plan"><option value="">(bodlabo na)</option><option value="auto">auto (boro kaj e)</option><option value="always">always</option><option value="off">off</option></select></label>
-  <label style="font-size:11px;color:var(--mut)"><input type="checkbox" id="s_und" checked> Sadharon kotha theke nije kaj bujhbe</label>
-  <input id="s_brief" placeholder="Daily brief er shomoy (09:00, off)">
-  <input id="s_par" placeholder="Ek shathe koyta kaj (default 3)">
-  <label style="font-size:11px;color:var(--mut)">Code shesh hole: <select id="s_git"><option value="">(bodlabo na)</option><option value="commit">commit</option><option value="pr">GitHub Pull Request</option></select></label>
-  <input id="s_gcid" placeholder="Google Ads customer ID (10 digit)"><input id="s_gmax" placeholder="Google Ads max budget/day (default 20)">
-  <label>ASSISTANT-ER NAAM (dakle shunbe: "ok &lt;naam&gt;")</label><input id="s_an" placeholder="Don">
-  <label>KONTHO (Bangla voice)</label><select id="s_vo" style="width:100%;background:#050914;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px"><option value="">(bodlabo na)</option><option value="bn-BD-PradeepNeural">Pradeep — chhele, Bangladesh</option><option value="bn-BD-NabanitaNeural">Nabanita — meye, Bangladesh</option><option value="bn-IN-BashkarNeural">Bashkar — chhele, Kolkata</option><option value="bn-IN-TanishaaNeural">Tanishaa — meye, Kolkata</option></select>
-  <label>LOCAL MODEL NAME</label><input id="s_lm" placeholder="qwen2.5:7b">
-  <label>MODEL OVERRIDES (optional): claude / openai / gemini</label>
-  <div style="display:flex;gap:6px"><input id="m_c" placeholder="claude model"><input id="m_o" placeholder="openai model"><input id="m_g" placeholder="gemini model"></div>
-  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn" onclick="this.closest('dialog').close()">Close</button><button class="btn go" onclick="saveSet()">Save</button></div>
+<dialog id="dlgSet" class="big">
+  <div class="sethead"><div><h2>Settings</h2><p>Key gulo shudhu tomar PC-te thake (encrypt kore). Khali rakhle ager ta-i thakbe.</p></div><button class="icon" onclick="this.closest('dialog').close()"><svg class="ic "><use href="#i-x"/></svg></button></div>
+  <div class="setwrap">
+    <nav class="setnav" id="setnav">
+      <button class="on" data-s="ai"><svg class="ic "><use href="#i-key"/></svg>AI key</button>
+      <button data-s="cloud"><svg class="ic "><use href="#i-cloud"/></svg>Cloud AI</button>
+      <button data-s="local"><svg class="ic "><use href="#i-chip"/></svg>Local AI</button>
+      <button data-s="assist"><svg class="ic "><use href="#i-user"/></svg>Assistant</button>
+      <button data-s="work"><svg class="ic "><use href="#i-sliders"/></svg>Kaj-er dhoron</button>
+      <button data-s="ads"><svg class="ic "><use href="#i-target"/></svg>Google Ads</button>
+    </nav>
+    <div class="setbody">
+      <section data-s="ai">
+        <div class="card"><h4>AI provider key</h4><p>Ekta key-o jotheshto. Gemini free; Claude dile saver brain (plan + review) chalu hoy.</p>
+          <div class="frow"><label>Claude (Anthropic) <span class="pill" id="k_anthropic"></span></label><input id="s_a" type="password" placeholder="sk-ant-…" autocomplete="off"></div>
+          <div class="frow"><label>OpenAI <span class="pill" id="k_openai"></span></label><input id="s_o" type="password" placeholder="sk-…" autocomplete="off"></div>
+          <div class="frow"><label>Gemini <span class="pill" id="k_gemini"></span></label><input id="s_g" type="password" placeholder="AIza…" autocomplete="off"></div></div>
+        <div class="card"><h4>Model naam (optional)</h4><p>Shohoje bodlate upore-r <b>AI chip</b> ba Control center &gt; Models use koro.</p>
+          <div class="g3"><div class="frow"><label>Claude</label><input id="m_c" placeholder="claude-sonnet-5-5"></div><div class="frow"><label>OpenAI</label><input id="m_o" placeholder="gpt-…"></div><div class="frow"><label>Gemini</label><input id="m_g" placeholder="gemini-3.8-flash"></div></div></div>
+      </section>
+      <section data-s="cloud" hidden>
+        <div class="card"><h4>Open cloud model</h4><p>OpenRouter / DeepSeek / Kimi / Qwen / Groq — OpenAI-compatible. Onek slot ekshathe chaile Control center &gt; Cloud AI.</p>
+          <div class="frow"><label>API base URL</label><input id="s_cb" placeholder="https://openrouter.ai/api/v1"></div>
+          <div class="g2"><div class="frow"><label>API key <span class="pill" id="k_cloud"></span></label><input id="s_ck" type="password" placeholder="key" autocomplete="off"></div><div class="frow"><label>Model</label><input id="s_cm" placeholder="deepseek/deepseek-chat"></div></div>
+          <label class="chk"><input type="checkbox" id="s_cf"> Boro kaj-e Claude-er age eta use koro (shosta)</label></div>
+        <div class="card"><h4>Kaj onujayi model</h4><p>Khali = upore-r model. Slot-er model dite: <code>groq@model-id</code></p>
+          <div class="g2"><div class="frow"><label>Code</label><input id="s_mc_code" placeholder="glm-5.3"></div><div class="frow"><label>Ads / marketing</label><input id="s_mc_ads" placeholder="kimi-k3"></div>
+          <div class="frow"><label>Research / SEO</label><input id="s_mc_research" placeholder="mimo-v2.6-pro"></div><div class="frow"><label>Lekha (post / caption)</label><input id="s_mc_write" placeholder=""></div></div></div>
+      </section>
+      <section data-s="local" hidden>
+        <div class="card"><h4>Local AI (Ollama)</h4><p>Internet chhara, free — tobe GPU na thakle dhir. Backup hishebe bhalo.</p>
+          <div class="g2"><div class="frow"><label>Local model</label><select id="s_l" class="fsel"><option value="">(bodlabo na)</option><option value="1">ON — chalu</option><option value="0">OFF</option></select></div>
+          <div class="frow"><label>Model naam</label><input id="s_lm" placeholder="qwen2.5:7b"></div></div></div>
+      </section>
+      <section data-s="assist" hidden>
+        <div class="card"><h4>Tomar assistant</h4><p>"ok &lt;naam&gt;" bolle shunbe. Banglish uttor-o Bangla horofe pore shonay.</p>
+          <div class="g2"><div class="frow"><label>Naam</label><input id="s_an" placeholder="Don"></div>
+          <div class="frow"><label>Kontho (Bangla voice)</label><select id="s_vo" class="fsel"><option value="">(bodlabo na)</option><option value="bn-BD-PradeepNeural">Pradeep — chhele, Bangladesh</option><option value="bn-BD-NabanitaNeural">Nabanita — meye, Bangladesh</option><option value="bn-IN-BashkarNeural">Bashkar — chhele, Kolkata</option><option value="bn-IN-TanishaaNeural">Tanishaa — meye, Kolkata</option></select></div></div>
+          <label class="chk"><input type="checkbox" id="s_hello"> Protidin prothom bar khulle Don nijei hello bolbe</label></div>
+      </section>
+      <section data-s="work" hidden>
+        <div class="card"><h4>Kivabe kaj korbe</h4>
+          <div class="g2"><div class="frow"><label>Kaj-er age plan</label><select id="s_plan" class="fsel"><option value="">(bodlabo na)</option><option value="auto">auto (boro kaj-e)</option><option value="always">always</option><option value="off">off</option></select></div>
+          <div class="frow"><label>Atke gele teacher AI</label><select id="s_teach" class="fsel"><option value="">(bodlabo na)</option><option value="auto">auto</option><option value="claude">Claude</option><option value="openai">GPT</option><option value="gemini">Gemini</option><option value="off">off</option></select></div>
+          <div class="frow"><label>Daily brief-er shomoy</label><input id="s_brief" placeholder="09:00 ba off"></div>
+          <div class="frow"><label>Ek shathe koyta kaj</label><input id="s_par" placeholder="3"></div>
+          <div class="frow"><label>Code shesh hole</label><select id="s_git" class="fsel"><option value="">(bodlabo na)</option><option value="commit">commit</option><option value="pr">GitHub Pull Request</option></select></div></div>
+          <label class="chk"><input type="checkbox" id="s_und" checked> Sadharon kotha theke nije kaj bujhbe</label></div>
+      </section>
+      <section data-s="ads" hidden>
+        <div class="card"><h4>Google Ads</h4><p>Campaign shob PAUSED draft hishebe bane; chalu kora tomar kaj.</p>
+          <div class="g2"><div class="frow"><label>Customer ID (10 digit)</label><input id="s_gcid" placeholder="123-456-7890"></div><div class="frow"><label>Max budget / din</label><input id="s_gmax" placeholder="20"></div></div></div>
+      </section>
+    </div>
+  </div>
+  <div class="setfoot"><span id="setMsg"></span><button class="btn" onclick="this.closest('dialog').close()">Bondho</button><button class="btn go" onclick="saveSet()"><svg class="ic sm"><use href="#i-check"/></svg> Save</button></div>
 </dialog>
 
 <dialog id="dlgWs" style="max-height:90vh;overflow-y:auto"><h3 id="wsT" style="margin-bottom:6px">Project</h3>
@@ -210,7 +319,7 @@ async function refresh(){
   S=await api('/api/state?ws='+WS);
   if(!S.workspaces.find(w=>w.id==WS)){WS=(S.workspaces.find(w=>!w.archived)||S.workspaces[0]).id}
   const vis=S.workspaces.filter(w=>!w.archived||w.id==WS);
-  $('wsbar').innerHTML=`<select id="wsSel" title="Project bodlao" onchange="this.value=='new'?newWs():setWs(+this.value)">`+vis.map(w=>`<option value="${w.id}" ${w.id==WS?'selected':''}>${w.kind=='client'?'👤 ':'🏢 '}${esc(w.name)}${w.kind=='client'&&w.client?' — '+esc(w.client.split(',')[0]):''}${w.archived?' (archived)':''}</option>`).join('')+(S.me.role=='admin'?'<option value="new">＋ Notun project…</option>':'')+`</select>`;
+  $('wsbar').innerHTML=`<select id="wsSel" title="Project bodlao" onchange="this.value=='new'?newWs():setWs(+this.value)">`+vis.map(w=>`<option value="${w.id}" ${w.id==WS?'selected':''}>${esc(w.name)}${w.kind=='client'?' · client'+(w.client?' ('+esc(w.client.split(',')[0])+')':''):''}${w.archived?' (archived)':''}</option>`).join('')+(S.me.role=='admin'?'<option value="new">＋ Notun project…</option>':'')+`</select>`;
   const ADM=S.me.role=='admin';$('who').innerHTML=`<span class="av">${esc((S.me.name||'?')[0].toUpperCase())}</span><span class="tx"><div class="nm">${esc(S.me.name)}</div><div class="rl ${ADM?'':'op'}">${ADM?'● Malik — shob access':'● Team — shudhu nijer project'}</div></span>`;
   $('who').title=ADM?'Tumi login acho '+S.me.name+' hishebe: settings, key, permission shob tumi bodlate paro.':'Tumi team member hishebe login acho: shudhu tomake deya project dekhte paro.';$('ctlBtn').style.display=ADM?'':'none';$('setBtn').style.display=ADM?'':'none';
   $('prov').innerHTML=Object.values(S.providers).map(p=>`<div class="row" style="cursor:pointer" title="Model bodlate click koro" onclick="openModels()"><span><i class="dot ${p.connected?'on':''}"></i>${p.label}</span><span style="color:var(--mut)">${p.connected?esc(p.model):'not connected'}</span></div>`).join('');
@@ -219,7 +328,7 @@ async function refresh(){
   $('usage').innerHTML=`<div class="row"><span>${esc(w.name)}</span><span>$${w.spent} / $${w.monthly_budget}</span></div>`+S.stats.map(s=>`<div class="row"><span>${esc(s.model)}</span><span style="color:var(--mut)">${s.n} calls · $${s.cost}</span></div>`).join('');
   $('apprBox').dataset.n=S.pending.length;syncAppr();
   $('appr').innerHTML=S.pending.map(a=>`<div class="appr">#${a.id} ${esc(a.detail)}<div class="btns"><button class="btn go" onclick="decide(${a.id},1)">Approve</button><button class="btn no" onclick="decide(${a.id},0)">Reject</button></div></div>`).join('');
-  document.querySelectorAll('.aname').forEach(e=>e.textContent=S.assistant||'Don');loadTasks();setTimeout(donHello,600);
+  document.querySelectorAll('.aname').forEach(e=>e.textContent=S.assistant||'Don');loadTasks();if(ADM)loadModelChip();else $('mchip').style.display='none';setTimeout(donHello,600);
   $('log').innerHTML=S.history.map(m=>bubble(m)).join('');
   $('log').scrollTop=1e9;hydrateImages();
 }
@@ -234,14 +343,14 @@ async function meetToggle(){
   let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){uiAlert('Mic permission dao.');return}
   const chunks=[];const mime=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'';
   meetRec=new MediaRecorder(st,mime?{mimeType:mime}:{});meetRec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  meetRec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());clearInterval(meetTimer);$('meetBtn').textContent='📝';$('meetBtn').style.borderColor='';meetRec=null;
+  meetRec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());clearInterval(meetTimer);$('meetBtn').innerHTML='<svg class="ic"><use href="#i-notes"/></svg>';$('meetBtn').classList.remove('on');meetRec=null;
     const blob=new Blob(chunks,{type:chunks[0]?.type||'audio/webm'});if(blob.size<4000){$('caption').textContent='Recording khub chhoto chhilo.';return}
     $('caption').textContent='Meeting notes banachhi… ('+Math.round(blob.size/1024)+' KB)';
     const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(blob)});
     const res=await fetch('/api/meeting',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({ws:WS,b64,mime:blob.type})});const j=await res.json();
     if(!res.ok){$('caption').textContent='❌ '+(j.detail||'hoy ni');return}trackRun(j.run_id,false,'meeting notes')};
-  meetRec.start(5000);meetT0=Date.now();$('meetBtn').style.borderColor='var(--bad)';
-  meetTimer=setInterval(()=>{const s=Math.floor((Date.now()-meetT0)/1000);$('meetBtn').textContent='⏺';$('caption').textContent=`● Meeting record hocche ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')} — shesh hole 📝 abar chapo`},1000)}
+  meetRec.start(5000);meetT0=Date.now();$('meetBtn').classList.add('on');$('meetBtn').innerHTML='<svg class="ic"><use href="#i-rec"/></svg>';
+  meetTimer=setInterval(()=>{const s=Math.floor((Date.now()-meetT0)/1000);$('caption').textContent=`● Meeting record hocche ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')} — shesh hole 📝 abar chapo`},1000)}
 // desktop notifications for task reminders
 async function ntfToggle(on){if(!on){try{localStorage.ntf='0'}catch(e){}return}
   if(!('Notification' in window)){uiAlert('Ei browser-e notification nai.');$('ntf').checked=false;return}
@@ -250,6 +359,37 @@ async function ntfToggle(on){if(!on){try{localStorage.ntf='0'}catch(e){}return}
 async function notify2(title,body){try{if(localStorage.ntf!='1'||Notification.permission!='granted')return;const reg=await navigator.serviceWorker.getRegistration();
   if(reg)reg.showNotification(title,{body,icon:'/static/icon-192.png',tag:'dreamos-'+Date.now()});else new Notification(title,{body})}catch(e){}}
 try{if(localStorage.ntf=='1'&&window.Notification&&Notification.permission=='granted')setTimeout(()=>{$('ntf').checked=true},0)}catch(e){}
+
+// ---------- settings (organized) ----------
+document.addEventListener('click',e=>{const b=e.target.closest('#setnav button');if(!b)return;setSec(b.dataset.s)});
+function setSec(k){document.querySelectorAll('#setnav button').forEach(x=>x.classList.toggle('on',x.dataset.s==k));document.querySelectorAll('#dlgSet section').forEach(x=>x.hidden=x.dataset.s!=k)}
+async function openSettings(){setSec('ai');$('setMsg').textContent='';$('dlgSet').showModal();try{const r=await api('/api/settings/view');const v=r.values;
+  const put=(id,val)=>{if($(id)&&val!==undefined&&val!==null)$(id).value=val};
+  put('m_c',v.model_claude);put('m_o',v.model_openai);put('m_g',v.model_gemini);put('s_cb',v.cloud_base);put('s_cm',v.model_cloud);put('s_mc_code',v.model_cloud_code);put('s_mc_ads',v.model_cloud_ads);
+  put('s_mc_research',v.model_cloud_research);put('s_mc_write',v.model_cloud_write);put('s_lm',v.model_local);put('s_an',v.assistant_name);put('s_vo',v.tts_voice_bn||'');put('s_plan',v.plan_mode||'');
+  put('s_teach',v.teacher_provider||'');put('s_brief',v.brief_time);put('s_par',v.max_parallel);put('s_git',v.git_mode||'');put('s_gcid',v.gads_customer_id);put('s_gmax',v.gads_max_daily);
+  $('s_l').value=v.local_enabled==='1'?'1':v.local_enabled==='0'?'0':'';$('s_cf').checked=v.cloud_first==='1';$('s_und').checked=v.auto_understand!=='0';$('s_hello').checked=v.don_auto_hello!=='0';
+  for(const [k,on] of Object.entries(r.keys_set)){const el=$('k_'+k.replace('key_',''));if(el){el.textContent=on?'● set':'nai';el.classList.toggle('set',on)}}}catch(e){}}
+// ---------- model chip (top bar) ----------
+let MP=null;
+async function loadModelChip(){try{MP=await api('/api/models/targets?ws='+WS);const t=MP.targets.find(x=>x.target==MP.main);
+  $('mchipT').textContent=MP.main!='auto'&&t?`${t.label} · ${t.current}`:(MP.auto_label?`Auto · ${MP.auto_label} ${MP.auto_model}`:'AI connect nai')}catch(e){}}
+function modelPop(ev){ev.stopPropagation();const P=$('mpop');if(P.style.display!='none'){P.style.display='none';return}if(!MP)return;
+  const r=$('mchip').getBoundingClientRect();P.style.left=Math.max(8,Math.min(r.left,innerWidth-370))+'px';P.style.top=(r.bottom+8)+'px';
+  const provs=MP.targets.filter(t=>['gemini','claude','openai','local'].includes(t.target)||t.target.startsWith('cloud:'));
+  const row=(id,label,sub,on,dis)=>`<div class="popt ${on?'on':''} ${dis?'off':''}" ${dis?'':`onclick="setMain('${id}')"`}><span class="rd"></span><span><b>${esc(label)}</b><small>${esc(sub)}</small></span></div>`;
+  const cur=MP.targets.find(x=>x.target==MP.main);
+  P.innerHTML='<h5>Main AI — shob kaj kon AI korbe</h5>'+row('auto','Auto (kaj onujayi)','Kom khoroch + saver brain'+(MP.auto_label?` · ekhon ${MP.auto_label}`:''),MP.main=='auto',false)+
+    provs.map(t=>row(t.target.startsWith('cloud:')?'cloud':t.target,t.label,t.connected?t.current:'connect nai — Settings-e key dao',MP.main==t.target||(t.target.startsWith('cloud:')&&MP.main=='cloud'),!t.connected)).join('')+
+    (cur&&cur.connected&&MP.main!='auto'?`<h5>${esc(cur.label)}-er model</h5><div class="pmodel"><input id="pmIn" list="pmList" placeholder="${esc(cur.current)}"><datalist id="pmList"></datalist><button class="btn" onclick="pmList('${cur.target}')">List</button><button class="btn go" onclick="pmUse('${cur.target}')">Use</button></div><small id="pmMsg" style="color:var(--mut);margin-left:6px"></small>`:'')+
+    '<a class="plink" onclick="$(\'mpop\').style.display=\'none\';openModels()">Shob model settings →</a>';P.style.display='block'}
+document.addEventListener('click',e=>{if(!e.target.closest('#mpop')&&!e.target.closest('#mchip'))$('mpop').style.display='none'});
+async function setMain(p){await api('/api/settings',{main_provider:p});await loadModelChip();$('mpop').style.display='none';modelPop({stopPropagation(){}})}
+async function pmList(t){$('pmMsg').textContent='anchhi…';const r=await api('/api/models/list?ws='+WS+'&target='+encodeURIComponent(t));if(r.error){$('pmMsg').textContent='❌ '+r.error;return}
+  $('pmList').innerHTML=r.models.map(m=>`<option value="${esc(m)}">`).join('');$('pmMsg').textContent=r.models.length+' ta model — box-e click kore bechho';$('pmIn').focus()}
+async function pmUse(t){const m=$('pmIn').value.trim();if(!m)return;const r=await fetch('/api/models/set',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({target:t,model:m})});
+  if(r.ok){await loadModelChip();refresh();$('mpop').style.display='none'}else{$('pmMsg').textContent='❌ hoy ni'}}
+
 let HELLO_DONE=false;
 async function donHello(){if(HELLO_DONE)return;HELLO_DONE=true;try{const r=await api('/api/don/hello?ws='+WS);if(!r.reply)return;
   $('log').insertAdjacentHTML('beforeend',bubble({role:'assistant',content:r.reply,model:r.model,task_type:'persona',id:r.id}));$('log').scrollTop=1e9;$('caption').textContent=r.reply;
@@ -289,8 +429,8 @@ async function hydrateImages(){
       el.insertAdjacentHTML('beforeend','<br><img src="'+u+'" style="max-width:100%;border-radius:10px;margin-top:6px">')}catch(e){}}
 }
 function bubble(m){
-  const fb=m.role=='assistant'&&m.id?`<button onclick="fb(${m.id},1)">👍</button><button onclick="fb(${m.id},-1)">👎</button>`:'';
-  const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}${m.id&&m.content.length>120?` <button onclick="exportMsg(${m.id},'pdf')" title="PDF">📄</button><button onclick="exportMsg(${m.id},'docx')" title="Word">📝</button>`:''}</div>`:'';
+  const fb=m.role=='assistant'&&m.id?`<button onclick="fb(${m.id},1)" title="Bhalo"><svg class="ic sm"><use href="#i-up"/></svg></button><button onclick="fb(${m.id},-1)" title="Bhul — shekhao"><svg class="ic sm"><use href="#i-down"/></svg></button>`:'';
+  const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}${m.id&&m.content.length>120?` <button onclick="exportMsg(${m.id},'pdf')" title="PDF download"><svg class="ic sm"><use href="#i-pdf"/></svg><small>PDF</small></button><button onclick="exportMsg(${m.id},'docx')" title="Word download"><svg class="ic sm"><use href="#i-pdf"/></svg><small>Word</small></button>`:''}</div>`:'';
   return `<div class="msg ${m.role}"><div class="b">${md(m.content).replace(/\[\[file:([\w.\-]+)\]\]/g,(x,f)=>`<button class="btn" onclick="dlFile('${f}')">⬇ ${f}</button>`)
     .replace(/\[\[link:(https:\/\/[^\]\s|]+)\|([^\]\n]+)\]\]/g,(x,u,l)=>`<a class="btn go" style="display:inline-block;text-decoration:none;margin:4px 0" href="${unesc(u).replace(/"/g,'%22')}" target="_blank" rel="noopener">💬 ${l}</a>`)
     .replace(/\[\[path:([^\]\n]+)\]\]/g,(x,p)=>{const raw=unesc(p);const nm=raw.split(/[\\/]/).filter(Boolean).pop()||raw;return `<button class="btn dlp" data-p="${encodeURIComponent(raw)}" onclick="dlPath(decodeURIComponent(this.dataset.p))">⬇ ${esc(nm)}${/\.\w{1,5}$/.test(nm)?'':'.zip'}</button>`})}</div>${meta}</div>`;
@@ -344,8 +484,8 @@ async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh
 async function addMem(){const t=await uiPrompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
-  await api('/api/settings',{assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
-  ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('dlgSet').close();refresh()}
+  await api('/api/settings',{assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
+  ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('setMsg').textContent='✓ Save hoyeche';setTimeout(()=>$('dlgSet').close(),700);refresh();loadModelChip()}
 let WSNEW=false;
 function fillWs(w){$('w_n').value=w.name||'';$('w_k').value=w.kind||'own';$('w_c').value=w.client||'';$('w_f').value=w.folder||'';$('w_o').value=w.notes||'';
   $('w_v').value=w.brand_voice||'';$('w_r').value=w.rules||'';$('w_b').value=w.monthly_budget??15;$('w_a').checked=!!w.archived;$('w_cl').style.display=$('w_k').value=='client'?'':'none';$('w_err').textContent=''}
@@ -598,7 +738,7 @@ async function renderCtl(){
          <li>Client ID copy, "Generate secret" chepe secret copy &gt; upore paste kore Save &gt; Connect.</li>
          <li>Canva-r niyom: public integration onnoder jonno chalu korte review lage; private integration Enterprise plan-e. Nijer account-e connect na hole Canva-r ei shorto-i karon.</li>`)+
       `<h3 style="margin-top:12px">Onnanno platform</h3><div class="row"><span>WordPress / WooCommerce, Shopify, Chatwoot, Cal.com, GitHub, Notion, Brevo, Cloudflare, Google Ads, GA4, Search Console, Custom API</span><button class="btn" onclick="goTab('c','Connectors')">Connectors-e add</button></div>
-      <div class="row"><span>Facebook / Instagram (Meta ads, page)</span><button class="btn" onclick="document.getElementById('dlgSet').showModal()">Settings</button></div>
+      <div class="row"><span>Facebook / Instagram (Meta ads, page)</span><button class="btn" onclick="goTab('i','Integrations')">Integrations</button></div>
       <div class="row"><span>Telegram (phone theke DreamOS)</span><button class="btn" onclick="goTab('t','Telegram')">Telegram</button></div>
       <div class="row"><span>AI model (Gemini, Claude, OpenAI, cloud)</span><button class="btn" onclick="goTab('k','Cloud AI')">Cloud AI</button></div>
       <p style="color:var(--mut);margin-top:8px">Connect korar por chat-e: <code>gmail</code>, <code>gmail draft 1</code>, <code>drive</code>, <code>drive upload &lt;folder&gt;</code>, <code>calendar</code>, <code>calendar add: ...</code>, <code>youtube</code>, <code>canva: eid offer instagram post</code>, <code>canva list</code>, <code>canva export &lt;id&gt; png</code>, <code>seo plan &lt;site&gt;</code></p>`;return}
