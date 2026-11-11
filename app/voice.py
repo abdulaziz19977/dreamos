@@ -7,7 +7,7 @@ from . import db
 from .log import log
 
 LANGS = {"bn": "bn", "en": "en", "hi": "hi", "ar": "ar"}   # first part of the UI lang code
-EDGE_VOICES = {"bn": "bn-BD-NabanitaNeural", "en": "en-US-AriaNeural", "hi": "hi-IN-SwaraNeural", "ar": "ar-QA-AmalNeural"}
+EDGE_VOICES = {"bn": "bn-BD-PradeepNeural", "en": "en-US-AriaNeural", "hi": "hi-IN-SwaraNeural", "ar": "ar-QA-AmalNeural"}
 CACHE = db.DATA / "tts_cache"
 _model = {"m": None, "name": None, "state": "idle", "err": ""}
 INSTALL = {"status": "idle", "log": ""}
@@ -111,10 +111,40 @@ async def _edge(text, voice, rate):
     return bytes(out)
 
 
+_bn_cache = {}
+
+
+def to_bangla_script(text, ws_id=0):
+    """Banglish (Bangla in English letters) sounds wrong in a Bangla voice: rewrite it in Bangla script first (fast AI, cached).
+    English product names stay English. Without an AI it returns the text unchanged."""
+    latin = sum(c.isascii() and c.isalpha() for c in text)
+    bangla = sum("\u0980" <= c <= "\u09ff" for c in text)
+    if latin < 12 or latin < bangla * 2 or db.get_setting("tts_banglish", "1") != "1":
+        return text
+    k = hashlib.sha1(text.encode()).hexdigest()
+    if k in _bn_cache:
+        return _bn_cache[k]
+    try:
+        from . import agent
+        out = agent.llm(ws_id, "Rewrite the text in natural SPOKEN Bangla using Bangla script (বাংলা), exactly the same meaning, friendly tone. "
+                        "Keep brand/product names, URLs-free. Numbers as Bangla words or digits. Reply with the rewritten text only.", text[:900], "simple")
+    except Exception:
+        out = None
+    out = (out or "").strip()
+    if out and sum("\u0980" <= c <= "\u09ff" for c in out) > 5:
+        _bn_cache[k] = out
+        if len(_bn_cache) > 300:
+            _bn_cache.pop(next(iter(_bn_cache)))
+        return out
+    return text
+
+
 def synth(text, lang="en-US", ws_id=0):
     """Returns (mp3 bytes, engine) or raises. Short phrases are cached on disk."""
     text = text.strip()[:900]
     eng, lc = tts_engine(), lang_code(lang)
+    if lc == "bn" and eng != "browser":
+        text = to_bangla_script(text, ws_id)
     if eng == "browser" or not text:
         raise RuntimeError("browser voice")
     voice = db.get_setting(f"tts_voice_{lc}") or EDGE_VOICES[lc]

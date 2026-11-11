@@ -1,0 +1,107 @@
+"""Tasks (date/day-wise, Banglish parser, repeats, reminders) and Don (wake word, greeting -> mood -> date + today's tasks, Bangla voice)."""
+import datetime as dt, time
+from fastapi.testclient import TestClient
+from app import db, tasks, persona, voice
+import app.main as m
+
+c = TestClient(m.app)
+A = {"x-token": m.TOKEN}
+WED = dt.date(2026, 11, 11)
+
+
+def test_parser_banglish_dates_times_repeats():
+    P = lambda s: tasks.parse_when(s, WED)[:3]
+    assert P("kal bikal 4tay Rahim-er sathe meeting") == (dt.date(2026, 11, 12), "16:00", "")
+    assert P("15 tarikh invoice pathate hobe")[0] == dt.date(2026, 11, 15)
+    assert P("5 tarikh rent")[0] == dt.date(2026, 12, 5)                     # passed this month -> next month
+    assert P("proti shukrobar report")[1:] == ("", "weekly:4") and P("proti shukrobar report")[0] == dt.date(2026, 11, 13)
+    assert P("protidin sokal 9tay email")[1:] == ("09:00", "daily")
+    assert P("agami shombar 10:30 am dentist") == (dt.date(2026, 11, 16), "10:30", "")
+    assert P("porshu rat 9tay call") == (dt.date(2026, 11, 13), "21:00", "")
+    assert P("20 Nov demo")[0] == dt.date(2026, 11, 20) and P("3 din por renew")[0] == dt.date(2026, 11, 14)
+    assert P("next week launch")[0] == dt.date(2026, 11, 16) and P("১৫ তারিখ মিটিং")[0] == dt.date(2026, 11, 15)
+    assert P("Logo design finish") == (None, "", "")
+    d, tm, rep, rest = tasks.parse_when("15 tarikh client invoice pathate hobe, save kore rakho", WED)
+    assert tasks.clean_title(rest) == "Client invoice pathate hobe"
+    assert tasks.bangla_date(dt.date(2026, 4, 14)) == (1, "Boishakh", 1433) and tasks.bangla_date(WED) == (26, "Kartik", 1433)
+    assert tasks.bangla_date(dt.date(2026, 11, 16))[:2] == (1, "Ogrohayon")
+
+
+def test_add_list_done_repeat_move_delete():
+    ws = db.x("INSERT INTO workspaces(name,created) VALUES('Task WS',0)")
+    today = tasks.now().date()
+    t, sp = tasks.handle(ws, ("task_add", "aj sondha 7tay family dinner"))
+    assert "Family dinner" in t and "7:00 PM" in t and "সেভ" in sp
+    t2 = tasks.add(ws, "protidin sokal 9tay email check")
+    assert t2["repeat"] == "daily"
+    old = db.x("INSERT INTO tasks(ws_id,title,due_date,created) VALUES(?,?,?,0)", (ws, "Purono kaj", (today - dt.timedelta(days=2)).isoformat()))
+    rep = tasks.day_report(ws, today)
+    assert "Family dinner" in rep and "Purono kaj" in rep and "baki" in rep
+    assert "আজ" in tasks.day_report(ws, today, script=True)
+    out, sp = tasks.handle(ws, ("task_done", t2["id"]))
+    assert "Shabash" in out and db.q("SELECT COUNT(*) n FROM tasks WHERE ws_id=? AND title='Email check'", (ws,), one=True)["n"] == 2   # next one made
+    out, _ = tasks.handle(ws, ("task_move", old, "shukrobar 4tay"))
+    assert "Shukrobar" in out and tasks.get(old)["due_time"] == "16:00"
+    assert "muche" in tasks.handle(ws, ("task_del", old))[0] and tasks.get(old) is None
+    assert "pai ni" in tasks.handle(ws + 999, ("task_done", t2["id"]))[0]          # other project's task can't be touched
+    assert "Samner" in tasks.week_report(ws + 500)
+
+
+def test_reminder_15_minutes_before():
+    ws = db.x("INSERT INTO workspaces(name,created) VALUES('Rem WS',0)")
+    n = tasks.now()
+    soon = (n + dt.timedelta(minutes=10)).strftime("%H:%M")
+    later = (n + dt.timedelta(minutes=50)).strftime("%H:%M")
+    if soon < n.strftime("%H:%M") or later < soon:          # near midnight: skip
+        return
+    a = db.x("INSERT INTO tasks(ws_id,title,due_date,due_time,created) VALUES(?,?,?,?,0)", (ws, "Client call", n.date().isoformat(), soon))
+    db.x("INSERT INTO tasks(ws_id,title,due_date,due_time,created) VALUES(?,?,?,?,0)", (ws, "Later", n.date().isoformat(), later))
+    got = [r["id"] for r in tasks.due_reminders(15)]
+    assert a in got and all(tasks.get(i)["title"] != "Later" for i in got) and tasks.due_reminders(15) == []
+
+
+def test_don_wake_greet_mood_brief_and_chat_api():
+    assert persona.is_wake("ok Don") and persona.is_wake("hey don!") and persona.is_wake("Don") and persona.is_wake("ওকে ডন")
+    assert not persona.is_wake("don't do that") and not persona.is_wake("ok done with it")
+    assert persona.strip_name("Don, aj ki kaj?") == "aj ki kaj?"
+    r = c.post("/api/chat", json={"ws": 1, "text": "ok Don"}, headers=A).json()
+    assert r["model"] == "Don" and "Noman" in r["reply"] and "?" in r["reply"] and any("ঀ" <= ch <= "৿" for ch in r["speak"])
+    tasks.add(1, "aj rat 11tay backup check")
+    r = c.post("/api/chat", json={"ws": 1, "text": "valo, tomar ki khobor?"}, headers=A).json()
+    assert tasks.day_line() in r["reply"] and "Backup check" in r["reply"]
+    assert ("Ami-o bhalo" in r["reply"] or "Amar khobor" in r["reply"])
+    assert "আজ" in r["speak"]
+    r = c.post("/api/chat", json={"ws": 1, "text": "Don, aj ki kaj?"}, headers=A).json()
+    assert r["task_type"] == "tasks" and "Backup check" in r["reply"]
+    r = c.post("/api/chat", json={"ws": 1, "text": "kal 4tay Rahim meeting save kore rakho"}, headers=A).json()
+    assert r["task_type"] == "tasks" and "Rahim meeting" in r["reply"]
+    persona.STATE.clear()
+    assert persona.followup(1, "valo") is None                       # no greeting -> not a follow-up
+    st = c.get("/api/state?ws=1", headers=A).json()
+    assert st["assistant"] == "Don"
+
+
+def test_negative_mood_is_kind():
+    persona.greet(1)
+    t, sp = persona.followup(1, "valo na, khub tired")
+    assert ("kharap laglo" in t or "bishram" in t) and "📅" in t
+
+
+def test_tasks_api(monkeypatch):
+    r = c.post("/api/tasks", json={"ws": 1, "text": "porshu sokal 10tay bank"}, headers=A).json()
+    assert "Bank" in r["reply"]
+    lst = c.get("/api/tasks?ws=1&scope=week", headers=A).json()
+    tid = next(t["id"] for t in lst["items"] if t["title"] == "Bank")
+    assert "Bank" in lst["lines"][str(tid)]
+    assert "Shabash" in c.post(f"/api/tasks/{tid}", json={"ws": 1, "action": "done"}, headers=A).json()["reply"]
+    assert c.post(f"/api/tasks/{tid}", json={"ws": 1, "action": "x"}, headers=A).status_code == 400
+
+
+def test_banglish_spoken_in_bangla_script(monkeypatch):
+    from app import agent
+    monkeypatch.setattr(agent, "llm", lambda ws, s, u, t="simple": "আজ তোমার দুইটা কাজ আছে, প্রথমটা ক্লায়েন্ট মিটিং।")
+    assert voice.to_bangla_script("Aj tomar duita kaj ache, prothomta client meeting.", 1).startswith("আজ")
+    assert voice.to_bangla_script("আজ তোমার কাজ আছে", 1) == "আজ তোমার কাজ আছে"
+    db.set_setting("tts_banglish", "0")
+    assert voice.to_bangla_script("Aj tomar duita kaj ache, prothomta client meeting.", 1).startswith("Aj")
+    db.set_setting("tts_banglish", "1")

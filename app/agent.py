@@ -984,6 +984,16 @@ def scheduler_loop():
                 monitor.tick(notify, (lambda s, u: llm(0, s, u, "research")) if router.choose("research", 0)[0] else None)
             except Exception:
                 pass
+            try:
+                from . import tasks as tk, persona
+                for r in tk.due_reminders(15):
+                    hhmm = tk._fmt_time(r["due_time"])
+                    msg = f"{persona.owner()}, {hhmm}-e: {r['title']}"
+                    notify(f"⏰ {persona.name()}: {hhmm}", r["title"])
+                    tk.ANNOUNCE.append((time.time(), r["ws_id"], "⏰ " + msg, f"{persona.owner()}, একটু পরেই কাজ আছে: {r['title']}।"))
+                    del tk.ANNOUNCE[:-50]
+            except Exception:
+                pass
             for w in db.q("SELECT * FROM workflows WHERE enabled=1"):
                 if _due(w, now):
                     db.x("UPDATE workflows SET last_run=? WHERE id=?", (time.time(), w["id"]))

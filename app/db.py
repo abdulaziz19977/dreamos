@@ -47,6 +47,10 @@ CREATE TABLE IF NOT EXISTS runs(
 CREATE TABLE IF NOT EXISTS connectors(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ws_id INTEGER DEFAULT 0, name TEXT, preset TEXT, base_url TEXT, auth_type TEXT,
   secret_json TEXT DEFAULT '{}', created REAL, UNIQUE(ws_id, name));
+CREATE TABLE IF NOT EXISTS tasks(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ws_id INTEGER, title TEXT, due_date TEXT DEFAULT '', due_time TEXT DEFAULT '',
+  repeat TEXT DEFAULT '', done INTEGER DEFAULT 0, done_at REAL, reminded INTEGER DEFAULT 0, notes TEXT DEFAULT '', created REAL);
+CREATE INDEX IF NOT EXISTS tasks_due ON tasks(ws_id, done, due_date);
 CREATE TABLE IF NOT EXISTS cmdcount(norm TEXT, ws_id INTEGER, n INTEGER DEFAULT 0, PRIMARY KEY(norm, ws_id));
 """
 

@@ -130,6 +130,7 @@ def state(request: Request, ws: int = 1):
         "providers": {p: {"label": c["label"], "connected": providers.available(p, ws), "own_key": bool(db.get_setting(f"ws{ws}:" + (c["key"] or "_"))), "model": providers.model_name(p)}
                       for p, c in providers.PROVIDERS.items()},
         "me": {"name": u["name"], "role": u["role"]},
+        "assistant": __import__("app.persona", fromlist=["name"]).name(),
         "pending": db.q("SELECT * FROM approvals WHERE status='pending' ORDER BY id DESC") if u["role"] == "admin" else [],
         "memories": db.q("SELECT * FROM memories WHERE ws_id=? OR ws_id=0 ORDER BY id DESC LIMIT 100", (ws,)),
         "history": db.q("SELECT * FROM messages WHERE ws_id=? ORDER BY id DESC LIMIT 40", (ws,))[::-1],
@@ -246,6 +247,49 @@ def oauth_callback(state: str = "", code: str = "", error: str = ""):
                         f"<div style='max-width:520px;text-align:center'><h2 style='color:{color}'>DreamOS</h2><p>{_h.escape(msg)}</p></div>")
 
 
+@app.get("/api/tasks")
+def tasks_list(request: Request, ws: int = 1, scope: str = "today"):
+    from . import tasks as tk
+    need_ws(request, ws)
+    today = tk.now().date()
+    items = tk.upcoming(ws, 7) if scope == "week" else tk.for_day(ws, today)
+    return {"items": items, "overdue": tk.overdue(ws), "undated": tk.undated(ws) if scope == "week" else [], "day": tk.day_line(today),
+            "lines": {t["id"]: tk.line(t, show_date=scope == "week") for t in items + tk.overdue(ws)}}
+
+
+@app.post("/api/tasks")
+async def tasks_add(request: Request):
+    from . import tasks as tk
+    d = await request.json()
+    ws = int(d.get("ws", 1))
+    need_ws(request, ws)
+    if not str(d.get("text", "")).strip():
+        raise HTTPException(400, "kaj likho")
+    t, sp = tk.handle(ws, ("task_add", str(d["text"])[:500]))
+    return {"reply": t, "speak": sp}
+
+
+@app.post("/api/tasks/{tid}")
+async def tasks_update(tid: int, request: Request):
+    from . import tasks as tk
+    d = await request.json()
+    ws = int(d.get("ws", 1))
+    need_ws(request, ws)
+    a = d.get("action")
+    intent = {"done": ("task_done", tid), "undo": ("task_undo", tid), "delete": ("task_del", tid), "move": ("task_move", tid, str(d.get("when", "")))}.get(a)
+    if not intent:
+        raise HTTPException(400, "action?")
+    t, sp = tk.handle(ws, intent)
+    return {"reply": t, "speak": sp}
+
+
+@app.get("/api/tasks/announce")
+def tasks_announce(request: Request, ws: int = 1, since: float = 0):
+    from . import tasks as tk
+    need_ws(request, ws)
+    return {"items": [{"ts": a[0], "text": a[2], "speak": a[3]} for a in tk.ANNOUNCE if a[0] > since and a[1] == ws], "now": time.time()}
+
+
 @app.get("/api/models/targets")
 def models_targets(ws: int = 1):
     from . import models
@@ -348,6 +392,21 @@ def _prepare(d, user):
         db.x("INSERT INTO memories(ws_id,kind,text,ts) VALUES(?,?,?,?)", (ws_id, "fact", m.group(2).strip(), time.time()))
         return {"done": _say(ws_id, "✅ Mone rekhe dilam (" + ws["name"] + " workspace e).", "system", "memory", "memory command")}
 
+    # Don (persona) + tasks: instant, no AI call
+    from . import persona, tasks as tk
+    if not imgs and not HELP_RE.match(persona.strip_name(text)):
+        if persona.is_wake(text):
+            t, sp = persona.greet(ws_id)
+            return {"done": _say(ws_id, t, persona.name(), "persona", "greeting — AI call lage nai", speak=sp)}
+        f = persona.followup(ws_id, text)
+        if f:
+            return {"done": _say(ws_id, f[0], persona.name(), "persona", "day brief — AI call lage nai", speak=f[1])}
+        ti = tk.detect(persona.strip_name(text))
+        if ti:
+            t, sp = tk.handle(ws_id, ti)
+            return {"done": _say(ws_id, t, persona.name(), "tasks", "task — AI call lage nai", speak=sp)}
+    text = persona.strip_name(text)
+
     # help: instant, no AI call
     if HELP_RE.match(text):
         return {"done": _say(ws_id, help_text(), "system", "help", "help command — AI call lage nai")}
@@ -391,7 +450,7 @@ def _prepare(d, user):
     mems = relevant_memories(ws_id, text)
     from . import profile
     from . import projects
-    system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}.\n" + projects.prompt_block(ws) + profile.prompt_block(2500) +
+    system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}.\n" + persona.prompt_block() + projects.prompt_block(ws) + profile.prompt_block(2500) +
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
               "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use. "
               "Short question -> short direct answer.\n")
@@ -544,7 +603,7 @@ async def settings(req: Request):
     if "local_enabled" in d and str(d["local_enabled"]).strip() != "":
         d["local_enabled"] = "1" if str(d["local_enabled"]).strip().lower() in ("1", "on", "true", "yes", "hae", "ha") else "0"
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "tts_engine", "tts_rate", "whisper_model", "assistant_name", "tts_voice_bn", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:

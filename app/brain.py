@@ -310,6 +310,12 @@ def brief(ws_id=None, llm=None):
         parts.append("• Cholche: " + "; ".join(f"{w['name']} ({w['schedule']})" for w in wf))
     spend = db.q("SELECT COALESCE(SUM(cost),0) s FROM usage WHERE ts>?", (time.time() - 30 * 86400,), one=True)["s"]
     parts.append(f"• AI khoroch (30 din): ${spend:.2f}")
+    try:
+        from . import tasks as tk
+        tt = tk.day_report(ws_id or 1)
+        parts.insert(0, tt + "\n")
+    except Exception:
+        pass
     text = "📋 Ajker brief\n" + "\n".join(parts)
     if llm:
         try:

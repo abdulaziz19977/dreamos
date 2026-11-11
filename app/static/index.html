@@ -101,6 +101,9 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
 
 <aside id="left">
   <div class="panel"><h3>Core circuits</h3><div id="prov"></div></div>
+  <div class="panel" id="taskBox"><h3><span id="taskDay">Ajker kaj</span> <button class="btn" onclick="taskWeek()" title="Samner 7 din">7 din</button></h3>
+    <div class="scroll" id="taskList" style="max-height:24vh"></div>
+    <div style="display:flex;gap:4px;margin-top:6px"><input id="taskIn" placeholder="kal 4tay client meeting…" style="flex:1;min-width:0;background:#050914;border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:6px;font:inherit;font-size:12px" onkeydown="if(event.key=='Enter')taskAdd()"><button class="btn go" onclick="taskAdd()">+</button></div></div>
   <div class="panel grow"><h3>Memory <button class="btn" onclick="addMem()">+ add</button></h3><div class="scroll" id="mem"></div></div>
   <div class="panel"><h3>Usage</h3><div id="usage"></div></div>
 </aside>
@@ -121,7 +124,8 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
     <select class="lang" id="lang"><option value="bn-BD">বাংলা</option><option value="en-US">English</option><option value="hi-IN">हिन्दी</option><option value="ar-QA">العربية</option></select>
   </div>
   <div id="atts" style="display:flex;gap:6px;justify-content:center;margin-top:4px"></div>
-  <label style="font-size:11px;color:var(--mut)"><input type="checkbox" id="tts" checked> voice reply</label>
+  <div style="display:flex;gap:14px;justify-content:center;font-size:11px;color:var(--mut)"><label><input type="checkbox" id="tts" checked> voice reply</label>
+  <label title="Mic khola thakbe; nam dhore dakle (jemon 'ok Don') shunbe"><input type="checkbox" id="hf" onchange="handsFree(this.checked)"> 🎧 hands-free (<span class="aname">Don</span> bolle shunbe)</label></div>
 </div>
 
 <dialog id="dlgSet"><h3 style="margin-bottom:6px">Settings</h3>
@@ -143,6 +147,8 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
   <input id="s_par" placeholder="Ek shathe koyta kaj (default 3)">
   <label style="font-size:11px;color:var(--mut)">Code shesh hole: <select id="s_git"><option value="">(bodlabo na)</option><option value="commit">commit</option><option value="pr">GitHub Pull Request</option></select></label>
   <input id="s_gcid" placeholder="Google Ads customer ID (10 digit)"><input id="s_gmax" placeholder="Google Ads max budget/day (default 20)">
+  <label>ASSISTANT-ER NAAM (dakle shunbe: "ok &lt;naam&gt;")</label><input id="s_an" placeholder="Don">
+  <label>KONTHO (Bangla voice)</label><select id="s_vo" style="width:100%;background:#050914;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px"><option value="">(bodlabo na)</option><option value="bn-BD-PradeepNeural">Pradeep — chhele, Bangladesh</option><option value="bn-BD-NabanitaNeural">Nabanita — meye, Bangladesh</option><option value="bn-IN-BashkarNeural">Bashkar — chhele, Kolkata</option><option value="bn-IN-TanishaaNeural">Tanishaa — meye, Kolkata</option></select>
   <label>LOCAL MODEL NAME</label><input id="s_lm" placeholder="qwen2.5:7b">
   <label>MODEL OVERRIDES (optional): claude / openai / gemini</label>
   <div style="display:flex;gap:6px"><input id="m_c" placeholder="claude model"><input id="m_o" placeholder="openai model"><input id="m_g" placeholder="gemini model"></div>
@@ -192,6 +198,7 @@ async function refresh(){
   $('usage').innerHTML=`<div class="row"><span>${esc(w.name)}</span><span>$${w.spent} / $${w.monthly_budget}</span></div>`+S.stats.map(s=>`<div class="row"><span>${esc(s.model)}</span><span style="color:var(--mut)">${s.n} calls · $${s.cost}</span></div>`).join('');
   $('apprBox').dataset.n=S.pending.length;syncAppr();
   $('appr').innerHTML=S.pending.map(a=>`<div class="appr">#${a.id} ${esc(a.detail)}<div class="btns"><button class="btn go" onclick="decide(${a.id},1)">Approve</button><button class="btn no" onclick="decide(${a.id},0)">Reject</button></div></div>`).join('');
+  document.querySelectorAll('.aname').forEach(e=>e.textContent=S.assistant||'Don');loadTasks();
   $('log').innerHTML=S.history.map(m=>bubble(m)).join('');
   $('log').scrollTop=1e9;hydrateImages();
 }
@@ -199,6 +206,30 @@ async function dlPath(p){$('caption').textContent='Download hocche…';const f=a
   if(!f.ok){let d='';try{d=(await f.json()).detail}catch(e){}alert('Download hoy ni: '+(d||f.status));return}
   const cd=f.headers.get('content-disposition')||'';const m=cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)/i);
   const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=m?decodeURIComponent(m[1]):(p.split(/[\\/]/).pop()||'download');a.click();$('caption').textContent='✅ Download hoyeche'}
+let TASKWEEK=false;
+async function loadTasks(){try{const r=await api('/api/tasks?ws='+WS+'&scope='+(TASKWEEK?'week':'today'));
+  $('taskDay').textContent=TASKWEEK?'Samner 7 din':'Aj — '+r.day.split(' (')[0];
+  const row=t=>`<div class="row" style="align-items:flex-start"><label style="display:flex;gap:6px;align-items:flex-start;cursor:pointer;margin:0;letter-spacing:0;font-size:12.5px;color:var(--tx)"><input type="checkbox" style="width:auto;margin-top:3px" onchange="taskDo(${t.id},this.checked?'done':'undo')"> <span>${esc(r.lines[t.id].replace(/^☐ #\d+ /,''))}</span></label><button class="btn" style="padding:0 6px" title="Muche felo" onclick="taskDo(${t.id},'delete')">✕</button></div>`;
+  let h=r.items.map(row).join('');if(r.overdue.length)h+='<div style="color:var(--warn);font-size:11px;margin-top:6px">⚠️ Ager baki</div>'+r.overdue.map(row).join('');
+  if(TASKWEEK&&r.undated.length)h+='<div style="color:var(--mut);font-size:11px;margin-top:6px">Tarikh chara</div>'+r.undated.map(t=>`<div class="row"><span>${esc(t.title)}</span><button class="btn" style="padding:0 6px" onclick="taskDo(${t.id},'done')">✓</button></div>`).join('');
+  $('taskList').innerHTML=h||'<div style="color:var(--mut);font-size:12px">Kono kaj nai. Niche likho, ba bolo "task: kal 4tay meeting".</div>'}catch(e){}}
+function taskWeek(){TASKWEEK=!TASKWEEK;loadTasks()}
+async function taskAdd(){const v=$('taskIn').value.trim();if(!v)return;const r=await api('/api/tasks',{ws:WS,text:v});$('taskIn').value='';$('caption').textContent=r.reply.split('\n')[0];loadTasks()}
+async function taskDo(id,a){const r=await api('/api/tasks/'+id,{ws:WS,action:a});$('caption').textContent=r.reply.split('\n')[0];if(a=='done')speak(r.speak);loadTasks()}
+// hands-free: the mic stays open; saying the assistant's name wakes it ("ok Don", "Don, aj ki kaj?")
+let HF=false,hfRec=null;
+function wakeRx(){const n=(S&&S.assistant||'Don').toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return new RegExp('^\\s*(?:ok(?:ay)?|okey|hey|hi|hello|o|oi|ওকে|হেই|হাই)?\\s*,?\\s*(?:'+n+(n=='don'?'|ডন|dawn|done':'')+')(?=$|[\\s,!.?])[\\s,!.?]*(.*)$','i')}
+function handsFree(on){HF=on;if(!on){try{hfRec&&hfRec.stop()}catch(e){}hfRec=null;return}
+  if(!SR){alert('Ei browser-e hands-free hoy na (Google Chrome-e hoy). Mic chepe "ok '+(S.assistant||'Don')+'" bolo.');$('hf').checked=false;HF=false;return}
+  const start=()=>{if(!HF)return;const r=new SR();hfRec=r;r.lang=$('lang').value;r.continuous=true;r.interimResults=false;
+    r.onresult=e=>{const res=e.results[e.results.length-1];if(!res.isFinal||mode=='speaking'||mode=='thinking')return;const t=res[0].transcript.trim();
+      const m=t.match(wakeRx());if(m){const rest=m[1].trim();fromMic=true;send(rest||('ok '+(S.assistant||'Don')))}
+      else if(HFCONV){HFCONV=false;fromMic=true;send(t)}};
+    r.onend=()=>{if(HF)setTimeout(start,400)};r.onerror=ev=>{if(ev.error=='not-allowed'){HF=false;$('hf').checked=false;alert('Mic permission dao.')}};
+    try{r.start()}catch(e){}};start()}
+let HFCONV=false;
+let ANN=Date.now()/1000;
+setInterval(async()=>{try{const r=await api('/api/tasks/announce?ws='+WS+'&since='+ANN);ANN=r.now;for(const a of r.items){$('caption').textContent=a.text;speak(a.speak);loadTasks()}}catch(e){}},60000);
 async function hydrateImages(){
   for(const b of document.querySelectorAll('#log .dlp')){const p=decodeURIComponent(b.dataset.p);if(b.dataset.img||!/\.(png|jpe?g|webp)$/i.test(p))continue;b.dataset.img=1;
     try{const r=await fetch('/api/dl?path='+encodeURIComponent(p),{headers:{'x-token':TOKEN}});if(r.ok){const u=URL.createObjectURL(await r.blob());
@@ -248,7 +279,8 @@ async function send(text){
     const plain=r.reply.replace(/^#{1,6}\s+/gm,'').replace(/\*\*|`/g,'');
     $('caption').textContent=plain.length>260?plain.slice(0,260)+'…':plain;
     $('status').textContent=(r.model+' · '+r.task_type).toUpperCase();
-    speak(plain);await refresh();
+    const conv=r.task_type=='persona'&&vm&&!HF;if(r.task_type=='persona'&&HF)HFCONV=/\?\s*$/.test(plain);
+    speak(r.speak||plain,conv?()=>setTimeout(toggleMic,250):null);await refresh();
   }catch(e){$('caption').textContent='Error: '+e.message;setMode('idle')}
 }
 $('inp').addEventListener('keydown',e=>{if(e.key=='Enter')send($('inp').value)});
@@ -262,7 +294,7 @@ async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh
 async function addMem(){const t=prompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
-  await api('/api/settings',{key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
+  await api('/api/settings',{assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
   ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('dlgSet').close();refresh()}
 let WSNEW=false;
 function fillWs(w){$('w_n').value=w.name||'';$('w_k').value=w.kind||'own';$('w_c').value=w.client||'';$('w_f').value=w.folder||'';$('w_o').value=w.notes||'';

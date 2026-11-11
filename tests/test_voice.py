@@ -42,7 +42,7 @@ def test_tts_edge_cache_and_browser_fallback(monkeypatch):
     monkeypatch.setattr(voice, "_has", lambda m: m == "edge_tts")
     monkeypatch.setattr(voice, "_edge", fake)
     r = c.post("/api/tts", json={"text": "salam test unique 1", "lang": "bn-BD"})
-    assert r.status_code == 200 and r.content == b"ID3fakeaudio" and calls == ["bn-BD-NabanitaNeural"]
+    assert r.status_code == 200 and r.content == b"ID3fakeaudio" and calls == ["bn-BD-PradeepNeural"]
     c.post("/api/tts", json={"text": "salam test unique 1", "lang": "bn-BD"})
     assert len(calls) == 1   # cached
     monkeypatch.setattr(voice, "_has", lambda m: False)

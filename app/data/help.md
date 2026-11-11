@@ -9,6 +9,18 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - Voice: mic e bolo, ami pore shonai
 - `mone rakho: ...` — kichu mone rakhte
 
+## 0. Don — tomar assistant (naam Settings-e bodlano jay)
+- "ok Don" / "hey Don" bolo ba likho → "Shuprobhat Noman! Tumi kemon acho?" → tumi bolo "valo, tomar ki khobor?" → Don nijer khobor bole, ajker tarikh (Bangla tarikh shoho), ajker kaj, baki kaj, kal-er kaj bole dey
+- 🎧 hands-free tik dile mic khola thake: "Don, aj ki kaj?" bolei kaj (Google Chrome-e)
+- Kontho: Settings > KONTHO (Pradeep chhele / Nabanita meye, Bangladesh); Banglish uttor-o Bangla horofe pore shonay, tai manusher moto shonay
+
+## 0b. Kaj (task) — tarikh ar din onujayi
+- `task: kal bikal 4tay Rahim-er sathe meeting` ba "15 tarikh invoice pathate hobe, save kore rakho" — aj, kal, porshu, shombar…robibar, "agami shukrobar", "15 tarikh", "20 Nov", "3 din por", sokal/dupur/bikal/sondha/rat bujhe
+- Repeat: "protidin sokal 9tay…", "proti shukrobar…", "protimash 5 tarikh…"
+- `aj ki kaj`, `kal ki kaj`, `shukrobar ki kaj`, `15 tarikh e ki kaj`, `ei shoptaher kaj`, `tasks`
+- `task done 3`, `task delete 3`, `task move 3 shukrobar 4tay`; bam panel-e "Aj" list-e tik diye shesh
+- Shomoy deya kaj-er 15 minute age mone koriye dey (page-e kotha bole, Telegram-e message); protidin-er brief-e ajker kaj thake
+
 ## 1a. Project (nijer ar client-er)
 - Upore dropdown theke project bodlao; "＋ Notun project" diye client project khulo (naam, client, folder, notes, brand voice, rules, budget)
 - Protita project-er alada chat, memory, key, budget; client project-e DreamOS shudhu oi client-er kaj kore, onno client-er data mishay na
