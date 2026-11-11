@@ -19,6 +19,18 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `aj ki holo` — aj ki shesh holo, ki baki, kal ki ache; `baki kal` — baki kaj shob kal-e
 - `routines` — ready routine: morning (brief + calendar + Gmail), evening (rat-er review), inbox, ads, seo (`routine on seo shopnowbd.net`), money, youtube; `routine on morning`, `routine off morning`
 
+## 0c. Video edit (ei PC-tei, kothao upload na)
+- `reel <video file-er path>` — chup jayga kete bad, 9:16 reel (blur background), Bangla/English subtitle boshano, thumbnail, post caption
+- `video subtitle <file>` — shudhu subtitle (.srt + subtitle boshano copy); `video cut <file>` — shudhu chup jayga bad
+- Output project folder-er videos/ e (na thakle DreamOS exports-e), shob file-e ⬇ download
+- Lage: ffmpeg; subtitle-er jonno faster-whisper (Control center > Voice setup > Install)
+
+## 0d. Quality maapa (eval) ar mone rakha
+- `eval` — tomar dhoroner 10 ta real kaj diye DreamOS-ke porikkha, protitar /10 nombor ar ager bar theke kom/beshi
+- `eval compare` — protita connected AI-ke ek-i porikkha, ke tomar kaje best; `eval add: <kaj> | <bhalo uttore ki thakbe>`; `evals`, `eval history`
+- Don protidin rat-e diner kotha guchiye mone rakhe (decision, tottho, follow-up); porer din hello-te "Kal bolechhile…" bole
+- `kal ki kotha holo`, `shoptaher summary`
+
 ## 0b. Kaj (task) — tarikh ar din onujayi
 - `task: kal bikal 4tay Rahim-er sathe meeting` ba "15 tarikh invoice pathate hobe, save kore rakho" — aj, kal, porshu, shombar…robibar, "agami shukrobar", "15 tarikh", "20 Nov", "3 din por", sokal/dupur/bikal/sondha/rat bujhe
 - Mic-e Banglay bolleo hoy: "কাল বিকাল সাড়ে চারটায় রহিমের সাথে মিটিং সেভ করে রাখো", "আজকে কী কী কাজ আছে", "তিন নম্বর কাজ শেষ"

@@ -101,6 +101,13 @@ def followup(ws_id, text):
 def day_brief(ws_id, lead="", lead_bn=""):
     today = tasks.now().date()
     text = (lead + "\n\n" if lead else "") + f"📅 Aj {tasks.day_line(today)}\n\n" + tasks.day_report(ws_id, today)
+    try:
+        from . import recall
+        fl = recall.followup_line(ws_id, today)
+        if fl:
+            text += f"\n\n💭 {fl}"
+    except Exception:
+        pass
     nxt = tasks.for_day(ws_id, today.fromordinal(today.toordinal() + 1))
     if nxt:
         text += f"\n\nKal-er jonno {len(nxt)} ta kaj save kora ache."

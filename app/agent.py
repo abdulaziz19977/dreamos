@@ -211,6 +211,20 @@ def detect(text):
     mmd = re.match(r"^\s*models?\s*$", text, re.I) or re.match(r"^\s*models?\s+((?:claude|openai|gemini|gemini_fast|local|strong|cloud:[\w\-]+)(?:\s+\S+)?)\s*$", text, re.I)
     if mmd:
         return ("model", (mmd.group(1) if mmd.groups() else "") or "")
+    mve = re.match(r"^\s*(reel|reel banao|video edit|video subtitle|subtitle|video cut|silence cut)\s*[:\-]?\s+(.+\.(?:mp4|mov|mkv|webm|avi|m4v))\s*[\"']?\s*$", text, re.I)
+    if mve:
+        w = mve.group(1).lower()
+        return ("videoedit", mve.group(2).strip().strip("\"'"), "subtitle" if "subtitle" in w else "cut" if "cut" in w else "reel")
+    mev = re.match(r"^\s*eval\s*(?:add)\s*[:\-]\s*(.+?)\s*\|\s*(.+)$", text, re.I | re.S)
+    if mev:
+        return ("eval_add", mev.group(1).strip(), mev.group(2).strip())
+    if re.match(r"^\s*(evals|eval list)\s*$", text, re.I):
+        return ("eval_list",)
+    mer = re.match(r"^\s*(eval|eval run|quality test|test my ai)(?:\s+(compare|history))?\s*$", text, re.I)
+    if mer:
+        return ("eval_" + (mer.group(2) or "run").lower(),)
+    if re.match(r"^\s*(kal ki kotha holo|kal ki bolechilam|kal ki bolchilam|yesterday|recap|ager diner kotha|shoptaher summary|week summary)\s*\??\s*$", text, re.I):
+        return ("recall", "week" if re.search(r"shoptah|week", text, re.I) else "day")
     from . import routines as _rt
     rti = _rt.detect(text)
     if rti:
@@ -759,6 +773,15 @@ def dispatch(run, intent):
             from . import quality
             res = quality.command(intent[1])
         elif k == "deep": res = flow_deep(run, intent[1])
+        elif k == "videoedit":
+            from .tools import videoedit
+            res = videoedit.run(run, intent[1], intent[2], llm)
+        elif k.startswith("eval_"):
+            from . import evals
+            res = evals.command(run, k, intent[1:], llm)
+        elif k == "recall":
+            from . import recall
+            res = recall.show(run.ws_id, intent[1], llm)
         elif k.startswith("task_"):
             from . import tasks as tk
             res = tk.handle(run.ws_id, intent)[0]
@@ -849,7 +872,7 @@ def _plan_and_run(run, task):
 
 def plan_needed(run, intent):
     mode = db.get_setting("plan_mode", "auto")
-    if run.unattended or mode == "off" or intent[0] == "goal" or intent[0].startswith(("task_", "routine")):   # goals carry their own approval
+    if run.unattended or mode == "off" or intent[0] == "goal" or intent[0].startswith(("task_", "routine", "eval_", "recall", "videoedit")):   # goals carry their own approval
         return False
     return mode == "always" and intent[0] not in ("sk_list", "sk_show", "bp_list", "bp_show", "lessons", "deploy_list", "seo_changes", "brief") \
         or intent[0] in brain.PLAN_FOR
@@ -996,6 +1019,15 @@ def scheduler_loop():
                     pass
             try:
                 monitor.tick(notify, (lambda s, u: llm(0, s, u, "research")) if router.choose("research", 0)[0] else None)
+            except Exception:
+                pass
+            try:
+                from . import recall
+                day = f"{now:%Y%m%d}"
+                phase = "night" if now.hour >= 23 else ("morning" if now.hour >= 5 else "")
+                if phase and db.get_setting(f"recall_{phase}") != day and router.choose("simple", 0)[0]:
+                    db.set_setting(f"recall_{phase}", day)
+                    threading.Thread(target=recall.nightly, args=(llm,), daemon=True).start()
             except Exception:
                 pass
             try:
