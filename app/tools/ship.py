@@ -25,8 +25,9 @@ def ship(ctx, folder, instruction, test_cmd=None, staging=None, llm=None):
         ctx.log("2/3 commit: " + ("ok" if c.returncode == 0 else "(kichu commit korar chhilo na)"))
     if pr_note:
         res += "\n\n" + pr_note
+    hint = f"\n💡 Marketing: `launch {folder}` — landing copy, ad, reel, email, promo video brief ready kore dibo (shob draft)."
     if not staging:
-        return res + "\n\n✅ Test pass, commit korechi. Staging target dile (`| staging: <naam>`) deploy-o kore dibo."
+        return res + "\n\n✅ Test pass, commit korechi. Staging target dile (`| staging: <naam>`) deploy-o kore dibo." + hint
     ctx.log(f"3/3 staging deploy: {staging}")
     t = deploy.targets()
     st = next((x for x in t if x["name"] == staging.lower()), None)

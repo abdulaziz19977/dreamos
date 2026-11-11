@@ -34,6 +34,12 @@ Shudhu bolo, DreamOS nijei shothik skill niye kaj kore:
 - Customer data privacy (phone, address, key cloud AI-te pathabo na)
 Draft ami likhi; pathano ba publish tumi koro.
 
+## 3c. Launch marketing pack (software baniye marketing)
+- `launch <folder ba naam>` ba `launch <folder>: <brief>` — product-er README/docs theke 7 ta draft file: positioning, landing page copy, Meta ad, Google ad (character limit check kora), Reel script + 7 din calendar, email sequence, promo video brief
+- `launches` — ager pack gulo
+- Jeta jani na (price, offer, link) seta `[CONFIRM]` likhe README-te list kore; kono fake review/number likhi na
+- Shob DRAFT: ad chalano, post, email, taka khoroch tumi
+
 ## 4. Deploy (server)
 - `deploy targets`, `deploy <target>`, `rollback <target>`
 - Age staging, tarpor production; health check fail hole nijei rollback

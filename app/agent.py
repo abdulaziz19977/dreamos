@@ -7,7 +7,7 @@ import httpx
 from . import db, perms, providers, router, ext
 from .log import log
 from . import lessons, blueprints, skills, brain, monitor, clients, compare, doctor
-from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev, devloop, deploy, gads, seoflow, ship, seoauto, desktop, apifinder, agentfinder, inbox
+from .tools import files, browser, video, woo, meta, code, image, connect, seo, freedev, devloop, deploy, gads, seoflow, ship, seoauto, desktop, apifinder, agentfinder, inbox, launch
 
 RUNS = {}
 BD = dt.timezone(dt.timedelta(hours=6))
@@ -173,6 +173,11 @@ def detect(text):
     mapi = re.match(r"^\s*(?:public api|free api|api khujo|api)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mapi:
         return ("apis", mapi.group(1).strip())
+    if re.match(r"^\s*(launches|launch list|launch packs?)\s*$", text, re.I):
+        return ("launches",)
+    mln = re.match(r"^\s*launch(?:\s+pack)?\s+([^\s:]+)\s*(?:[:\-]\s*(.+))?\s*$", text, re.I | re.S)
+    if mln:
+        return ("launch", mln.group(1), (mln.group(2) or "").strip())
     if re.match(r"^\s*inbox\s*$", text, re.I):
         return ("inbox",)
     mnote = re.match(r"^\s*inbox note\s+#?(\d+)\s*$", text, re.I)
@@ -679,6 +684,8 @@ def dispatch(run, intent):
         elif k == "goal": res = brain.goal(run, intent[1])
         elif k == "apis": res = flow_apis(run, intent[1])
         elif k == "agents": res = flow_agents(run, intent[1])
+        elif k == "launch": res = launch.make(run, intent[1], intent[2], llm)
+        elif k == "launches": res = launch.listing()
         elif k == "inbox": res = inbox.inbox(run, llm)
         elif k == "inbox_note": res = inbox.note(run, intent[1])
         elif k == "bookings": res = inbox.bookings(run)
