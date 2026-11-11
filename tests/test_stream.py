@@ -16,6 +16,15 @@ def test_gemini_model_chain_fast_first():
     assert streaming.gemini_models("code")[0] == providers.model_for("gemini", "code")
 
 
+def test_picked_gemini_model_is_used_for_quick_chat_too():
+    old = (db.get_setting("main_provider", "auto"), db.get_setting("model_gemini", "gemini-3.8-flash"))
+    db.set_setting("main_provider", "gemini"); db.set_setting("model_gemini", "antigravity-preview-x")
+    try:
+        assert streaming.gemini_models("simple")[0] == "antigravity-preview-x"
+    finally:
+        db.set_setting("main_provider", old[0]); db.set_setting("model_gemini", old[1])
+
+
 def test_stream_falls_back_before_first_word(monkeypatch):
     db.set_setting("key_gemini", "G"); db.set_setting("key_openai", "O")
     def fake(p, system, messages, ws_id=0, task=None):

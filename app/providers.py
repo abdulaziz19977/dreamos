@@ -116,7 +116,7 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
         if model:
             chain = [name]
         else:   # quick jobs (understand / classify / chat) start on the fast model; busy or slow model -> next Gemini model
-            fast = db.get_setting("model_gemini_fast", "gemini-3.5-flash-lite") if task == "simple" else ""
+            fast = db.get_setting("model_gemini_fast", "gemini-3.5-flash-lite") if task == "simple" and db.get_setting("main_provider", "auto") != "gemini" else ""
             chain = list(dict.fromkeys(m for m in (fast, name, "gemini-3.6-flash", "gemini-3.5-flash-lite") if m))
         wait = 45 if quick else 150
         last = None
@@ -136,7 +136,7 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
             except httpx.TimeoutException:
                 last = RuntimeError(f"Gemini {nm}: {wait}s e uttor dilo na (Google busy)")
                 continue
-            if r.status_code in (404, 429, 500, 503) and nm != chain[-1]:
+            if r.status_code in (400, 404, 429, 500, 503) and nm != chain[-1]:   # 400: model takes another API (e.g. agent-only) -> next
                 last = RuntimeError(f"Gemini {nm}: HTTP {r.status_code}")
                 continue
             r.raise_for_status()
@@ -247,8 +247,8 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
             except httpx.TimeoutException:
                 last = RuntimeError(f"Gemini {nm}: uttor dite deri ({read_to}s)")
                 continue                          # slow / overloaded: next Gemini model
-            if r.status_code in (404, 429, 500, 503):
-                last = RuntimeError(f"Gemini {nm}: HTTP {r.status_code}")
+            if r.status_code in (404, 429, 500, 503) or (r.status_code == 400 and nm != chain[-1]):
+                last = RuntimeError(f"Gemini {nm}: HTTP {r.status_code} {r.text[:160]}")
                 continue
             if r.status_code in (401, 403):
                 r.raise_for_status()

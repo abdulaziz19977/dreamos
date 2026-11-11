@@ -18,7 +18,8 @@ def _sse_lines(resp):
 def gemini_models(task):
     main = providers.model_for("gemini", task)
     fast = db.get_setting("model_gemini_fast", "gemini-3.5-flash-lite")
-    first = fast if (task in QUICK and fast) else main
+    pinned = db.get_setting("main_provider", "auto") == "gemini"   # he picked this exact model in the top bar: use it for everything
+    first = fast if (task in QUICK and fast and not pinned) else main
     out = []
     for m in (first, main) + GEMINI_FALLBACK:
         if m and m not in out:
