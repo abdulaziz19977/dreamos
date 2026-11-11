@@ -32,7 +32,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth")
 
 
 def hash_tok(t):
@@ -187,6 +187,63 @@ async def update_workspace(ws_id: int, req: Request):
     except Exception:
         raise HTTPException(400, "ei naame project already ache")
     return {"ok": True}
+
+
+@app.get("/api/oauth/status")
+def oauth_status(request: Request, ws: int = 1):
+    from . import oauth
+    port = request.url.port or 8000
+    return {"status": oauth.status(ws), "redirect": f"http://127.0.0.1:{port}/oauth/callback"}
+
+
+@app.post("/api/oauth/client")
+async def oauth_client(req: Request):
+    from . import oauth
+    d = await req.json()
+    try:
+        oauth.set_client(str(d.get("provider", "")), d.get("client_id"), d.get("client_secret"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@app.post("/api/oauth/start")
+async def oauth_start(req: Request):
+    from . import oauth
+    d = await req.json()
+    prov = str(d.get("provider", ""))
+    if prov not in oauth.PROVIDERS:
+        raise HTTPException(400, "ajana provider")
+    redirect = f"http://127.0.0.1:{req.url.port or 8000}/oauth/callback"
+    try:
+        url = oauth.start(prov, int(d.get("ws", 0) or 0), redirect, d.get("scopes") or [], bool(d.get("per_project")))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"url": url, "redirect": redirect}
+
+
+@app.post("/api/oauth/disconnect")
+async def oauth_disconnect(req: Request):
+    from . import oauth
+    d = await req.json()
+    oauth.disconnect(str(d.get("provider", "")), int(d.get("ws", 0) or 0))
+    return {"ok": True}
+
+
+@app.get("/oauth/callback")
+def oauth_callback(state: str = "", code: str = "", error: str = ""):
+    """Google / Canva send the browser back here after you allow access (no DreamOS token needed: the random state proves it)."""
+    from fastapi.responses import HTMLResponse
+    from . import oauth
+    import html as _h
+    try:
+        ok, msg = (False, f"Permission dewa hoy ni ({error})") if error else oauth.finish(state, code)
+    except Exception as e:
+        ok, msg = False, f"Connect hoy ni: {str(e)[:300]}"
+    color = "#3dffa8" if ok else "#ff5c7a"
+    return HTMLResponse(f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>DreamOS</title>"
+                        f"<body style='background:#04060d;color:#e6eeff;font:16px system-ui;display:grid;place-items:center;height:90vh'>"
+                        f"<div style='max-width:520px;text-align:center'><h2 style='color:{color}'>DreamOS</h2><p>{_h.escape(msg)}</p></div>")
 
 
 @app.get("/api/models/targets")

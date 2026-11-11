@@ -21,6 +21,9 @@ gads {brief}                          Google Search ad plan + PAUSED campaign
 newclient {}                          Meta ads onboarding for a new client (plan + PAUSED draft)
 competitor {target}                   competitor / ad library research
 woo {}                                ShopNow BD sales/orders report
+gmail {}                              read unread Gmail and draft replies (never sends)
+calendar {}                           Google Calendar next 7 days
+canva {brief}                         make a new Canva design (right size) + design text plan
 build {brief}                         build a website / app / plugin as real files in the project folder (asks where the first time)
 sitecheck {target}                    check a built website (folder or URL): broken links, mobile view, console errors, screenshots
 deep {question}                       an important question that needs the best-quality answer (strong model plans + reviews)
@@ -107,6 +110,10 @@ def to_intent(action, a, text=""):
         return ("seo", g("url"))
     if action == "gads" and g("brief", text):
         return ("gads", g("brief", text))
+    if action in ("gmail", "calendar"):
+        return (action,)
+    if action == "canva" and g("brief", text):
+        return ("canva", g("brief", text))
     if action == "build" and g("brief", text):
         return ("build", g("brief", text))
     if action == "sitecheck":

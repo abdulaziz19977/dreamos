@@ -22,6 +22,16 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `site check <folder ba https://...>` — je kono site check
 - DreamOS je file banay (launch pack, report, screenshot, project) shob-er pashe ⬇ download button
 
+## 1e. Apps: Google, Canva ar onnanno (Control center > Apps)
+- Google ekbar connect korlei: Gmail, Drive, Calendar, Sheets, Docs, Search Console, Analytics, YouTube, Ads, Business Profile (ja tik dibe)
+- Client project-e client-er nijer Google/Canva account alada connect kora jay
+- `gmail` — unread mail-er summary + reply draft (mail-er phone/email mask kore AI-ke dei); `gmail draft 1` — Gmail-e DRAFT rakhi, pathai na
+- `drive` — Drive > DreamOS > <project> folder; `drive upload <file ba folder>` — folder zip kore upload
+- `calendar` — samner 7 din; `calendar add: kal 4tay Rahim-er sathe meeting` (age jigesh kore)
+- `youtube` — channel stats
+- `canva: eid offer instagram story` — thik size-er notun Canva design + design plan, edit link; `canva list`; `canva export <id> png` (pdf, jpg, mp4, pptx)
+- Connectors: Notion, Brevo (email/SMS), Cloudflare notun; ager gulo (WordPress, Woo, Shopify, Chatwoot, Cal.com, GitHub, GA4, Search Console, Google Ads) thakche
+
 ## 1d. Model bodlano
 - Control center > Models (ba bam-er "Core circuits"-e click): protita API-r shob model live list, bechhe "Use"
 - Chat/Telegram: `model` (ekhon kon model), `models gemini` (ki ki ache), `model gemini gemini-3.6-flash` (bodlao)

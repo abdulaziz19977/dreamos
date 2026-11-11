@@ -180,6 +180,31 @@ def detect(text):
             and re.search(r"\b(banao|baniye dao|baniye de|banate hobe|build kor|toiri kor|create kor|make a|build a|create a)\b", t)
             and not brain.is_question(text) and len(text) < 600):
         return ("build", text.strip())
+    if re.match(r"^\s*(gmail|mail|email|inbox mail|amar mail)\s*$", text, re.I):
+        return ("gmail",)
+    mgd = re.match(r"^\s*gmail draft\s+#?(\d+)\s*$", text, re.I)
+    if mgd:
+        return ("gmail_draft", int(mgd.group(1)))
+    if re.match(r"^\s*(drive|google drive)\s*$", text, re.I):
+        return ("drive",)
+    mdu = re.match(r"^\s*drive upload\s+(.+)$", text, re.I)
+    if mdu:
+        return ("drive_upload", mdu.group(1).strip())
+    if re.match(r"^\s*(calendar|google calendar|ajker meeting|meeting list)\s*$", text, re.I):
+        return ("calendar",)
+    mca = re.match(r"^\s*calendar add\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mca:
+        return ("calendar_add", mca.group(1).strip())
+    if re.match(r"^\s*(youtube|youtube stats)\s*$", text, re.I):
+        return ("youtube",)
+    if re.match(r"^\s*canva\s+list\s*$", text, re.I):
+        return ("canva_list",)
+    mce = re.match(r"^\s*canva\s+export\s+([\w\-]+)(?:\s+(png|jpg|pdf|mp4|pptx|gif))?\s*$", text, re.I)
+    if mce:
+        return ("canva_export", mce.group(1), (mce.group(2) or "png").lower())
+    mcv = re.match(r"^\s*canva\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mcv:
+        return ("canva", mcv.group(1).strip())
     msc = re.match(r"^\s*(?:site ?check|website check|check site)\s*(.*)$", text, re.I)
     if msc:
         return ("sitecheck", msc.group(1).strip())
@@ -734,6 +759,20 @@ def dispatch(run, intent):
             from .tools import sitecheck
             tgt = intent[1] or ((projects.get(run.ws_id) or {}).get("folder") or "")
             res = sitecheck.check(tgt) if tgt else "Kon site? `site check <folder ba https://...>`"
+        elif k in ("gmail", "gmail_draft", "drive", "drive_upload", "calendar", "calendar_add", "youtube"):
+            from .tools import gworkspace as gw
+            try:
+                res = {"gmail": lambda: gw.gmail(run, llm), "gmail_draft": lambda: gw.gmail_draft(run, intent[1]), "drive": lambda: gw.drive_list(run),
+                       "drive_upload": lambda: gw.drive_upload(run, intent[1]), "calendar": lambda: gw.calendar(run),
+                       "calendar_add": lambda: gw.calendar_add(run, intent[1], llm), "youtube": lambda: gw.youtube(run)}[k]()
+            except Exception as e:
+                res = f"❌ Google: {str(e)[:300]}"
+        elif k in ("canva", "canva_list", "canva_export"):
+            from .tools import canva
+            try:
+                res = canva.create(run, intent[1], llm) if k == "canva" else canva.listing(run) if k == "canva_list" else canva.export(run, intent[1], intent[2])
+            except Exception as e:
+                res = f"❌ Canva: {str(e)[:300]}"
         elif k == "model":
             from . import models
             res = models.command(intent[1], run.ws_id)

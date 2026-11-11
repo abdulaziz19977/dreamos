@@ -67,6 +67,7 @@ select.lang{background:var(--glass);color:var(--mut);border:1px solid var(--line
 .badge{position:relative}.badge i{position:absolute;top:-4px;right:-4px;background:var(--bad);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;font-style:normal}
 .ctab{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ctab .btn.on{border-color:var(--c1);color:var(--c1)}
 .ctl{max-height:46vh;overflow:auto;font-size:12.5px}
+.ctl a{color:var(--c1)}
 dialog{background:#0a1020;color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(460px,92vw);margin:auto}
 dialog::backdrop{background:rgba(0,0,0,.65);backdrop-filter:blur(4px)}
 dialog label{display:block;font-size:11px;color:var(--mut);margin:10px 0 3px;letter-spacing:.08em}
@@ -163,7 +164,7 @@ dialog input,dialog textarea{width:100%;background:#050914;border:1px solid var(
 </dialog>
 
 <dialog id="dlgCtl" style="width:min(680px,94vw);max-height:88vh;overflow-y:auto;overflow-x:hidden"><h3>Control center</h3>
-  <div class="ctab"><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('c',this)">Connectors</button><button class="btn" onclick="ctab('o',this)">Local AI</button><button class="btn" onclick="ctab('s',this)">Voice setup</button><button class="btn" onclick="ctab('x',this)">Extensions</button><button class="btn" onclick="ctab('d',this)">Deploy</button><button class="btn" onclick="ctab('t',this)">Telegram</button><button class="btn" onclick="ctab('k',this)">Cloud AI</button><button class="btn" id="ctabM" onclick="ctab('m',this)">Models</button><button class="btn" onclick="ctab('a',this)">Amar AI</button></div>
+  <div class="ctab"><button class="btn" id="ctabG" onclick="ctab('g',this)">Apps (Google, Canva…)</button><button class="btn on" onclick="ctab('p',this)">Permissions</button><button class="btn" onclick="ctab('w',this)">Workflows</button><button class="btn" onclick="ctab('n',this)">Notifications</button><button class="btn" onclick="ctab('i',this)">Integrations</button><button class="btn" onclick="ctab('v',this)">Voice phrase</button><button class="btn" onclick="ctab('u',this)">Users</button><button class="btn" onclick="ctab('r',this)">Runs</button><button class="btn" onclick="ctab('l',this)">Logs</button><button class="btn" onclick="ctab('c',this)">Connectors</button><button class="btn" onclick="ctab('o',this)">Local AI</button><button class="btn" onclick="ctab('s',this)">Voice setup</button><button class="btn" onclick="ctab('x',this)">Extensions</button><button class="btn" onclick="ctab('d',this)">Deploy</button><button class="btn" onclick="ctab('t',this)">Telegram</button><button class="btn" onclick="ctab('k',this)">Cloud AI</button><button class="btn" id="ctabM" onclick="ctab('m',this)">Models</button><button class="btn" onclick="ctab('a',this)">Amar AI</button></div>
   <div class="ctl" id="ctl"></div>
   <div style="text-align:right;margin-top:10px"><button class="btn" onclick="this.closest('dialog').close()">Close</button></div></dialog>
 <script>
@@ -447,6 +448,14 @@ let CT=null,ctabId='p';
 async function openCtl(){CT=await api('/api/control');ctabId='p';renderCtl();$('dlgCtl').showModal();await api('/api/notes/read',{});$('unread').style.display='none'}
 async function pfSave(mk){$('pf_out').textContent=mk?'model banachhi (1-2 minute)…':'saving…';try{const r=await fetch('/api/profile',{method:'POST',headers:{'content-type':'application/json','x-token':TOKEN},body:JSON.stringify({owner:$('pf_o').value,text:$('pf_t').value,make_model:mk,base:$('pf_b').value})});const j=await r.json();$('pf_out').textContent=r.ok?(j.model?('✅ '+j.model+' ready'):'✅ saved'):(j.detail||'error')}catch(e){$('pf_out').textContent=String(e)}}
 async function slotAdd(){try{const r=await fetch('/api/cloud/slots',{method:'POST',headers:{'content-type':'application/json','x-token':TOKEN},body:JSON.stringify({preset:$('ck_p').value,name:$('ck_n').value,key:$('ck_k').value,model:$('ck_m').value,base:$('ck_b').value,vision:$('ck_v').checked})});const j=await r.json();if(!r.ok){$('ck_o').textContent=j.detail||'error';return}renderCtl()}catch(e){$('ck_o').textContent=String(e)}}
+async function oaClient(p){const r=await fetch('/api/oauth/client',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({provider:p,client_id:$('oa_'+p+'_id').value,client_secret:$('oa_'+p+'_sec').value})});const j=await r.json();
+  if(!r.ok){$('oa_'+p+'_o').textContent='❌ '+(j.detail||'hoy ni');return}renderCtl()}
+async function oaGo(p){const sc=[...document.querySelectorAll('.oa_sc:checked')].map(x=>x.value);const w=window.open('about:blank','_blank');
+  const r=await fetch('/api/oauth/start',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({provider:p,ws:WS,scopes:sc,per_project:$('oa_'+p+'_pp').checked})});const j=await r.json();
+  if(!r.ok){if(w)w.close();$('oa_'+p+'_o').textContent='❌ '+(j.detail||'hoy ni');return}
+  if(w)w.location=j.url;else location.href=j.url;$('oa_'+p+'_o').textContent='Notun tab-e "Allow" chapo, tarpor ekhane fire esho…';
+  let n=0;const t=setInterval(async()=>{n++;const s=await api('/api/oauth/status?ws='+WS);if(s.status[p].connected||n>90){clearInterval(t);if(ctabId=='g')renderCtl()}},4000)}
+async function oaOff(p){if(!confirm(p+' disconnect korbo?'))return;await api('/api/oauth/disconnect',{provider:p,ws:OA.status[p].per_project?WS:0});renderCtl()}
 async function openModels(){if(S.me.role!='admin')return;CT=await api('/api/control');$('dlgCtl').showModal();ctab('m',$('ctabM'))}
 async function mdList(i){const t=MT[i];$('mdo_'+i).textContent='anchhi…';const r=await api('/api/models/list?ws='+WS+'&fresh=1&target='+encodeURIComponent(t.target));
   if(r.error){$('mdo_'+i).textContent='❌ '+r.error;return}$('mdl_'+i).innerHTML=r.models.map(m=>`<option value="${esc(m)}">`).join('');$('mdo_'+i).textContent=r.models.length+' ta model — box-e click kore bechho ba likho';$('md_'+i).focus()}
@@ -481,6 +490,36 @@ async function renderCtl(){
     <div style="margin-top:6px"><button class="btn go" onclick="pfSave(false)">Save</button>
     <input id="pf_b" value="qwen2.5:7b" style="width:130px" title="base model"> <button class="btn" onclick="pfSave(true)">Amar nijer local model banao</button> <span id="pf_out" style="color:var(--mut)"></span></div>
     <p style="color:var(--mut)">"Amar nijer local model" = Ollama te <b>dreamlance-${esc(p.owner.toLowerCase())}</b> naam e model banay, je ei profile jane ar API/internet chhara chole (Ollama install + base model pull lagbe). Ekhon local model: <b>${esc(p.local_model||'-')}</b></p>`;return}
+  if(ctabId=='g'){const r=await api('/api/oauth/status?ws='+WS);const st=r.status,G=st.google,C=st.canva;window.OA=r;
+    const defs=['gmail','drive','calendar','search_console','analytics'];
+    const card=(p,o,label,extra,guide)=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px">
+      <div class="row" style="border:0"><b>${label}</b><span>${o.connected?`<b style="color:var(--ok)">● connected${o.email?' — '+esc(o.email):''}${o.per_project?' (ei project)':''}</b> <button class="btn no" onclick="oaOff('${p}')">Disconnect</button>`:'<span style="color:var(--mut)">connect nai</span>'}</span></div>
+      ${extra}
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px"><input id="oa_${p}_id" placeholder="${o.client_set?'Client ID (save kora ache — bodlate notun dao)':'Client ID'}" style="flex:1;min-width:180px"><input id="oa_${p}_sec" type="password" placeholder="Client secret" style="flex:1;min-width:160px"><button class="btn" onclick="oaClient('${p}')">Save</button></div>
+      <label style="font-size:11px;display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="oa_${p}_pp" style="width:auto"> Ei project-er (${esc(S.workspaces.find(w=>w.id==WS).name)}) jonno alada account (client-er nijer account)</label>
+      <div style="margin-top:6px"><button class="btn go" onclick="oaGo('${p}')" ${o.client_set?'':'disabled title="age client id/secret save koro"'}>${o.connected?'Abar connect / permission barao':'Connect'}</button> <small id="oa_${p}_o" style="color:var(--mut)"></small></div>
+      <details style="margin-top:6px"><summary style="cursor:pointer;color:var(--c1);font-size:12px">Ekbar-er setup (5 minute)</summary><ol style="line-height:1.7;font-size:12px;padding-left:18px">${guide}</ol></details></div>`;
+    const tabBtn=t=>[...document.querySelectorAll('#dlgCtl .ctab .btn')].find(b=>b.textContent==t);
+    window.goTab=(id,t)=>ctab(id,tabBtn(t));
+    el.innerHTML='<h3>Apps — tomar kajer platform gulo connect koro</h3><p style="color:var(--mut)">Password ba key ami type kori na: tumi nije paste koro, connect-er shomoy Google/Canva-r page-e tumi "Allow" chapo. Connect ei PC-r browser theke koro.</p>'+
+      card('google',G,'Google (Gmail, Drive, Calendar, Sheets, Docs, Search Console, Analytics, YouTube, Ads, Business Profile)',
+        `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 10px;margin-top:6px">${Object.entries(G.scope_list).map(([k,v])=>`<label style="font-size:12px;display:flex;gap:6px;align-items:center;margin:0;letter-spacing:0"><input type="checkbox" class="oa_sc" value="${k}" style="width:auto" ${(G.connected?G.scopes.includes(k):defs.includes(k))?'checked':''}> ${esc(v)}</label>`).join('')}</div>`,
+        `<li><a href="https://console.cloud.google.com/projectcreate" target="_blank">console.cloud.google.com</a>-e notun project banao (naam: DreamOS).</li>
+         <li>APIs &amp; Services &gt; Library theke ja lagbe enable koro: Gmail API, Google Drive API, Google Calendar API, Google Sheets API, Google Docs API, Google Search Console API, Google Analytics Data API, YouTube Data API v3.</li>
+         <li>Google Auth Platform (OAuth consent screen): User type <b>External</b>, app naam DreamOS, tomar email. Audience &gt; Test users-e tomar Gmail add koro.</li>
+         <li>Clients &gt; Create client &gt; Application type <b>Desktop app</b> &gt; Create. Client ID ar Client secret upore paste kore Save.</li>
+         <li>Connect chapo &gt; tomar Google account bechho &gt; "Allow". (Testing mode-e Google 7 din por abar connect chaite pare; "Publish app" korle ta hoy na, tokhon "unverified app" lekha ashle Advanced &gt; Go to DreamOS.)</li>`)+
+      card('canva',C,'Canva (design banano, export)','<p style="font-size:12px;color:var(--mut);margin-top:4px">Redirect URL (Canva-te hubohu boshabe): <code>'+esc(r.redirect)+'</code></p>',
+        `<li><a href="https://www.canva.com/developers/integrations/connect-api" target="_blank">canva.com/developers</a> &gt; Your integrations &gt; Create an integration.</li>
+         <li>Scopes: design:content (read + write), design:meta (read), asset (read + write), profile (read).</li>
+         <li>Authentication &gt; Redirect URL-e upore-r URL ta boshao (port shoho, hubohu).</li>
+         <li>Client ID copy, "Generate secret" chepe secret copy &gt; upore paste kore Save &gt; Connect.</li>
+         <li>Canva-r niyom: public integration onnoder jonno chalu korte review lage; private integration Enterprise plan-e. Nijer account-e connect na hole Canva-r ei shorto-i karon.</li>`)+
+      `<h3 style="margin-top:12px">Onnanno platform</h3><div class="row"><span>WordPress / WooCommerce, Shopify, Chatwoot, Cal.com, GitHub, Notion, Brevo, Cloudflare, Google Ads, GA4, Search Console, Custom API</span><button class="btn" onclick="goTab('c','Connectors')">Connectors-e add</button></div>
+      <div class="row"><span>Facebook / Instagram (Meta ads, page)</span><button class="btn" onclick="document.getElementById('dlgSet').showModal()">Settings</button></div>
+      <div class="row"><span>Telegram (phone theke DreamOS)</span><button class="btn" onclick="goTab('t','Telegram')">Telegram</button></div>
+      <div class="row"><span>AI model (Gemini, Claude, OpenAI, cloud)</span><button class="btn" onclick="goTab('k','Cloud AI')">Cloud AI</button></div>
+      <p style="color:var(--mut);margin-top:8px">Connect korar por chat-e: <code>gmail</code>, <code>gmail draft 1</code>, <code>drive</code>, <code>drive upload &lt;folder&gt;</code>, <code>calendar</code>, <code>calendar add: ...</code>, <code>youtube</code>, <code>canva: eid offer instagram post</code>, <code>canva list</code>, <code>canva export &lt;id&gt; png</code>, <code>seo plan &lt;site&gt;</code></p>`;return}
   if(ctabId=='m'){const r=await api('/api/models/targets?ws='+WS);window.MT=r.targets;
     el.innerHTML='<h3>Models — kon API-te kon model chalbe</h3><p style="color:var(--mut)">"List" chaple oi API-r shob model ashbe (live). Bechhe "Use" chapo. Naam jana thakle nije-o likhte paro.</p>'+
     r.targets.map((t,i)=>`<div class="row" style="flex-wrap:wrap;align-items:center"><span style="min-width:180px"><b>${esc(t.label)}</b><br><small style="color:var(--mut)">ekhon: ${t.connected?esc(t.current):'connect nai'}</small></span>

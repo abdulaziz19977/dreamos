@@ -27,6 +27,12 @@ PRESETS = {
                "extra_headers": {"cal-api-version": "2024-08-13"},
                "note": "Settings > Developer > API keys. Self-hosted: set the base URL of your own Cal.com API. DreamOS only reads bookings."},
     "github": {"label": "GitHub API", "base_url": "https://api.github.com", "auth": "bearer", "fields": ["token"]},
+    "notion": {"label": "Notion (notes, docs, tasks)", "base_url": "https://api.notion.com/v1", "auth": "bearer", "fields": ["token"],
+               "extra_headers": {"Notion-Version": "2022-06-28"}, "note": "notion.so/my-integrations theke internal integration token; page-e integration share koro"},
+    "brevo": {"label": "Brevo (email/SMS marketing)", "base_url": "https://api.brevo.com/v3", "auth": "header", "header": "api-key", "fields": ["token"],
+              "note": "Brevo > SMTP & API > API keys"},
+    "cloudflare": {"label": "Cloudflare (DNS, cache)", "base_url": "https://api.cloudflare.com/client/v4", "auth": "bearer", "fields": ["token"],
+                   "note": "dash.cloudflare.com > My Profile > API Tokens (shudhu dorkari permission dao)"},
     "custom": {"label": "Custom REST API", "base_url": "", "auth": "bearer", "fields": ["token"]},
 }
 _tok = {}  # connector id -> (access_token, expires_at)
