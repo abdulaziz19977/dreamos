@@ -10,8 +10,8 @@ payload() {   # $1 = target dir: app code only (no data, no venv, no git, no cac
 }
 # ---- Windows ----
 W="$ROOT/packaging/windows/payload"; rm -rf "$W"; payload "$W"
-cp packaging/windows/install.ps1 packaging/windows/DreamOS.vbs packaging/windows/stop.vbs packaging/windows/dreamos.ico "$W/"
-for f in "$W"/*.vbs "$W"/install.ps1; do sed -i 's/\r$//; s/$/\r/' "$f"; done
+cp packaging/windows/install.ps1 packaging/windows/tray.ps1 packaging/windows/DreamOS.vbs packaging/windows/stop.vbs packaging/windows/dreamos.ico "$W/"
+for f in "$W"/*.vbs "$W"/*.ps1; do sed -i 's/\r$//; s/$/\r/' "$f"; done
 (cd packaging/windows && makensis -V2 -DVERSION="$V" dreamos.nsi)
 rm -rf "$W"
 # ---- Debian/Ubuntu .deb ----

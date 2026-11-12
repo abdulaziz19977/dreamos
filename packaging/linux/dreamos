@@ -83,8 +83,22 @@ case "${1:-open}" in
     start
     TOK="$(cat "$DREAMOS_DATA/.token" 2>/dev/null || true)"
     URL="http://localhost:$PORT/#token=$TOK"
-    (xdg-open "$URL" >/dev/null 2>&1 &) || echo "$URL"
+    # own app window (no tabs / address bar) when a Chromium-family browser exists; DREAMOS_WINDOW=browser = normal tab
+    APPB=""
+    if [ "${DREAMOS_WINDOW:-app}" != "browser" ]; then
+      for b in google-chrome google-chrome-stable chromium chromium-browser microsoft-edge brave-browser; do
+        command -v "$b" >/dev/null && { APPB="$b"; break; }
+      done
+    fi
+    if [ -n "$APPB" ]; then
+      ("$APPB" --app="$URL" --user-data-dir="$HOME_DIR/window" --class=DreamOS --no-first-run --no-default-browser-check --window-size=1440,900 >/dev/null 2>&1 &)
+    else
+      (xdg-open "$URL" >/dev/null 2>&1 &) || echo "$URL"
+    fi
     ;;
+  browser)
+    start
+    (xdg-open "http://localhost:$PORT/" >/dev/null 2>&1 &) ;;
   uninstall-user)
     "$0" stop || true
     if has_systemd; then systemctl --user disable dreamos.service 2>/dev/null || true; rm -f "$UNIT"; systemctl --user daemon-reload; fi
@@ -92,5 +106,5 @@ case "${1:-open}" in
     rm -rf "$VENV" "$HOME_DIR/.setup_ok"
     [ "$a" = "y" ] && rm -rf "$HOME_DIR"
     echo "Done. Package muchhte: sudo apt remove dreamos" ;;
-  *) echo "dreamos open|setup|start|stop|restart|status|logs|token|uninstall-user" ;;
+  *) echo "dreamos open|browser|setup|start|stop|restart|status|logs|token|uninstall-user" ;;
 esac

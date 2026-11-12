@@ -24,7 +24,7 @@ VIAddVersionKey "LegalCopyright" "DreamLance IT"
 !define MUI_ICON "dreamos.ico"
 !define MUI_UNICON "dreamos.ico"
 !define MUI_WELCOMEPAGE_TITLE "DreamOS install"
-!define MUI_WELCOMEPAGE_TEXT "DreamOS tomar PC te install hobe (admin lagbe na).$\r$\n$\r$\nInstaller Python (na thakle winget diye) ar dorkari package install korbe - internet lagbe, 5-15 minute lagte pare.$\r$\n$\r$\nTomar data (settings, key, history) ei PC tei thakbe."
+!define MUI_WELCOMEPAGE_TEXT "DreamOS tomar PC te ekta app hishebe install hobe (admin lagbe na).$\r$\n$\r$\nInstaller DreamOS-er nijer Python (~11 MB) ar dorkari package namabe - internet lagbe, 5-15 minute lagte pare. Alada kore Python install korte hobe na.$\r$\n$\r$\nDreamOS nijer window-e khulbe, ghorir pashe tray icon thakbe. Tomar data (settings, key, history) ei PC tei thakbe."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_TEXT "DreamOS ekhoni kholo"
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchNow
@@ -44,7 +44,7 @@ FunctionEnd
 Section "DreamOS (dorkari)" SecMain
   SectionIn RO
   IfFileExists "$INSTDIR\stop.vbs" 0 +2
-    ExecWait '"$WINDIR\System32\wscript.exe" "$INSTDIR\stop.vbs" /quiet'
+    ExecWait '"$WINDIR\System32\wscript.exe" "$INSTDIR\stop.vbs" /quiet /all'
   SetOutPath "$INSTDIR"
   RMDir /r "$INSTDIR\app"
   File /r "payload\*.*"
@@ -59,7 +59,7 @@ Section "DreamOS (dorkari)" SecMain
 
   CreateDirectory "$SMPROGRAMS\DreamOS"
   CreateShortcut "$SMPROGRAMS\DreamOS\DreamOS.lnk" "$WINDIR\System32\wscript.exe" '"$INSTDIR\DreamOS.vbs"' "$INSTDIR\dreamos.ico"
-  CreateShortcut "$SMPROGRAMS\DreamOS\Stop DreamOS.lnk" "$WINDIR\System32\wscript.exe" '"$INSTDIR\stop.vbs"' "$INSTDIR\dreamos.ico"
+  CreateShortcut "$SMPROGRAMS\DreamOS\Stop DreamOS.lnk" "$WINDIR\System32\wscript.exe" '"$INSTDIR\stop.vbs" /all' "$INSTDIR\dreamos.ico"
   CreateShortcut "$SMPROGRAMS\DreamOS\Settings file (dreamos.env).lnk" "notepad.exe" '"$INSTDIR\dreamos.env"'
   CreateShortcut "$SMPROGRAMS\DreamOS\Uninstall DreamOS.lnk" "$INSTDIR\Uninstall.exe"
   CreateShortcut "$DESKTOP\DreamOS.lnk" "$WINDIR\System32\wscript.exe" '"$INSTDIR\DreamOS.vbs"' "$INSTDIR\dreamos.ico"
@@ -80,12 +80,13 @@ SectionEnd
 
 Section "Uninstall"
   IfFileExists "$INSTDIR\stop.vbs" 0 +2
-    ExecWait '"$WINDIR\System32\wscript.exe" "$INSTDIR\stop.vbs" /quiet'
+    ExecWait '"$WINDIR\System32\wscript.exe" "$INSTDIR\stop.vbs" /quiet /all'
   Delete "$DESKTOP\DreamOS.lnk"
   Delete "$SMSTARTUP\DreamOS (server).lnk"
   RMDir /r "$SMPROGRAMS\DreamOS"
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\.venv"
+  RMDir /r "$INSTDIR\python"
   RMDir /r "$INSTDIR\tests"
   MessageBox MB_YESNO|MB_ICONQUESTION "Tomar DreamOS data (settings, encrypted key, chat history, lessons) o muchhe dibo?$\r$\n'No' dile data thakbe, pore abar install korle fire pabe." IDNO keep_data
     RMDir /r "$INSTDIR\data"

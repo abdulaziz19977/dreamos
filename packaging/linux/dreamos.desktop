@@ -7,3 +7,4 @@ Icon=dreamos
 Terminal=false
 Categories=Office;Development;
 StartupNotify=false
+StartupWMClass=DreamOS
