@@ -175,7 +175,8 @@ def detect(text):
         return ("apis", mapi.group(1).strip())
     from . import team as _team, improve as _imp
     from .tools import mobile as _mob
-    for _d in (_team.detect, _imp.detect, _mob.detect):
+    from . import sitebuilder as _sb
+    for _d in (_team.detect, _imp.detect, _mob.detect, _sb.detect):
         _i = _d(text)
         if _i:
             return _i
@@ -823,6 +824,9 @@ def dispatch(run, intent):
         elif k == "build":
             from . import projects
             res = projects.build(run, intent[1], llm)
+        elif k == "site_update":
+            from . import sitebuilder
+            res = sitebuilder.update(run, intent[1], intent[2], llm)
         elif k == "sitecheck":
             from . import projects
             from .tools import sitecheck

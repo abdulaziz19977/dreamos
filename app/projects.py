@@ -172,7 +172,25 @@ def build(ctx, brief, llm=None):
                   "iPhone builds need a Mac or cloud CI — note that in the plan.",
     }[kind]
     ctx.log(f"🏗 Banacchi ({kind}): {target}")
-    res = ship.ship(ctx, str(target), instr, test_cmd)
+    res = None
+    if kind == "website" and db.get_setting("site_engine", "kit") == "kit":
+        from . import sitebuilder
+        if llm is None:
+            from . import agent
+            llm = agent.llm
+        try:
+            res = sitebuilder.build_website(ctx, target, brief, llm, ws)
+        except Exception as ex:
+            ctx.log(f"Site Kit-e shomossa ({ex}) — code agent diye banachhi")
+            res = None
+        if res and sitebuilder.EXTRA_RX.search(brief):
+            ctx.log("➕ Kit-e nai emon feature ache — code agent diye jog korchhi")
+            res += "\n\n— Extra feature —\n" + ship.ship(ctx, str(target), (
+                "This website was already generated with the DreamOS Site Kit: keep its design system (assets/css/style.css classes: "
+                ".section .container .sec-head .card .grid .g2/.g3 .btn .btn-primary .btn-ghost .field .split .checks) and page structure. "
+                "Do not restyle or rewrite the existing sections. ADD ONLY the functionality from this brief that the site does not have yet: " + brief), test_cmd)
+    if res is None:
+        res = ship.ship(ctx, str(target), instr, test_cmd)
     files = sorted(str(p.relative_to(target)) for p in target.rglob("*") if p.is_file() and ".git" not in p.parts)
     out = [f"🏗 {kind} project: {target}", f"📄 {len(files)} ta file:"] + [f"  {f}" for f in files[:30]] + ([f"  … aro {len(files) - 30}"] if len(files) > 30 else [])
     out.append("\n— Build —\n" + res[-1500:])

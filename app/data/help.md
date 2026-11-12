@@ -62,9 +62,11 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 
 ## 1c. Website / software banano (file hishebe, chat-e code na)
 - `build: <ki banabo>` ba shadharon bhashay "ekta website banao ..." — prothom bar jigesh kore kon drive/folder-e rakhbo
+- Website: AI lekha + structure plan kore, DreamOS-er nijer premium design system (Site Kit) diye banay, tarpor screenshot niye designer-er moto check kore thik kore — client-ke dekhanor moto professional
 - Tarpor `<drive>/DreamLance-Projects/<project>/<kaj>/` e shajano folder: README, docs/brief, assets/css, assets/js, assets/images, tests
 - Banano shesh hole test, chokhe-dekha check (desktop + mobile screenshot, broken link, console error), ar puro folder zip download
 - `site check <folder ba https://...>` — je kono site check
+- `site update <folder>: <ki bodlabo>` — DreamOS Site Kit-e banano site-er lekha / rong / section bodlao (design thik thake), jemon `site update ~/DreamLance-Projects/x/shop: phone 01XXXXXXXXX, green color`
 - DreamOS je file banay (launch pack, report, screenshot, project) shob-er pashe ⬇ download button
 
 ## 1e. Apps: Google, Canva ar onnanno (Control center > Apps)
