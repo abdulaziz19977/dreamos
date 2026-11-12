@@ -118,6 +118,15 @@ def _old_relevant_memories(ws_id, text, limit=6):
     return [r for _, r in scored[:limit]]
 
 
+def _prov_model(p, ws):
+    if p == "cloud":       # show the real slots (groq, zai …), not the old single-model setting
+        from . import cloudslots
+        ss = cloudslots.slots(ws)
+        if ss:
+            return ", ".join(s["name"] for s in ss[:4]) + (f" +{len(ss) - 4}" if len(ss) > 4 else "")
+    return providers.model_name(p)
+
+
 @app.get("/api/state")
 def state(request: Request, ws: int = 1):
     u = request.state.user
@@ -128,7 +137,7 @@ def state(request: Request, ws: int = 1):
         w["private"] = db.get_setting(f"ws_private_{w['id']}", "0") == "1"
     return {
         "workspaces": wss,
-        "providers": {p: {"label": c["label"], "connected": providers.available(p, ws), "own_key": bool(db.get_setting(f"ws{ws}:" + (c["key"] or "_"))), "model": providers.model_name(p)}
+        "providers": {p: {"label": c["label"], "connected": providers.available(p, ws), "own_key": bool(db.get_setting(f"ws{ws}:" + (c["key"] or "_"))), "model": _prov_model(p, ws), "busy": providers.is_busy(p)}
                       for p, c in providers.PROVIDERS.items()},
         "me": {"name": u["name"], "role": u["role"]},
         "assistant": __import__("app.persona", fromlist=["name"]).name(),
