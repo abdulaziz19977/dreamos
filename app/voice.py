@@ -25,7 +25,8 @@ def lang_code(ui_lang):
 
 
 def status():
-    return {"stt": {"whisper": _has("faster_whisper"), "openai": bool(db.get_setting("key_openai")), "gemini": bool(db.get_setting("key_gemini")),
+    from . import cloudslots
+    return {"stt": {"whisper": _has("faster_whisper"), "groq": bool(cloudslots.key_for("groq")), "openai": bool(db.get_setting("key_openai")), "gemini": bool(db.get_setting("key_gemini")),
                     "engine": db.get_setting("stt_engine", "auto"), "model": db.get_setting("whisper_model", "small"), "model_state": _model["state"], "model_err": _model["err"]},
             "tts": {"edge": _has("edge_tts"), "openai": bool(db.get_setting("key_openai")), "engine": tts_engine()},
             "install": INSTALL}
@@ -130,15 +131,33 @@ def check(ws_id=0, samples=None):
     return out
 
 
+def _groq_stt(audio, lang, key):
+    """Groq Whisper large-v3: free 8 hours of audio a day, about a second for a short sentence."""
+    ext = {"audio/mpeg": "mp3", "audio/wav": "wav", "audio/ogg": "ogg", "audio/mp4": "m4a"}.get(audio_mime(audio), "webm")
+    r = httpx.post("https://api.groq.com/openai/v1/audio/transcriptions", timeout=httpx.Timeout(40, connect=10),
+                   headers={"Authorization": "Bearer " + key},
+                   data={"model": db.get_setting("groq_stt_model", "whisper-large-v3"), "language": lang_code(lang), "response_format": "json",
+                         "prompt": "Bangla ar English mishano kotha: client, meeting, website, task." if lang_code(lang) == "bn" else ""},
+                   files={"file": (f"speech.{ext}", audio, audio_mime(audio))})
+    r.raise_for_status()
+    return (r.json().get("text") or "").strip()
+
+
 def transcribe(audio, lang="en-US", ws_id=0):
     """Returns (text, engine). Tries the chosen engine, else free local first, then cloud keys."""
     pick = db.get_setting("stt_engine", "auto")
-    order = ["whisper", "gemini", "openai"] if pick == "auto" else [pick]
+    order = ["whisper", "groq", "gemini", "openai"] if pick == "auto" else [pick]
     errs = []
     for e in order:
         try:
             if e == "whisper" and _has("faster_whisper"):
                 return _whisper(audio, lang), "whisper"
+            if e == "groq":
+                from . import cloudslots
+                gk = cloudslots.key_for("groq")
+                if gk:
+                    return _groq_stt(audio, lang, gk), "groq"
+                continue
             if e == "gemini" and db.get_setting_ws(ws_id, "key_gemini"):
                 return _gemini_stt(audio, lang, ws_id), "gemini"
             if e == "openai" and db.get_setting_ws(ws_id, "key_openai"):

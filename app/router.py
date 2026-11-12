@@ -77,9 +77,26 @@ def choose(task_type, ws_id, need_vision=False):
             order.insert(0, "cloud")
         else:
             order.insert(order.index("claude") + 1 if "claude" in order else 0, "cloud")
+    if "cloud" in order and "gemini" in order and db.get_setting("cloud_first", "0") != "1":
+        # free stack: Gemini writes the best Bangla, so it goes before the free cloud slots — except code when a coding slot
+        # (Z.ai GLM) is connected: then the free coder works first and Gemini's free quota is kept for chat
+        try:
+            from . import cloudslots
+            free = cloudslots.free_only(ws_id)
+            coder = task_type == "code" and any(cloudslots.role(s, "code") <= 1 for s in cloudslots.slots(ws_id))
+        except Exception:
+            free, coder = False, False
+        ci, gi = order.index("cloud"), order.index("gemini")
+        if not free:
+            pass                                    # your own (paid) cloud model keeps its place: after Claude, before Gemini
+        elif coder and ci > gi:
+            order.remove("cloud"); order.insert(order.index("gemini"), "cloud")
+        elif not coder and ci < gi:
+            order.remove("cloud"); order.insert(order.index("gemini") + 1, "cloud")
     cands = [p for p in order if providers.available(p, ws_id) and (not need_vision or providers.vision(p))]
+    cands = providers.healthy_first(cands)
     main = db.get_setting("main_provider", "auto")      # top-bar "Main AI": you picked one AI for everything
-    if main in cands and not over_budget:
+    if main in cands and not over_budget and not providers.is_busy(main):
         return main, f"task={task_type}; tumi Main AI hishebe {providers.PROVIDERS[main]['label']} bechhe niyechho"
     if len(cands) > 1:      # saver brain: the strong (expensive) model only plans + reviews, never the everyday work
         try:

@@ -68,6 +68,8 @@ def _gemini(system, messages, ws_id, task):
             if got:                   # already showing words: don't restart with another model (would repeat text)
                 raise RuntimeError(f"Gemini {model}: {type(e).__name__}")
             last = RuntimeError(f"Gemini {model}: {'uttor dite deri korchhe (' + str(int(first_wait)) + 's)' if isinstance(e, httpx.TimeoutException) else type(e).__name__}")
+            if isinstance(e, httpx.TimeoutException) and providers.available("cloud", ws_id):
+                break         # Google is slow right now: a free cloud slot (Groq …) answers faster than the next Gemini model
     raise last or RuntimeError("Gemini fail")
 
 
@@ -90,24 +92,33 @@ def _openai_like(url, key, model, system, messages):
 
 def _cloud(system, messages, ws_id, task):
     from . import cloudslots
+    import time
     want = db.get_setting(f"model_cloud_{task}") if task in providers.TASK_MODELS else ""
     pref_slot, pref_model = (want.split("@", 1) if "@" in (want or "") else (None, want or None))
-    order = cloudslots.slots(ws_id, include_cooling=False) or cloudslots.slots(ws_id)
+    order = cloudslots.ordered(ws_id, task, any(m.get("images") for m in messages))
     if pref_slot:
         order.sort(key=lambda s: 0 if s["name"] == pref_slot else 1)
     last = None
-    for s in order:
+    for i, s in enumerate(order):
+        if (cloudslots._cool.get(s["name"], 0) > time.time() or cloudslots.used_up(s)) and i < len(order) - 1:
+            continue
         model = pref_model if (pref_model and ((pref_slot and s["name"] == pref_slot) or (not pref_slot and s is order[0]))) else s["model"]
+        got, n = False, 0
         try:
-            got = False
             for t in _openai_like(s["base"] + "/chat/completions", s["key"], model, system, messages):
                 got = True
+                n += len(t)
                 yield t
             if got:
+                cloudslots._cool.pop(s["name"], None)
+                cloudslots.record(s["name"], (sum(len(m.get("content") or "") for m in messages) + len(system) + n) // 3)
                 return
         except Exception as e:
-            import time
-            cloudslots._cool[s["name"]] = time.time() + cloudslots.COOL_LIMIT
+            if got:
+                raise
+            import re as _re
+            m = _re.search(r"HTTP (\d{3})", str(e))
+            cloudslots.rest(s["name"], None, int(m.group(1)) if m else 0)
             last = RuntimeError(f"{s['name']}: {e}")
     raise last or RuntimeError("cloud fail")
 
@@ -174,7 +185,7 @@ def stream_with_fallback(first, system, messages, ws_id=0, task=None, short_syst
     """Yields text chunks. status(dict) gets 'provider' and 'notes'. Falls back only before the first chunk."""
     import time
     need_vision = any(m.get("images") for m in messages)
-    order = [first] + [p for p in providers.FALLBACK_ORDER if p != first and providers.available(p, ws_id) and (not need_vision or providers.vision(p))]
+    order = providers.healthy_first([first] + [p for p in providers.FALLBACK_ORDER if p != first and providers.available(p, ws_id) and (not need_vision or providers.vision(p))])
     if "local" in order and order[0] != "local" and providers.local_is_slow():
         order = [p for p in order if p != "local"] + ["local"]
     status = status if status is not None else {}
@@ -191,11 +202,13 @@ def stream_with_fallback(first, system, messages, ws_id=0, task=None, short_syst
                 yield chunk
             if got:
                 providers.record_speed(p, time.time() - t0)
+                providers._busy.pop(p, None)
                 return
             status["notes"].append(f"{providers.PROVIDERS[p]['label']}: khali uttor")
         except Exception as e:
             if got:
                 yield f"\n\n(⚠️ uttor majhe theme gelo: {str(e)[:120]})"
                 return
+            providers.mark_busy(p, str(e))
             status["notes"].append(f"{providers.PROVIDERS[p]['label']}: {str(e)[:140]}")
     raise RuntimeError("Kono AI uttor dite parlo na:\n" + "\n".join(status["notes"]))

@@ -261,7 +261,7 @@ def call(p, system, messages, ws_id=0, task=None, model=None):
     if p == "cloud":
         from . import cloudslots
         want = model or (db.get_setting(f"model_cloud_{task}") if task in TASK_MODELS else "") or None
-        return cloudslots.call(system, messages, ws_id, want, need_vision=any(m.get("images") for m in messages))
+        return cloudslots.call(system, messages, ws_id, want, need_vision=any(m.get("images") for m in messages), task=task)
     if p == "local" and db.get_setting("local_kind", "ollama") == "openai":
         # LM Studio (:1234), llama.cpp server (:8080), vLLM (:8000), Jan ... any OpenAI-compatible local server
         host = db.get_setting("local_host", "http://127.0.0.1:1234").rstrip("/")
@@ -303,11 +303,32 @@ def claude_in_tokens(u):
     return int(u.get("input_tokens", 0) + 1.25 * u.get("cache_creation_input_tokens", 0) + 0.1 * u.get("cache_read_input_tokens", 0))
 
 
+# provider health: a provider that just failed because it is busy (503/429/timeout) is tried LAST for a short while,
+# so the next questions go straight to a working AI instead of waiting for the busy one again
+_busy = {}
+BUSY_RE = r"(503|429|500|502|504|deri|timed? ?out|timeout|overload|unavailable|busy|uttor dilo na|khali)"
+
+
+def mark_busy(p, err="", secs=90):
+    import re as _re
+    if _re.search(BUSY_RE, str(err), _re.I):
+        _busy[p] = __import__("time").time() + secs
+
+
+def is_busy(p):
+    return _busy.get(p, 0) > __import__("time").time()
+
+
+def healthy_first(order):
+    """Keep the order, but busy providers go to the end (never dropped)."""
+    return [p for p in order if not is_busy(p)] + [p for p in order if is_busy(p)]
+
+
 def call_with_fallback(first, system, messages, ws_id=0, task=None):
     """Try `first`; if it fails (bad model name, limit, down), try the other connected providers.
     Returns (text, in_tok, out_tok, provider_used, notes)."""
     need_vision = any(m.get("images") for m in messages)
-    order = [first] + [p for p in FALLBACK_ORDER if p != first and available(p, ws_id) and (not need_vision or vision(p))]
+    order = healthy_first([first] + [p for p in FALLBACK_ORDER if p != first and available(p, ws_id) and (not need_vision or vision(p))])
     notes = []
     import time as _t
     for p in order:
@@ -315,9 +336,11 @@ def call_with_fallback(first, system, messages, ws_id=0, task=None):
             t0 = _t.time()
             text, it, ot = call(p, system, messages, ws_id, task)
             record_speed(p, _t.time() - t0)
+            _busy.pop(p, None)
             return text, it, ot, p, notes
         except Exception as e:
             msg = str(e)
+            mark_busy(p, msg)
             hint = " (model naam ta ar nai — Settings e model bodlao)" if "404" in msg else ""
             notes.append(f"{PROVIDERS[p]['label']}: {msg[:120]}{hint}")
     raise RuntimeError("Kono AI uttor dite parlo na:\n" + "\n".join(notes))

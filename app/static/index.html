@@ -192,6 +192,9 @@ dialog.ctlbig{width:min(1040px,96vw);height:min(780px,92vh)}
 #ctl hr{border:0!important;border-top:1px solid var(--line)!important;margin:18px 0!important}
 #ctl details{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:rgba(255,255,255,.015)}
 #ctl .btn{border-radius:9px}
+#ctl a{color:var(--c1);text-decoration:none}#ctl a:hover{text-decoration:underline}
+#ctl input[type=checkbox]{width:auto;flex:none;margin:0}
+.fsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}.fsgrid .card{margin:0}.fsgrid .card h4{display:flex;gap:8px;align-items:center}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:6px}
 .tile{position:relative;border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:linear-gradient(160deg,rgba(255,255,255,.035),rgba(255,255,255,.01));cursor:pointer;transition:.15s}
 .tile:hover{border-color:rgba(56,232,255,.4);transform:translateY(-1px)}
@@ -802,13 +805,18 @@ function speakShort(t){speak(t)}
 let CT=null,ctabId='h';
 const CTM={h:['Overview','Shob kichur obostha ek nojore — click korle shei jaygay jabe','home'],g:['Apps','Google (Gmail, Drive, Calendar, Search Console), Canva — tumi nije "Allow" chapo','grid'],
  c:['Connectors','Je kono software-er API (WordPress, Shopify, Notion, Brevo…)','plug'],i:['Integrations','WooCommerce, Meta, phone push, backup, project-er nijer key','key'],t:['Telegram','Phone theke Don-ke message/voice pathao','send'],
- m:['Models','Proti provider-er model bodlao — list API theke live ashe','layers'],k:['Cloud AI','Groq, OpenRouter, DeepSeek… free/sosta slot (order = age try)','cloud'],o:['Local AI','Ollama — internet chhara, free','chip'],a:['Amar AI','DreamOS tomake je bhabe chene (profile)','brain'],
+ m:['Models','Proti provider-er model bodlao — list API theke live ashe','layers'],k:['Cloud AI','Free AI stack: Groq, Z.ai, Cloudflare, OpenRouter — kaj onujayi nijei bechhe ney','cloud'],o:['Local AI','Ollama — internet chhara, free','chip'],a:['Amar AI','DreamOS tomake je bhabe chene (profile)','brain'],
  s:['Voice setup','Bangla voice chena (faster-whisper) + kontho','mic'],v:['Voice phrase','High-risk permission voice e dite gopon phrase','lock'],
  w:['Workflows','Nijei chole emon schedule kora kaj','zap'],r:['Runs','Ager kaj gulo ki holo','history'],d:['Deploy','Server-e site/app pathano (tumi approve korle)','rocket'],x:['Extensions','Video edit, PDF, OCR, browser — dorkar moto install','puzzle'],
  p:['Permissions','Ke ki korte parbe + audit log','shield'],u:['Team','Operator (kormi) — shudhu nijer project dekhe','users'],n:['Notifications','DreamOS-er pathano khobor','bell'],l:['Logs','Server error log','log']};
 document.addEventListener('click',e=>{const b=e.target.closest('#ctlnav button');if(b)ctab(b.dataset.c)});
 async function openCtl(){CT=await api('/api/control');ctab('h');$('dlgCtl').showModal();await api('/api/notes/read',{});$('unread').style.display='none'}
 async function pfSave(mk){$('pf_out').textContent=mk?'model banachhi (1-2 minute)…':'saving…';try{const r=await fetch('/api/profile',{method:'POST',headers:{'content-type':'application/json','x-token':TOKEN},body:JSON.stringify({owner:$('pf_o').value,text:$('pf_t').value,make_model:mk,base:$('pf_b').value})});const j=await r.json();$('pf_out').textContent=r.ok?(j.model?('✅ '+j.model+' ready'):'✅ saved'):(j.detail||'error')}catch(e){$('pf_out').textContent=String(e)}}
+async function fsAdd(n){const o=$('fs_'+n+'_o'),k=$('fs_'+n+'_k').value.trim(),a=$('fs_'+n+'_a');if(!k){o.textContent='age key paste koro';return}
+  o.textContent='save korchhi…';const r=await fetch('/api/cloud/slots',{method:'POST',headers:{'content-type':'application/json','x-token':TOKEN},body:JSON.stringify({preset:n,name:n,key:k,account:a?a.value.trim():''})});
+  const j=await r.json();if(!r.ok){o.textContent='❌ '+(j.detail||'hoy ni');return}
+  const t=await api('/api/cloud/test/'+n,{});o.textContent=t.ok?'✓ '+t.msg:'⚠️ '+t.msg;setTimeout(renderCtl,t.ok?900:3500);refresh()}
+async function slotTest(n,b){const old=b.textContent;b.textContent='…';try{const t=await api('/api/cloud/test/'+encodeURIComponent(n),{});b.textContent=t.ok?'✓':'✕';b.title=t.msg;$('caption').textContent=n+': '+t.msg}catch(e){b.textContent='✕'}setTimeout(()=>b.textContent=old,4000)}
 async function slotAdd(){try{const r=await fetch('/api/cloud/slots',{method:'POST',headers:{'content-type':'application/json','x-token':TOKEN},body:JSON.stringify({preset:$('ck_p').value,name:$('ck_n').value,key:$('ck_k').value,model:$('ck_m').value,base:$('ck_b').value,vision:$('ck_v').checked})});const j=await r.json();if(!r.ok){$('ck_o').textContent=j.detail||'error';return}renderCtl()}catch(e){$('ck_o').textContent=String(e)}}
 async function oaClient(p){const r=await fetch('/api/oauth/client',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({provider:p,client_id:$('oa_'+p+'_id').value,client_secret:$('oa_'+p+'_sec').value})});const j=await r.json();
   if(!r.ok){$('oa_'+p+'_o').textContent='❌ '+(j.detail||'hoy ni');return}renderCtl()}
@@ -904,14 +912,26 @@ async function renderCtl(){
     r.targets.map((t,i)=>`<div class="row" style="flex-wrap:wrap;align-items:center"><span style="min-width:180px"><b>${esc(t.label)}</b><br><small style="color:var(--mut)">ekhon: ${t.connected?esc(t.current):'connect nai'}</small></span>
       ${t.connected?`<span style="display:flex;gap:4px;flex:1;min-width:240px"><input id="md_${i}" list="mdl_${i}" placeholder="${esc(t.current)}" style="flex:1;min-width:0"><datalist id="mdl_${i}"></datalist>
       <button class="btn" onclick="mdList(${i})">List</button><button class="btn go" onclick="mdSet(${i})">Use</button></span><small id="mdo_${i}" style="color:var(--mut);width:100%"></small>`:''}</div>`).join('');return}
-  if(ctabId=='k'){const k=await api('/api/cloud/slots');window.CK=k;
-    el.innerHTML='<h3>Cloud AI slots (upor theke niche try kore; limit shesh hole porer ta)</h3>'+(k.slots.length?k.slots.map((s,i)=>`<div class="row"><span><b>${i+1}. ${esc(s.name)}</b> ${esc(s.label||'')} · ${esc(s.model)}${s.vision?' · 👁':''}${s.cooldown_s?` · ⏳ ${s.cooldown_s}s rest`:''}<br><small style="color:var(--mut)">${esc(s.base)}</small></span><span>${i?`<button class="btn" onclick="slotUp(${i})">↑</button>`:''} ${s.name!='main'?`<button class="btn no" onclick="slotDel('${esc(s.name)}')">✕</button>`:''}</span></div>`).join(''):'<div style="color:var(--mut)">Kono slot nai.</div>')+
-    `<h3 style="margin-top:12px">Notun slot</h3><select id="ck_p" onchange="$('ck_h').textContent=CK.presets[this.value].hint" style="width:100%">${Object.entries(k.presets).map(([n,p])=>`<option value="${n}">${esc(p.label)}</option>`).join('')}</select>
-    <input id="ck_n" placeholder="naam (e.g. groq, openrouter)" style="width:100%;margin:2px 0"><input id="ck_k" type="password" placeholder="API key" style="width:100%;margin:2px 0">
-    <input id="ck_m" placeholder="model" style="width:100%;margin:2px 0"><small id="ck_h" style="color:var(--mut)">${esc(k.presets.ollama.hint)}</small>
-    <input id="ck_b" placeholder="base URL (Other hole)" style="width:100%;margin:2px 0"><label style="font-size:11px"><input type="checkbox" id="ck_v"> chobi bujhe (vision)</label>
+  if(ctabId=='k'){const k=await api('/api/cloud/slots');window.CK=k;const U=k.usage||{};
+    const lim=s=>{const u=U[s.name]||{};return u.rpd?`aj ${u.req}/${u.rpd} request${u.tpd?` · ${Math.round((u.tok||0)/1000)}K/${Math.round(u.tpd/1000)}K token`:''}${u.used_up?' · <b style="color:var(--warn)">ajker free shesh</b>':''}`:(u.req?`aj ${u.req} request`:'')};
+    const card=n=>{const p=k.presets[n],have=k.slots.find(s=>s.preset==n);
+      const priv=p.trains===false?'<span class="pill set">data train kore na</span>':'<span class="pill">gopon data pathio na</span>';
+      return `<div class="card fs"><h4>${esc(p.label)} ${have?'<span class="pill set">✓ connected</span>':''}</h4><p>${esc(p.good||'')}</p><div style="margin:4px 0 6px">${priv}</div>
+      ${have?`<div class="row"><span><b>${esc(have.model)}</b><br><small style="color:var(--mut)">${lim(have)}${have.cooldown_s?` · ⏳ ${have.cooldown_s}s bishram`:''}</small></span><span><button class="btn" onclick="slotTest('${esc(have.name)}',this)">Test</button></span></div>`
+      :`${p.needs_account?`<input id="fs_${n}_a" placeholder="Account ID (dash.cloudflare.com, dan pashe)">`:''}<input id="fs_${n}_k" type="password" placeholder="API key / token paste koro" autocomplete="off">
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button class="btn go" onclick="fsAdd('${n}')">Add</button><a href="${p.signup}" target="_blank" rel="noopener">Free key nao ↗</a><small id="fs_${n}_o" style="color:var(--mut)"></small></div>`}</div>`};
+    el.innerHTML=`<h3>Free AI stack — kom khoroche, ekta busy hole arekta</h3>
+      <p style="color:var(--mut);margin-bottom:10px">Gemini main thake. Ei gulo add korle DreamOS kaj bujhe nijei bechhe ney: <b>code → Z.ai</b>, <b>druto chat / Gemini busy → Groq</b>, baki backup <b>Cloudflare → OpenRouter</b>. Ajker free limit shesh hole oi slot pore-r din porjonto bad. ${k.groq_stt?'Mic-er kotha lekhay: <b style="color:var(--ok)">Groq Whisper ✓</b>':'Groq add korle mic-er kotha-o druto lekhay hobe (Whisper, din-e 8 ghonta free).'}</p>
+      <div class="fsgrid">${(k.free||[]).map(card).join('')}</div>
+      <label style="margin-top:10px"><input type="checkbox" ${k.auto_order?'checked':''} onchange="api('/api/settings',{cloud_auto_order:this.checked?'1':'0'})"> Kaj onujayi slot nijei bechhe nao (bondho korle niche-r order-e try kore)</label>
+      <h3>Shob slot (upor theke niche try kore)</h3>`+(k.slots.length?k.slots.map((s,i)=>`<div class="row"><span><b>${i+1}. ${esc(s.name)}</b> ${esc(s.label||'')} · ${esc(s.model)}${s.vision?' · 👁':''}${s.cooldown_s?` · ⏳ ${s.cooldown_s}s rest`:''}<br><small style="color:var(--mut)">${lim(s)||esc(s.base)}</small></span><span style="white-space:nowrap"><button class="btn" onclick="slotTest('${esc(s.name)}',this)">Test</button> ${i?`<button class="btn" onclick="slotUp(${i})">↑</button>`:''} ${s.name!='main'?`<button class="btn no" onclick="slotDel('${esc(s.name)}')">✕</button>`:''}</span></div>`).join(''):'<div style="color:var(--mut)">Kono slot nai — upor theke ekta free slot add koro.</div>')+
+    `<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--c1)">Onno slot (nijer paid model, Mistral, Together, custom…)</summary>
+    <select id="ck_p" onchange="$('ck_h').textContent=CK.presets[this.value].hint">${Object.entries(k.presets).map(([n,p])=>`<option value="${n}">${esc(p.label)}</option>`).join('')}</select>
+    <input id="ck_n" placeholder="naam (e.g. kimi, mistral)"><input id="ck_k" type="password" placeholder="API key">
+    <input id="ck_m" placeholder="model"><small id="ck_h" style="color:var(--mut)">${esc(k.presets.groq.hint)}</small>
+    <input id="ck_b" placeholder="base URL (Other hole)"><label><input type="checkbox" id="ck_v"> chobi bujhe (vision)</label>
     <div style="margin-top:6px"><button class="btn go" onclick="slotAdd()">Save</button> <span id="ck_o" style="color:var(--mut)"></span></div>
-    <p style="color:var(--mut)">Kaj onujayi model e slot dite: Settings e code model = <code>groq@model-id</code>. Free key: ollama.com, openrouter.ai, console.groq.com, console.mistral.ai, api.together.ai. Customer er data free cloud e pathio na.</p>`;return}
+    <p style="color:var(--mut)">Kaj onujayi nirdishto model: Settings e code model = <code>groq@model-id</code>.</p></details>`;return}
   if(ctabId=='t'){const t=await api('/api/telegram');
     el.innerHTML=`<h3>Telegram theke DreamOS chalao</h3>
     <ol style="line-height:1.7"><li>Telegram e <b>@BotFather</b> ke <code>/newbot</code> pathao, naam dao, je <b>token</b> dey sheta copy koro.</li>
