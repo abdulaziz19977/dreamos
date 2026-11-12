@@ -131,3 +131,23 @@ def test_voice_accent_check(monkeypatch):
         assert len(r) == 3 and r[0]["accent_score"] == 8 and "চারটা" in r[0]["spoken"] and r[0]["wrong"]
     finally:
         db.x("DELETE FROM settings WHERE key='key_gemini'")
+
+
+def test_voice_streams_while_it_is_made(monkeypatch):
+    import sys, types
+    c = client()
+    monkeypatch.setattr(voice, "_has", lambda m: m == "edge_tts")
+    made = []
+    class Comm:
+        def __init__(self, text, v, rate=None): made.append(text)
+        async def stream(self):
+            for part in (b"ID3a", b"bb", b"cc"):
+                yield {"type": "audio", "data": part}
+    monkeypatch.setitem(sys.modules, "edge_tts", types.SimpleNamespace(Communicate=Comm))
+    j = c.post("/api/tts/prep", json={"text": "ami valo achi stream unique", "lang": "bn-BD"}).json()
+    assert j["spoken"].startswith("আমি ভালো আছি") and j["url"].startswith("/voice/stream/") and not j["cached"]
+    r = c.get(j["url"])          # no token needed: one-off id
+    assert r.status_code == 200 and r.content == b"ID3abbcc" and r.headers["content-type"] == "audio/mpeg"
+    j2 = c.post("/api/tts/prep", json={"text": "ami valo achi stream unique", "lang": "bn-BD"}).json()
+    assert j2["cached"] and c.get(j2["url"]).content == b"ID3abbcc" and len(made) == 1
+    assert c.get("/voice/stream/" + "0" * 32).status_code == 404 and c.get("/voice/stream/xyz").status_code == 404

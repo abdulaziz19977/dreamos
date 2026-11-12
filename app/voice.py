@@ -204,7 +204,7 @@ def to_bangla_script(text, ws_id=0):
     if k in _bn_cache:
         return _bn_cache[k]
     out = ""
-    if db.get_setting("tts_bn_engine", "ai") == "ai":
+    if db.get_setting("tts_bn_convert", "fast") == "ai":      # default: instant local converter (AI adds ~1-2 s per sentence)
         try:
             out = (_fast_ai(text[:900], ws_id) or "").strip()
         except Exception as e:
@@ -255,8 +255,8 @@ def _gemini_tts(text, ws_id=0):
     return _wav(base64.b64decode(part["data"]), rate)
 
 
-def synth(text, lang="en-US", ws_id=0):
-    """Returns (audio bytes — mp3, or wav for the Gemini voice — , engine) or raises. Phrases are cached on disk."""
+def plan(text, lang="en-US", ws_id=0):
+    """Decide what will be said and how (no audio yet). -> dict or raises 'browser voice'."""
     text = EMOJI.sub(" ", text).strip()[:900]
     eng, lc = tts_engine(), lang_code(lang)
     if lc == "bn" and eng != "browser":
@@ -270,34 +270,91 @@ def synth(text, lang="en-US", ws_id=0):
         rate = "-6%" if lc == "bn" else "+0%"
     use_gem = lc == "bn" and db.get_setting("tts_engine_bn", "edge") == "gemini"
     key = hashlib.sha1(f"{eng}|{use_gem}|{voice}|{rate}|{text}".encode()).hexdigest()
-    f = CACHE / (key + ".mp3")
+    return {"text": text, "eng": eng, "voice": voice, "rate": rate, "gem": use_gem, "key": key, "ws": ws_id}
+
+
+def cache_file(p):
+    return CACHE / (p["key"] + ".mp3")
+
+
+def save_cache(p, data):
+    CACHE.mkdir(parents=True, exist_ok=True)
+    cache_file(p).write_bytes(data)
+    for old in sorted(CACHE.glob("*.mp3"), key=lambda x: x.stat().st_mtime)[:-300]:   # keep the cache small
+        old.unlink(missing_ok=True)
+
+
+def render(p):
+    """The whole audio for a plan (used when it cannot be streamed). -> (bytes, engine)"""
+    f = cache_file(p)
     if f.exists():
-        return f.read_bytes(), eng
-    data = b""
-    if use_gem:
+        return f.read_bytes(), p["eng"]
+    data, eng = b"", p["eng"]
+    if p["gem"]:
         try:
-            data, eng = _gemini_tts(text, ws_id), "gemini"
+            data, eng = _gemini_tts(p["text"], p["ws"]), "gemini"
         except Exception as e:
             log.info("gemini voice skipped (%s), using edge", e)
-            data = b""
+            data, eng = b"", p["eng"]
     if data:
         pass
     elif eng == "edge":
-        data = asyncio.run(_edge(text, voice, rate))
+        data = asyncio.run(_edge(p["text"], p["voice"], p["rate"]))
     elif eng == "openai":
         r = httpx.post("https://api.openai.com/v1/audio/speech", timeout=60,
-                       headers={"Authorization": "Bearer " + db.get_setting_ws(ws_id, "key_openai")},
-                       json={"model": "gpt-4o-mini-tts", "voice": db.get_setting("tts_voice_openai", "coral"), "input": text, "response_format": "mp3"})
+                       headers={"Authorization": "Bearer " + db.get_setting_ws(p["ws"], "key_openai")},
+                       json={"model": "gpt-4o-mini-tts", "voice": db.get_setting("tts_voice_openai", "coral"), "input": p["text"], "response_format": "mp3"})
         r.raise_for_status(); data = r.content
     else:
         raise RuntimeError("unknown tts engine")
     if not data:
         raise RuntimeError("empty audio")
-    CACHE.mkdir(parents=True, exist_ok=True)
-    f.write_bytes(data)
-    for old in sorted(CACHE.glob("*.mp3"), key=lambda p: p.stat().st_mtime)[:-300]:   # keep the cache small
-        old.unlink(missing_ok=True)
+    save_cache(p, data)
     return data, eng
+
+
+def synth(text, lang="en-US", ws_id=0):
+    """Returns (audio bytes — mp3, or wav for the Gemini voice — , engine) or raises. Phrases are cached on disk."""
+    return render(plan(text, lang, ws_id))
+
+
+# Streaming: the browser asks for an id (instant), then plays /voice/stream/<id> while the audio is still being made,
+# so the first word is heard ~1 second after the sentence is ready instead of after the whole sentence is synthesized.
+JOBS = {}
+
+
+def prepare(text, lang="en-US", ws_id=0):
+    import uuid
+    p = plan(text, lang, ws_id)
+    now = time.time()
+    for k in [k for k, v in JOBS.items() if now - v["ts"] > 300]:
+        JOBS.pop(k, None)
+    jid = uuid.uuid4().hex
+    JOBS[jid] = p | {"ts": now}
+    return jid, p
+
+
+async def stream(jid):
+    """Async generator of mp3 chunks for a prepared job (edge voice streams; others are sent whole)."""
+    p = JOBS.get(jid)
+    if not p:
+        return
+    f = cache_file(p)
+    if f.exists():
+        yield f.read_bytes(); return
+    if p["eng"] == "edge" and not p["gem"]:
+        import edge_tts
+        buf = bytearray()
+        async for ch in edge_tts.Communicate(p["text"], p["voice"], rate=p["rate"]).stream():
+            if ch["type"] == "audio":
+                buf += ch["data"]
+                yield bytes(ch["data"])
+        if buf:
+            save_cache(p, bytes(buf))
+        return
+    from starlette.concurrency import run_in_threadpool
+    data, _ = await run_in_threadpool(render, p)
+    yield data
 
 
 # ---------------- one-click install of the free engines ----------------

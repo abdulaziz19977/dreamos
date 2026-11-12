@@ -316,7 +316,7 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
       <section data-s="assist" hidden>
         <div class="card"><h4>Tomar assistant</h4><p>"ok &lt;naam&gt;" bolle shunbe. Banglish uttor-o Bangla horofe pore shonay.</p>
           <div class="g2"><div class="frow"><label>Naam</label><input id="s_an" placeholder="Don"></div>
-          <div class="frow"><label>Kontho (Bangla voice)</label><select id="s_vo" class="fsel"><option value="">(bodlabo na)</option><option value="bn-BD-PradeepNeural">Pradeep — chhele, Bangladesh</option><option value="bn-BD-NabanitaNeural">Nabanita — meye, Bangladesh</option><option value="bn-IN-BashkarNeural">Bashkar — chhele, Kolkata</option><option value="bn-IN-TanishaaNeural">Tanishaa — meye, Kolkata</option></select></div><div class="g2"><div class="frow"><label>Voice engine</label><select id="s_ve" class="fsel"><option value="edge">Microsoft — Bangladeshi kontho (druto, free)</option><option value="gemini">Gemini — aro manusher moto (ektu dhire, free limit kom)</option></select></div><div class="frow"><label>Kotha bolar gati</label><select id="s_vr" class="fsel"><option value="-12%">Dhire</option><option value="-6%">Shabhabik (Bangali)</option><option value="+0%">Ektu druto</option><option value="+8%">Druto</option></select></div></div><div class="frow"><label>Banglish → Bangla uchcharon</label><select id="s_bne" class="fsel"><option value="ai">AI (shob theke shuddho, ~1 sec)</option><option value="fast">Instant (AI chhara, ekdom shathe shathe)</option></select></div></div>
+          <div class="frow"><label>Kontho (Bangla voice)</label><select id="s_vo" class="fsel"><option value="">(bodlabo na)</option><option value="bn-BD-PradeepNeural">Pradeep — chhele, Bangladesh</option><option value="bn-BD-NabanitaNeural">Nabanita — meye, Bangladesh</option><option value="bn-IN-BashkarNeural">Bashkar — chhele, Kolkata</option><option value="bn-IN-TanishaaNeural">Tanishaa — meye, Kolkata</option></select></div><div class="g2"><div class="frow"><label>Voice engine</label><select id="s_ve" class="fsel"><option value="edge">Microsoft — Bangladeshi kontho (druto, free)</option><option value="gemini">Gemini — aro manusher moto (ektu dhire, free limit kom)</option></select></div><div class="frow"><label>Kotha bolar gati</label><select id="s_vr" class="fsel"><option value="-12%">Dhire</option><option value="-6%">Shabhabik (Bangali)</option><option value="+0%">Ektu druto</option><option value="+8%">Druto</option></select></div></div><div class="frow"><label>Banglish → Bangla uchcharon</label><select id="s_bne" class="fsel"><option value="fast">Instant — shathe shathe bole (recommended)</option><option value="ai">AI — aro shuddho, kintu proti bakke ~1-2 sec deri</option></select></div></div>
           <label class="chk"><input type="checkbox" id="s_hello"> Protidin prothom bar khulle Don nijei hello bolbe</label></div>
       </section>
       <section data-s="work" hidden>
@@ -433,7 +433,7 @@ function setSec(k){document.querySelectorAll('#setnav button').forEach(x=>x.clas
 async function openSettings(){setSec('ai');$('setMsg').textContent='';$('dlgSet').showModal();try{const r=await api('/api/settings/view');const v=r.values;
   const put=(id,val)=>{if($(id)&&val!==undefined&&val!==null)$(id).value=val};
   put('m_c',v.model_claude);put('m_o',v.model_openai);put('m_g',v.model_gemini);put('s_cb',v.cloud_base);put('s_cm',v.model_cloud);put('s_mc_code',v.model_cloud_code);put('s_mc_ads',v.model_cloud_ads);
-  put('s_mc_research',v.model_cloud_research);put('s_mc_write',v.model_cloud_write);put('s_lm',v.model_local);put('s_an',v.assistant_name);put('s_vo',v.tts_voice_bn||'');put('s_bne',v.tts_bn_engine||'ai');put('s_ve',v.tts_engine_bn||'edge');put('s_vr',v.tts_rate_bn||'-6%');put('s_plan',v.plan_mode||'');
+  put('s_mc_research',v.model_cloud_research);put('s_mc_write',v.model_cloud_write);put('s_lm',v.model_local);put('s_an',v.assistant_name);put('s_vo',v.tts_voice_bn||'');put('s_bne',v.tts_bn_convert||'fast');put('s_ve',v.tts_engine_bn||'edge');put('s_vr',v.tts_rate_bn||'-6%');put('s_plan',v.plan_mode||'');
   put('s_teach',v.teacher_provider||'');put('s_brief',v.brief_time);put('s_par',v.max_parallel);put('s_git',v.git_mode||'');put('s_gcid',v.gads_customer_id);put('s_gmax',v.gads_max_daily);
   $('s_l').value=v.local_enabled==='1'?'1':v.local_enabled==='0'?'0':'';$('s_cf').checked=v.cloud_first==='1';$('s_und').checked=v.auto_understand!=='0';$('s_hello').checked=v.don_auto_hello!=='0';
   for(const [k,on] of Object.entries(r.keys_set)){const el=$('k_'+k.replace('key_',''));if(el){el.textContent=on?'● set':'nai';el.classList.toggle('set',on)}}}catch(e){}}
@@ -574,7 +574,9 @@ async function send(text){
         const e=JSON.parse(line.slice(5));
         if(e.t=='c'){full+=e.d;B.textContent=full;$('log').scrollTop=1e9;$('caption').textContent=full.length>260?'…'+full.slice(-260):full;
           if($('tts').checked&&!full.includes('```')){const rest=full.slice(said),m=rest.match(/^[\s\S]*(?:[।!?\n]|\.(?=\s))/);
-            if(m&&vclean(m[0]).length>=(live?25:12)){if(!live){vqStop();VQ.open=true;live=true}vqAdd(m[0]);said+=m[0].length}}}
+            let cut=m&&vclean(m[0]).length>=(live?25:12)?m[0]:null;
+            if(!cut&&!live&&rest.length>70){const c=rest.match(/^[\s\S]{30,}?[,،;](?=\s)/);if(c)cut=c[0]}     // long first sentence: start at the first comma
+            if(cut){if(!live){vqStop();VQ.open=true;live=true}vqAdd(cut);said+=cut.length}}}
         else if(e.t=='done')r=e}}
     B.removeAttribute('id');$('liveM')?.removeAttribute('id');
     if(!r)throw new Error('uttor shesh hoy nai');
@@ -600,7 +602,7 @@ async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh
 async function addMem(){const t=await uiPrompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
-  await api('/api/settings',{assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,tts_bn_engine:$('s_bne').value,tts_engine_bn:$('s_ve').value,tts_rate_bn:$('s_vr').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
+  await api('/api/settings',{assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,tts_bn_convert:$('s_bne').value,tts_engine_bn:$('s_ve').value,tts_rate_bn:$('s_vr').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
   ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('setMsg').textContent='✓ Save hoyeche';setTimeout(()=>$('dlgSet').close(),700);refresh();loadModelChip()}
 let WSNEW=false;
 function fillWs(w){$('w_n').value=w.name||'';$('w_k').value=w.kind||'own';$('w_c').value=w.client||'';$('w_f').value=w.folder||'';$('w_o').value=w.notes||'';
@@ -675,17 +677,19 @@ function vclean(t){return String(t||'').replace(/```[\s\S]*?```/g,' ').replace(/
 function vsplit(t){const parts=t.split(/(?<=[।!?\n])\s*|(?<=\.)\s+/).map(x=>x.trim()).filter(Boolean),out=[];let cur='';
   for(const p of parts){const lim=out.length?170:60;if(cur&&(cur+' '+p).length>lim){out.push(cur);cur=p}else cur=cur?cur+' '+p:p}
   if(cur)out.push(cur);return out.flatMap(x=>x.length>260?(x.match(/.{1,220}(?:[,،;]\s|\s|$)/g)||[x]).map(y=>y.trim()).filter(Boolean):[x])}
-function ttsGet(t){return fetch('/api/tts',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({text:t,lang:$('lang').value,ws:WS})})
-  .then(r=>r.ok?r.blob():null).catch(()=>null)}
+function ttsGet(t){   // ask for an id (instant), then the <audio> streams the voice while it is being made
+  return fetch('/api/tts/prep',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({text:t,lang:$('lang').value,ws:WS})})
+    .then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.url)return null;const a=new Audio();a.preload='auto';a.src=j.url;return a}).catch(()=>null)}
 function vqFill(){let n=0;for(const it of VQ.q){if(n++>=3)break;if(!it.p)it.p=ttsGet(it.t)}}
 function vqStop(){VQ.gen++;VQ.q=[];VQ.open=false;VQ.done=null;if(curAudio){const a=curAudio;curAudio=null;safe(()=>a.pause())}safe(()=>speechSynthesis.cancel())}
 function vqAdd(t){if(!$('tts').checked)return;t=vclean(t);if(!t)return;for(const x of vsplit(t))VQ.q.push({t:x,p:null});vqFill();vqPump()}
-function playBlob(b,g){return new Promise(res=>{const a=new Audio(URL.createObjectURL(b));curAudio=a;const end=()=>{if(curAudio===a)curAudio=null;res()};
-  a.onplay=()=>{if(VQ.gen==g)setMode('speaking')};a.onended=a.onerror=a.onpause=end;a.play().catch(end)})}
+function playAudio(a,g){return new Promise(res=>{let done=false,played=false;curAudio=a;const end=ok=>{if(done)return;done=true;if(curAudio===a)curAudio=null;res(ok)};
+  a.onplaying=()=>{played=true;if(VQ.gen==g)setMode('speaking')};a.onended=()=>end(true);a.onerror=()=>end(played);a.onpause=()=>{if(a.ended||VQ.gen!=g)end(true)};
+  a.play().catch(()=>end(false))})}
 async function vqPump(){const g=VQ.gen;if(VQ.busy===g)return;VQ.busy=g;
   while(VQ.gen==g){if(!VQ.q.length){if(!VQ.open)break;await vsleep(100);continue}
     const it=VQ.q.shift();if(!it.p)it.p=ttsGet(it.t);vqFill();const b=await it.p;if(VQ.gen!=g)break;
-    if(b)await playBlob(b,g);else await new Promise(r=>browserSpeak(it.t,r))}
+    const ok=b?await playAudio(b,g):false;if(!ok&&VQ.gen==g)await new Promise(r=>browserSpeak(it.t,r))}
   if(VQ.busy===g)VQ.busy=0;if(VQ.gen==g){setMode('idle');const d=VQ.done;VQ.done=null;d&&d()}}
 function voiceBusy(){return !!(curAudio||VQ.busy||safe(()=>speechSynthesis.speaking))}
 async function speak(t,done){
