@@ -90,3 +90,44 @@ def test_gemini_voice_wav_and_edge_fallback(monkeypatch):
         assert c.post("/api/tts", json={"text": "fallback unique kaj", "lang": "bn-BD"}).content == b"ID3edge"
     finally:
         db.set_setting("tts_engine_bn", "edge"); db.x("DELETE FROM settings WHERE key='key_gemini'")
+
+
+def test_english_words_said_the_bangladeshi_way():
+    from app import banglish
+    b = banglish.to_bangla
+    assert b("Ei software ta download kore install koro") == "এই সফটওয়্যার টা ডাউনলোড করে ইনস্টল করো"
+    assert b("PDF invoice, CEO meeting") == "পিডিএফ ইনভয়েস, সিইও মিটিং"
+    w = banglish.word
+    assert w("marketing") == "মার্কেটিং" and w("doctor") == "ডক্টর" and w("class") == "ক্লাস" and w("quality") == "কোয়ালিটি"
+    assert w("payment") == "পেমেন্ট" and w("application") == "অ্যাপ্লিকেশন" and w("customer") == "কাস্টমার"
+    assert w("kal") == "কাল" and w("rat") == "রাত"          # Banglish still wins over English look-alikes
+
+
+def test_stt_moves_to_next_gemini_model_when_busy(monkeypatch):
+    db.set_setting("key_gemini", "G")
+    urls = []
+    class R:
+        def __init__(self, code): self.status_code = code
+        def raise_for_status(self): pass
+        def json(self): return {"candidates": [{"content": {"parts": [{"text": "আমি ভালো আছি"}]}}]}
+    def post(url, timeout=None, headers=None, json=None):
+        urls.append(url); return R(503 if len(urls) == 1 else 200)
+    monkeypatch.setattr(voice.httpx, "post", post)
+    try:
+        assert voice._gemini_stt(b"ID3xxxx", "bn-BD", 1) == "আমি ভালো আছি" and len(urls) == 2
+        assert voice.audio_mime(b"ID3x") == "audio/mpeg" and voice.audio_mime(b"RIFFxxxx") == "audio/wav"
+    finally:
+        db.x("DELETE FROM settings WHERE key='key_gemini'")
+
+
+def test_voice_accent_check(monkeypatch):
+    c = client()
+    db.set_setting("key_gemini", "G")
+    monkeypatch.setattr(voice, "_fast_ai", lambda t, ws=0: None)
+    monkeypatch.setattr(voice, "synth", lambda t, l, ws=0: (b"ID3a", "edge"))
+    monkeypatch.setattr(voice, "_gemini_stt", lambda a, l, ws, mime=None, prompt=None: '{"heard":"আজ","accent_score":8,"english_words_score":7,"wrong":["meeting -> মিটিন"]}')
+    try:
+        r = c.post("/api/voice/check", json={"ws": 1}).json()["results"]
+        assert len(r) == 3 and r[0]["accent_score"] == 8 and "চারটা" in r[0]["spoken"] and r[0]["wrong"]
+    finally:
+        db.x("DELETE FROM settings WHERE key='key_gemini'")

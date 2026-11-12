@@ -66,14 +66,68 @@ def _openai_stt(audio, lang, ws_id):
     return r.json().get("text", "").strip()
 
 
-def _gemini_stt(audio, lang, ws_id, mime="audio/webm", prompt=None):
+def audio_mime(b):
+    if b[:4] == b"RIFF":
+        return "audio/wav"
+    if b[:3] == b"ID3" or b[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return "audio/mpeg"
+    if b[:4] == b"OggS":
+        return "audio/ogg"
+    if b[4:8] == b"ftyp":
+        return "audio/mp4"
+    return "audio/webm"
+
+
+def _gemini_stt(audio, lang, ws_id, mime=None, prompt=None):
+    """Gemini listens. A busy model (503/429) moves on to the next Gemini model instead of failing after a long wait."""
     names = {"bn": "Bangla", "en": "English", "hi": "Hindi", "ar": "Arabic"}
-    r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{db.get_setting('model_gemini', 'gemini-3.8-flash')}:generateContent", timeout=120,
-                   headers={"x-goog-api-key": db.get_setting_ws(ws_id, "key_gemini")},
-                   json={"contents": [{"parts": [{"text": prompt or f"Transcribe this speech exactly as spoken ({names[lang_code(lang)]}, may mix English words). Output ONLY the transcript."},
-                                                 {"inline_data": {"mime_type": mime, "data": base64.b64encode(audio).decode()}}]}]})
-    r.raise_for_status()
-    return "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"]).strip()
+    body = {"contents": [{"parts": [{"text": prompt or f"Transcribe this speech exactly as spoken ({names[lang_code(lang)]}, may mix English words). Output ONLY the transcript."},
+                                    {"inline_data": {"mime_type": mime or audio_mime(audio), "data": base64.b64encode(audio).decode()}}]}]}
+    chain = list(dict.fromkeys([db.get_setting("model_gemini", "gemini-3.8-flash"), "gemini-3.6-flash", "gemini-3.5-flash-lite"]))
+    last = None
+    for m in chain:
+        try:
+            r = httpx.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent", timeout=httpx.Timeout(45, connect=10),
+                           headers={"x-goog-api-key": db.get_setting_ws(ws_id, "key_gemini")}, json=body)
+        except httpx.TimeoutException:
+            last = RuntimeError(f"{m}: deri"); continue
+        if r.status_code in (404, 429, 500, 503) and m != chain[-1]:
+            last = RuntimeError(f"{m}: HTTP {r.status_code}"); continue
+        r.raise_for_status()
+        return "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"] if not p.get("thought")).strip()
+    raise last or RuntimeError("Gemini STT fail")
+
+
+CHECK_SAMPLES = ["Shuprobhat Noman! Aj tomar duita kaj ache. Prothom ta client meeting, bikal 4:30 PM e.",
+                 "Tomar website er SEO report ready. Update kore Facebook page e post korbo, naki age tumi dekhbe?",
+                 "Marketing campaign er budget 5000 taka, conversion tracking ar Google Analytics check kore PDF invoice pathabo."]
+CHECK_PROMPT = ("You are a strict Bangladeshi voice coach. Listen to this Bangla speech (it contains English work words). Reply with ONE JSON object only: "
+                '{"heard": "exact transcript in Bangla script", "accent_score": 1-10 (10 = sounds exactly like a native Bangladeshi from Dhaka), '
+                '"english_words_score": 1-10 (10 = English words said the way Bangladeshis say them), "wrong": ["word -> how it sounded / what is off"], '
+                '"note": "one short line"}')
+
+
+def check(ws_id=0, samples=None):
+    """Voice self-check: speak the samples with the real voice, then let Gemini listen and judge the accent."""
+    import json as _j
+    out = []
+    for t in (samples or CHECK_SAMPLES)[:5]:
+        row = {"text": t, "spoken": bn_for_voice(t, ws_id)}
+        try:
+            audio, eng = synth(t, "bn-BD", ws_id)
+            row["engine"] = eng
+        except Exception as e:
+            row["error"] = f"voice: {e}"; out.append(row); continue
+        if not db.get_setting_ws(ws_id, "key_gemini"):
+            row["error"] = "Gemini key nai, tai shune bichar kora gelo na"; out.append(row); continue
+        try:
+            raw = _gemini_stt(audio, "bn-BD", ws_id, prompt=CHECK_PROMPT)
+            m = re.search(r"\{.*\}", raw, re.S)
+            row.update(_j.loads(m.group(0)) if m else {"heard": raw})
+        except Exception as e:
+            row["error"] = f"shona gelo na: {e}"
+        out.append(row)
+    return out
 
 
 def transcribe(audio, lang="en-US", ws_id=0):
@@ -114,7 +168,8 @@ async def _edge(text, voice, rate):
 _bn_cache = {}
 BN_PROMPT = ("Rewrite the text as natural SPOKEN Bangla in Bangla script (বাংলা), exactly how a Bangladeshi from Dhaka would say it out loud "
              "(standard cholito bhasha, Bangladeshi words: 'পানি', 'আচ্ছা', 'ঠিক আছে'; not Kolkata forms). Same meaning — do not add, drop or answer anything. "
-             "Write English/tech words in Bangla letters the way Bangladeshis say them (website -> ওয়েবসাইট, client -> ক্লায়েন্ট, meeting -> মিটিং). "
+             "Write English/tech words in Bangla letters the way Bangladeshis say them — Bangladeshi English: t/d as ট/ড, British-style vowels "
+             "(website -> ওয়েবসাইট, client -> ক্লায়েন্ট, update -> আপডেট, doctor -> ডক্টর, class -> ক্লাস, marketing -> মার্কেটিং, PDF -> পিডিএফ). "
              "Write numbers, times and money as spoken words (4tay -> চারটায়, 10:30 PM -> রাত সাড়ে দশটা, 3 ta -> তিনটা, ৳500 -> পাঁচশো টাকা). "
              "Short sentences with commas for natural pauses. No emojis, no markdown. Reply with the rewritten text only.")
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D\u2190-\u21FF\u25A0-\u25FF]")
@@ -166,7 +221,7 @@ def to_bangla_script(text, ws_id=0):
 def bn_for_voice(text, ws_id=0):
     """Text -> what a Bangladeshi would actually say: Bangla script, English words in Bangla letters, numbers/times as words."""
     from . import banglish, bn_speech
-    t = to_bangla_script(text, ws_id)
+    t = bn_speech.normalize(to_bangla_script(text, ws_id))      # times first, so "10:00 PM" is not read as letters
     if db.get_setting("tts_banglish", "1") == "1":
         t = banglish.to_bangla(t)            # leftover Latin words (task titles, names) -> Bangla letters, so no English accent mid-sentence
     return bn_speech.normalize(t)

@@ -441,6 +441,13 @@ async function openSettings(){setSec('ai');$('setMsg').textContent='';$('dlgSet'
 let MP=null;
 async function loadModelChip(){try{MP=await api('/api/models/targets?ws='+WS);const t=MP.targets.find(x=>x.target==MP.main);
   $('mchipT').textContent=MP.main!='auto'&&t?`${t.label} · ${t.current}`:(MP.auto_label?`Auto · ${MP.auto_label} ${MP.auto_model}`:'AI connect nai')}catch(e){}}
+async function voiceCheck(){const o=$('vcOut');o.innerHTML='<div class="pmsg">Don 3 ta bakko bolchhe, Gemini shune accent bichar korchhe… (30-60 sec)</div>';
+  try{const r=await api('/api/voice/check',{ws:WS});const sc=v=>v==null?'—':`<b style="color:${v>=8?'var(--ok)':v>=6?'var(--warn)':'var(--bad)'}">${v}/10</b>`;
+    o.innerHTML=r.results.map(x=>`<div class="row" style="display:block"><div><small style="color:var(--mut)">Lekha:</small> ${esc(x.text)}</div>
+      <div><small style="color:var(--mut)">Don bollo:</small> ${esc(x.spoken||'')}</div>${x.heard?`<div><small style="color:var(--mut)">Gemini shunlo:</small> ${esc(x.heard)}</div>`:''}
+      <div style="margin-top:4px">Bangla accent ${sc(x.accent_score)} · English uchcharon ${sc(x.english_words_score)} ${x.engine?'<small style="color:var(--mut)">· '+esc(x.engine)+'</small>':''}</div>
+      ${(x.wrong||[]).length?`<div style="color:var(--warn);font-size:12px">Bhul: ${esc(x.wrong.join(' · '))}</div>`:''}${x.note?`<div style="color:var(--mut);font-size:12px">${esc(x.note)}</div>`:''}
+      ${x.error?`<div style="color:var(--bad);font-size:12px">${esc(x.error)}</div>`:''}</div>`).join('')}catch(e){o.innerHTML='<div style="color:var(--bad)">'+esc(String(e))+'</div>'}}
 function toggleTheme(){const L=document.documentElement.dataset.theme!='light';if(L)document.documentElement.dataset.theme='light';else delete document.documentElement.dataset.theme;
   try{localStorage.dos_theme=L?'light':'dark'}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=L?'#eef2f9':'#04060d'}
 let MPV=null,MLC={},MQ='',MALL=false,MLIST=[];
@@ -939,6 +946,7 @@ async function renderCtl(){
     <p style="color:var(--mut)">Install status: ${esc(v.install.status)} ${esc(v.install.log||'')}</p>
     <button class="btn go" onclick="api('/api/voice/install',{}).then(()=>renderCtl())">⬇ Free voice install (edge-tts + Whisper)</button>
     <button class="btn" onclick="speak('Assalamu alaikum, ami DreamOS. Ekhon ami shundor kore kotha bolte pari.')">🔊 Voice test</button>
+    <button class="btn go" onclick="voiceCheck()">🎧 Accent check (Gemini shune bichar korbe)</button><div id="vcOut" style="margin-top:10px"></div>
     <button class="btn" onclick="safe(()=>localStorage.removeItem('srBad'));$('caption').textContent='Browser mic abar try hobe'">Browser mic reset</button>
     <p style="color:var(--mut)">Prothom bar Whisper model (~0.5GB) download hoy, kichu minute lage. Install shesh hole kono restart lage na. Model: ${esc(v.stt.model)} — baro/choto korte Settings e whisper_model (tiny/base/small/medium).</p>`;return}
   if(ctabId=='o'){const o=await api('/api/ollama/status'),L=await api('/api/learn/status');

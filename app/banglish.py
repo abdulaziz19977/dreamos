@@ -1,7 +1,13 @@
 """Banglish (Bangla written in English letters) -> Bangla script, locally and instantly (no AI, no internet).
 Used so the Bangla neural voice can start speaking at once. A dictionary of common words gives correct spelling;
-other words go through phonetic rules (Avro-like). Clear English words (website, client, report…) stay as they are."""
+other words go through phonetic rules (Avro-like).
+English words are written the way Bangladeshis SAY them (so the Bangla voice keeps one Bangali accent, no English accent mid-sentence):
+a hand-checked list of everyday work words, then ~35k common English words from the CMU pronouncing dictionary converted with
+Bangladeshi English rules (t/d -> ট/ড, British 'o' and 'a': job -> জব, class -> ক্লাস, -tion -> শন), acronyms letter by letter (PDF -> পিডিএফ)."""
+import gzip
+import json
 import re
+from pathlib import Path
 
 WORDS = {
     # pronouns / people
@@ -65,9 +71,52 @@ WORDS = {
     "server": "সার্ভার", "phone": "ফোন", "call": "কল", "message": "মেসেজ", "page": "পেজ", "team": "টিম", "seo": "এসইও", "ai": "এআই",
     "don": "ডন", "noman": "নোমান", "dreamos": "ড্রিমওএস", "dreamlance": "ড্রিমল্যান্স", "it": "আইটি", "please": "প্লিজ", "sorry": "সরি", "hi": "হাই",
     "hello": "হ্যালো", "thanks": "থ্যাংকস", "done": "ডান", "list": "লিস্ট", "link": "লিংক", "setting": "সেটিং", "settings": "সেটিংস",
+    "moto": "মতো", "mot": "মত", "tarpor": "তারপর", "tokhon": "তখন", "jokhon": "যখন", "shei": "সেই", "sei": "সেই", "eibar": "এইবার",
+    "ebar": "এবার", "kemne": "কেমনে", "shuru": "শুরু", "install": "ইনস্টল",
 }
 
-# English words that are clearly English: leave them, the voice reads them fine
+# Everyday English work words, spelled the way Bangladeshis say them (wins over the generated list)
+EN_FIX = {
+    "business": "বিজনেস", "news": "নিউজ", "english": "ইংলিশ", "problem": "প্রবলেম", "version": "ভার্সন", "hardware": "হার্ডওয়্যার",
+    "youtube": "ইউটিউব", "whatsapp": "হোয়াটসঅ্যাপ", "instagram": "ইনস্টাগ্রাম", "tiktok": "টিকটক", "linkedin": "লিংকডইন", "twitter": "টুইটার",
+    "messenger": "মেসেঞ্জার", "chatgpt": "চ্যাটজিপিটি", "laptop": "ল্যাপটপ", "computer": "কম্পিউটার", "online": "অনলাইন", "offline": "অফলাইন",
+    "office": "অফিস", "apps": "অ্যাপস", "sir": "স্যার", "madam": "ম্যাডাম", "thank": "থ্যাংক", "bye": "বাই", "internet": "ইন্টারনেট",
+    "wifi": "ওয়াইফাই", "password": "পাসওয়ার্ড", "login": "লগইন", "logout": "লগআউট", "admin": "অ্যাডমিন", "dashboard": "ড্যাশবোর্ড",
+    "plugin": "প্লাগইন", "theme": "থিম", "domain": "ডোমেইন", "hosting": "হোস্টিং", "database": "ডাটাবেজ", "data": "ডাটা", "marketing": "মার্কেটিং",
+    "digital": "ডিজিটাল", "boost": "বুস্ট", "content": "কনটেন্ট", "caption": "ক্যাপশন", "reel": "রিল", "reels": "রিলস", "story": "স্টোরি",
+    "live": "লাইভ", "payment": "পেমেন্ট", "bkash": "বিকাশ", "nagad": "নগদ", "delivery": "ডেলিভারি", "courier": "কুরিয়ার", "product": "প্রোডাক্ট",
+    "stock": "স্টক", "sale": "সেল", "sales": "সেলস", "discount": "ডিসকাউন্ট", "offer": "অফার", "price": "প্রাইস", "support": "সাপোর্ট",
+    "deadline": "ডেডলাইন", "schedule": "শিডিউল", "calendar": "ক্যালেন্ডার", "reminder": "রিমাইন্ডার", "upgrade": "আপগ্রেড", "download": "ডাউনলোড",
+    "upload": "আপলোড", "drive": "ড্রাইভ", "excel": "এক্সেল", "word": "ওয়ার্ড", "logo": "লোগো", "banner": "ব্যানার", "template": "টেমপ্লেট",
+    "web": "ওয়েব", "mobile": "মোবাইল", "android": "অ্যান্ড্রয়েড", "iphone": "আইফোন", "apple": "অ্যাপল", "windows": "উইন্ডোজ", "linux": "লিনাক্স",
+    "code": "কোড", "bug": "বাগ", "fix": "ফিক্স", "error": "এরর", "test": "টেস্ট", "deploy": "ডেপ্লয়", "api": "এপিআই", "gemini": "জেমিনি",
+    "claude": "ক্লড", "model": "মডেল", "manager": "ম্যানেজার", "account": "অ্যাকাউন্ট", "bank": "ব্যাংক", "dollar": "ডলার", "percent": "পার্সেন্ট",
+    "idea": "আইডিয়া", "important": "ইম্পর্ট্যান্ট", "urgent": "আর্জেন্ট", "free": "ফ্রি", "premium": "প্রিমিয়াম", "school": "স্কুল",
+    "madrasa": "মাদ্রাসা", "student": "স্টুডেন্ট", "teacher": "টিচার", "class": "ক্লাস", "exam": "এক্সাম", "result": "রেজাল্ট", "shop": "শপ",
+    "store": "স্টোর", "brand": "ব্র্যান্ড", "system": "সিস্টেম", "management": "ম্যানেজমেন্ট", "master": "মাস্টার", "office's": "অফিসের",
+    "campaign": "ক্যাম্পেইন", "budget": "বাজেট", "target": "টার্গেট", "audience": "অডিয়েন্স", "lead": "লিড", "leads": "লিডস", "follow": "ফলো",
+    "followers": "ফলোয়ার্স", "like": "লাইক", "share": "শেয়ার", "comment": "কমেন্ট", "inbox": "ইনবক্স", "chat": "চ্যাট", "group": "গ্রুপ",
+    "service": "সার্ভিস", "agency": "এজেন্সি", "freelance": "ফ্রিল্যান্স", "freelancer": "ফ্রিল্যান্সার", "contract": "কন্ট্রাক্ট", "salary": "স্যালারি",
+    "office-e": "অফিসে", "screen": "স্ক্রিন", "button": "বাটন", "click": "ক্লিক", "menu": "মেনু", "search": "সার্চ", "ranking": "র‍্যাংকিং",
+    "keyword": "কিওয়ার্ড", "keywords": "কিওয়ার্ডস", "traffic": "ট্রাফিক", "conversion": "কনভার্শন", "analytics": "অ্যানালিটিক্স", "console": "কনসোল",
+    "voice": "ভয়েস", "mic": "মাইক", "speaker": "স্পিকার", "photo": "ফটো", "image": "ইমেজ", "edit": "এডিট", "editing": "এডিটিং", "subtitle": "সাবটাইটেল",
+    "status": "স্ট্যাটাস", "pending": "পেন্ডিং", "approve": "অ্যাপ্রুভ", "approval": "অ্যাপ্রুভাল", "permission": "পারমিশন", "run": "রান",
+}
+LETTERS = dict(zip("abcdefghijklmnopqrstuvwxyz", "এ বি সি ডি ই এফ জি এইচ আই জে কে এল এম এন ও পি কিউ আর এস টি ইউ ভি ডাব্লিউ এক্স ওয়াই জেড".split()))
+_EN = {}
+
+
+def _en():
+    if not _EN:
+        try:
+            with gzip.open(Path(__file__).with_name("data") / "en_bn.json.gz", "rt", encoding="utf-8") as f:
+                _EN.update(json.load(f))
+        except Exception:
+            _EN["_"] = ""
+        _EN.update(EN_FIX)
+    return _EN
+
+# English-looking word that is not in the lists: read with English-style letters (t -> ট, -tion -> শন)
 ENGLISH_HINT = re.compile(r"(tion|sion|ck|ph|q|x|w|ee|oo|ea|ou|ight|ing$|ly$|ment$|ness$|able$|^th[aeiou]+[rnt]$)")
 CONS = [("chh", "ছ"), ("kh", "খ"), ("gh", "ঘ"), ("ch", "চ"), ("jh", "ঝ"), ("th", "থ"), ("dh", "ধ"), ("ph", "ফ"), ("bh", "ভ"), ("sh", "শ"),
         ("ng", "ং"), ("rh", "ঢ়"), ("k", "ক"), ("g", "গ"), ("c", "চ"), ("j", "জ"), ("z", "জ"), ("t", "ত"), ("d", "দ"), ("n", "ন"), ("p", "প"),
@@ -102,15 +151,50 @@ def _phonetic(w):
     return out
 
 
+EN_RULES = [("tion", "শন"), ("sion", "শন"), ("ture", "চার"), ("ight", "াইট"), ("ck", "ক"), ("ph", "ফ"), ("th", "থ"), ("sh", "শ"), ("ch", "চ"),
+            ("qu", "কোয়"), ("x", "ক্স"), ("ee", "ি"), ("ea", "ি"), ("oo", "ু"), ("ou", "াউ"), ("ow", "াউ"), ("ay", "ে"), ("ai", "ে"), ("er", "ার"),
+            ("w", "ওয়"), ("t", "ট"), ("d", "ড"), ("k", "ক"), ("c", "ক"), ("g", "গ"), ("j", "জ"), ("z", "জ"), ("n", "ন"), ("p", "প"), ("f", "ফ"),
+            ("b", "ব"), ("v", "ভ"), ("m", "ম"), ("r", "র"), ("l", "ল"), ("s", "স"), ("h", "হ"), ("y", "ি"), ("q", "ক"),
+            ("a", "্যা"), ("e", "ে"), ("i", "ি"), ("o", "ো"), ("u", "া")]
+IND = {"ি": "ই", "ু": "উ", "াউ": "আউ", "ে": "এ", "ার": "আর", "্যা": "অ্যা", "ো": "ও", "া": "আ", "াইট": "আইট", "ওয়": "ওয়"}
+
+
+def _english(low):
+    """Rough Bangladeshi reading of an English word that is in no list (rare)."""
+    w = re.sub(r"(?<=[^aeiou])e$", "", low)
+    out, i, prev_v = "", 0, True
+    while i < len(w):
+        for lat, bn in EN_RULES:
+            if w.startswith(lat, i):
+                is_v = bn[0] in "্ািীুূেৈোৌ"
+                if is_v and prev_v:
+                    bn = IND.get(bn, bn) if not out else "য়" + bn.lstrip("্য")
+                out += bn
+                prev_v = is_v or bn.endswith("য়")
+                i += len(lat)
+                break
+        else:
+            i += 1
+    return out
+
+
 def word(w):
     low = w.lower()
     if low in WORDS:
         return WORDS[low]
     base = re.match(r"^([a-z]+?)(er|ke|te|ta|ti|gulo|ra|e)$", low)          # kajer, clientke, websiteta
-    if base and base.group(1) in WORDS:
-        return WORDS[base.group(1)] + {"er": "ের", "ke": "কে", "te": "তে", "ta": "টা", "ti": "টি", "gulo": "গুলো", "ra": "রা", "e": "ে"}[base.group(2)]
-    if len(low) <= 1 or ENGLISH_HINT.search(low) or w.isupper():
-        return w
+    if base and (base.group(1) in WORDS or base.group(1) in EN_FIX):
+        stem = WORDS.get(base.group(1)) or EN_FIX[base.group(1)]
+        return stem + {"er": "ের", "ke": "কে", "te": "তে", "ta": "টা", "ti": "টি", "gulo": "গুলো", "ra": "রা", "e": "ে"}[base.group(2)]
+    if w.isupper() and 2 <= len(w) <= 5:
+        return "".join(LETTERS[c] for c in low)                              # PDF -> পিডিএফ, CEO -> সিইও
+    en = _en()
+    if low in en and low != "_":
+        return en[low]
+    if len(low) <= 1:
+        return LETTERS.get(low, w)
+    if ENGLISH_HINT.search(low):
+        return _english(low)
     return _phonetic(low)
 
 

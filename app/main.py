@@ -32,7 +32,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth")
 
 
 def hash_tok(t):
@@ -1111,7 +1111,21 @@ async def tts(req: Request):
         data, eng = await run_in_threadpool(voice.synth, d.get("text", ""), d.get("lang", "en-US"), int(d.get("ws", 1)))
     except Exception as e:
         raise HTTPException(501, str(e))
-    return Response(data, media_type="audio/wav" if data[:4] == b"RIFF" else "audio/mpeg")
+    from urllib.parse import quote
+    spoken = ""
+    if voice.lang_code(d.get("lang", "en-US")) == "bn":       # what the voice actually said (cached, no extra AI call) — handy to check
+        try:
+            spoken = await run_in_threadpool(voice.bn_for_voice, voice.EMOJI.sub(" ", d.get("text", "")).strip()[:900], int(d.get("ws", 1)))
+        except Exception:
+            spoken = ""
+    return Response(data, media_type="audio/wav" if data[:4] == b"RIFF" else "audio/mpeg", headers={"X-Spoken": quote(spoken[:600])})
+
+
+@app.post("/api/voice/check")
+async def voice_check(req: Request):
+    from starlette.concurrency import run_in_threadpool
+    d = await req.json()
+    return {"results": await run_in_threadpool(voice.check, int(d.get("ws", 1)), d.get("samples") or None)}
 
 
 @app.get("/manifest.webmanifest")
