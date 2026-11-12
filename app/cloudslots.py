@@ -2,7 +2,7 @@
 They are tried in YOUR order; when one hits its free limit (429), is down (5xx/timeout) or the key is bad, DreamOS moves to
 the next one by itself and keeps that slot on a short cooldown. Per-task models can name a slot: "groq@<model>".
 Keys are stored encrypted (settings key_cloudslot_<name>)."""
-import json, re, time
+import contextvars, json, re, time
 import httpx
 from . import db
 
@@ -89,7 +89,9 @@ def save(d):
     if not model:
         raise ValueError("model naam dao (" + PRESETS[preset]["hint"] + ")")
     items = [s for s in _extra() if s["name"] != name]
-    items.append({"name": name, "label": PRESETS[preset]["label"], "preset": preset, "base": base, "model": model[:120], "vision": 1 if d.get("vision") else 0})
+    old = next((s for s in _extra() if s["name"] == name), {})
+    items.append({"name": name, "label": PRESETS[preset]["label"], "preset": preset, "base": base, "model": model[:120], "vision": 1 if d.get("vision") else 0,
+                  "trusted": 1 if d.get("trusted", old.get("trusted")) else 0})
     db.set_setting("cloud_slots", json.dumps(items))
     if d.get("key"):
         db.set_setting(f"key_cloudslot_{name}", str(d["key"]).strip())
@@ -101,12 +103,24 @@ def remove(name):
     db.x("DELETE FROM settings WHERE key=?", (f"key_cloudslot_{name}",))
 
 
+def set_trusted(name, on):
+    """You say this slot is your own paid account that does not keep / train on prompts: gopon work may use it."""
+    if name == "main":
+        db.set_setting("cloud_main_trusted", "1" if on else "0"); return
+    items = _extra()
+    for s in items:
+        if s["name"] == name:
+            s["trusted"] = 1 if on else 0
+    db.set_setting("cloud_slots", json.dumps(items))
+
+
 def set_order(names):
     db.set_setting("cloud_slot_order", ",".join(n for n in names if NAME.match(n)))
 
 
 # ---------- free stack: daily usage per slot, task-aware order ----------
 _use = {}
+SAFE_ONLY = contextvars.ContextVar("safe_only", default=False)    # set by guard for gopon work: only trusted slots
 
 
 def _today():
@@ -158,6 +172,9 @@ def role(slot, task):
 def ordered(ws_id=0, task=None, need_vision=False):
     """Slots in the best order for this task: good-at-this-task first, your order breaks ties; resting or used-up slots go last."""
     base = slots(ws_id)
+    if SAFE_ONLY.get():
+        from . import guard
+        base = [s for s in base if guard.slot_trusted(s)]
     if need_vision:
         base = [s for s in base if s["vision"]] or base
     if db.get_setting("cloud_auto_order", "1") != "1":
@@ -223,7 +240,7 @@ def call(system, messages, ws_id=0, want=None, need_vision=False, task=None):
     if pref_slot:
         order.sort(key=lambda s: 0 if s["name"] == pref_slot else 1)
     if not order:
-        raise RuntimeError("Kono cloud slot set kora nai")
+        raise RuntimeError("Kono safe cloud slot nai (gopon kaj)" if SAFE_ONLY.get() else "Kono cloud slot set kora nai")
     last = None
     for i, s in enumerate(order):
         now = time.time()

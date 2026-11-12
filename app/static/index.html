@@ -299,6 +299,9 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
           <div class="frow"><label>Claude (Anthropic) <span class="pill" id="k_anthropic"></span></label><input id="s_a" type="password" placeholder="sk-ant-…" autocomplete="off"></div>
           <div class="frow"><label>OpenAI <span class="pill" id="k_openai"></span></label><input id="s_o" type="password" placeholder="sk-…" autocomplete="off"></div>
           <div class="frow"><label>Gemini <span class="pill" id="k_gemini"></span></label><input id="s_g" type="password" placeholder="AIza…" autocomplete="off"></div></div>
+        <div class="card"><h4>🔒 Gopon data guard</h4><p>Free AI (Gemini free, Z.ai, OpenRouter) prompt rekhe dite ba training-e use korte pare. Guard chalu thakle DreamOS nijei: key/password muchhe pathay, customer-er phone/email lukiye pathay, ar gopon project / "gopon:" diye shuru kaj shudhu safe AI-te (Claude, OpenAI, Groq, Cloudflare, Local) pathay.</p>
+          <label class="chk"><input type="checkbox" id="s_guard"> Gopon data guard chalu (recommended)</label>
+          <label class="chk"><input type="checkbox" id="s_gpaid"> Amar Gemini paid (billing chalu) — tahole Google training-e use kore na, gopon kaj-o Gemini-te jabe</label></div>
         <div class="card"><h4>Model naam (optional)</h4><p>Shohoje bodlate upore-r <b>AI chip</b> ba Control center &gt; Models use koro.</p>
           <div class="g3"><div class="frow"><label>Claude</label><input id="m_c" placeholder="claude-sonnet-5-5"></div><div class="frow"><label>OpenAI</label><input id="m_o" placeholder="gpt-…"></div><div class="frow"><label>Gemini</label><input id="m_g" placeholder="gemini-3.8-flash"></div></div></div>
       </section>
@@ -349,6 +352,7 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
   <label>BRAND VOICE</label><textarea id="w_v" rows="2"></textarea>
   <label>RULES</label><textarea id="w_r" rows="2"></textarea>
   <label>MONTHLY AI BUDGET ($)</label><input id="w_b" type="number" step="1">
+  <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="w_p" style="width:auto"> 🔒 Gopon project (client-er confidential) — shudhu safe AI-te jabe, free AI-te na</label>
   <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="w_a" style="width:auto"> Archive (list theke lukabe, data thakbe)</label>
   <div id="w_err" style="color:var(--bad);font-size:12px;margin-top:6px"></div>
   <div style="display:flex;justify-content:space-between;margin-top:14px"><button class="btn" onclick="newWs()">+ Notun project</button><span><button class="btn" onclick="this.closest('dialog').close()">Close</button> <button class="btn go" onclick="saveWs()">Save</button></span></div>
@@ -438,7 +442,7 @@ async function openSettings(){setSec('ai');$('setMsg').textContent='';$('dlgSet'
   put('m_c',v.model_claude);put('m_o',v.model_openai);put('m_g',v.model_gemini);put('s_cb',v.cloud_base);put('s_cm',v.model_cloud);put('s_mc_code',v.model_cloud_code);put('s_mc_ads',v.model_cloud_ads);
   put('s_mc_research',v.model_cloud_research);put('s_mc_write',v.model_cloud_write);put('s_lm',v.model_local);put('s_an',v.assistant_name);put('s_vo',v.tts_voice_bn||'');put('s_bne',v.tts_bn_convert||'fast');put('s_ve',v.tts_engine_bn||'edge');put('s_vr',v.tts_rate_bn||'-6%');put('s_plan',v.plan_mode||'');
   put('s_teach',v.teacher_provider||'');put('s_brief',v.brief_time);put('s_par',v.max_parallel);put('s_git',v.git_mode||'');put('s_gcid',v.gads_customer_id);put('s_gmax',v.gads_max_daily);
-  $('s_l').value=v.local_enabled==='1'?'1':v.local_enabled==='0'?'0':'';$('s_cf').checked=v.cloud_first==='1';$('s_und').checked=v.auto_understand!=='0';$('s_hello').checked=v.don_auto_hello!=='0';
+  $('s_l').value=v.local_enabled==='1'?'1':v.local_enabled==='0'?'0':'';$('s_cf').checked=v.cloud_first==='1';$('s_und').checked=v.auto_understand!=='0';$('s_hello').checked=v.don_auto_hello!=='0';$('s_guard').checked=v.privacy_guard!=='0';$('s_gpaid').checked=v.gemini_paid==='1';
   for(const [k,on] of Object.entries(r.keys_set)){const el=$('k_'+k.replace('key_',''));if(el){el.textContent=on?'● set':'nai';el.classList.toggle('set',on)}}}catch(e){}}
 // ---------- model chip (top bar) ----------
 let MP=null;
@@ -587,7 +591,7 @@ async function send(text){
     if(r.task_type=='help'){$('caption').textContent='Puro list Mission Log e dilam 👉';setMode('idle');await refresh();return}
     const plain=r.reply.replace(/^#{1,6}\s+/gm,'').replace(/\*\*|`/g,'');
     $('caption').textContent=plain.length>260?plain.slice(0,260)+'…':plain;
-    $('status').textContent=(r.model+' · '+r.task_type).toUpperCase();
+    $('status').textContent=(r.model+' · '+r.task_type).toUpperCase()+(r.guard?' · 🔒':'');if(r.guard)$('status').title=r.guard;
     const conv=r.task_type=='persona'&&vm&&!HF;if(r.task_type=='persona'&&HF)HFCONV=/\?\s*$/.test(plain);
     const after=conv?()=>setTimeout(toggleMic,250):null;
     if(live){vqAdd(full.slice(said));VQ.done=after;VQ.open=false;if(!VQ.busy&&!VQ.q.length&&!curAudio){VQ.done=null;after&&after()}}
@@ -605,14 +609,14 @@ async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh
 async function addMem(){const t=await uiPrompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
-  await api('/api/settings',{assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,tts_bn_convert:$('s_bne').value,tts_engine_bn:$('s_ve').value,tts_rate_bn:$('s_vr').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
+  await api('/api/settings',{privacy_guard:$('s_guard').checked?'1':'0',gemini_paid:$('s_gpaid').checked?'1':'0',assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,tts_bn_convert:$('s_bne').value,tts_engine_bn:$('s_ve').value,tts_rate_bn:$('s_vr').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
   ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('setMsg').textContent='✓ Save hoyeche';setTimeout(()=>$('dlgSet').close(),700);refresh();loadModelChip()}
 let WSNEW=false;
-function fillWs(w){$('w_n').value=w.name||'';$('w_k').value=w.kind||'own';$('w_c').value=w.client||'';$('w_f').value=w.folder||'';$('w_o').value=w.notes||'';
+function fillWs(w){$('w_p').checked=!!w.private;$('w_n').value=w.name||'';$('w_k').value=w.kind||'own';$('w_c').value=w.client||'';$('w_f').value=w.folder||'';$('w_o').value=w.notes||'';
   $('w_v').value=w.brand_voice||'';$('w_r').value=w.rules||'';$('w_b').value=w.monthly_budget??15;$('w_a').checked=!!w.archived;$('w_cl').style.display=$('w_k').value=='client'?'':'none';$('w_err').textContent=''}
 function openWs(){const w=S.workspaces.find(w=>w.id==WS);WSNEW=false;$('wsT').textContent='Project: '+w.name;fillWs(w);$('dlgWs').showModal()}
 function newWs(){WSNEW=true;$('wsT').textContent='Notun project';fillWs({kind:'client',monthly_budget:15});$('dlgWs').showModal();if($('wsSel'))$('wsSel').value=WS}
-async function saveWs(){const b={name:$('w_n').value,kind:$('w_k').value,client:$('w_c').value,folder:$('w_f').value,notes:$('w_o').value,brand_voice:$('w_v').value,rules:$('w_r').value,monthly_budget:$('w_b').value,archived:$('w_a').checked};
+async function saveWs(){const b={name:$('w_n').value,kind:$('w_k').value,client:$('w_c').value,folder:$('w_f').value,notes:$('w_o').value,brand_voice:$('w_v').value,rules:$('w_r').value,monthly_budget:$('w_b').value,archived:$('w_a').checked,private:$('w_p').checked};
   const r=await fetch(WSNEW?'/api/workspace':'/api/workspace/'+WS,{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json();
   if(!r.ok){$('w_err').textContent=j.detail||'Save hoy ni';return}
   if(WSNEW&&j.id){WS=j.id;localStorage.setItem('dos_ws',WS)}$('dlgWs').close();refresh()}
@@ -812,6 +816,9 @@ const CTM={h:['Overview','Shob kichur obostha ek nojore — click korle shei jay
 document.addEventListener('click',e=>{const b=e.target.closest('#ctlnav button');if(b)ctab(b.dataset.c)});
 async function openCtl(){CT=await api('/api/control');ctab('h');$('dlgCtl').showModal();await api('/api/notes/read',{});$('unread').style.display='none'}
 async function pfSave(mk){$('pf_out').textContent=mk?'model banachhi (1-2 minute)…':'saving…';try{const r=await fetch('/api/profile',{method:'POST',headers:{'content-type':'application/json','x-token':TOKEN},body:JSON.stringify({owner:$('pf_o').value,text:$('pf_t').value,make_model:mk,base:$('pf_b').value})});const j=await r.json();$('pf_out').textContent=r.ok?(j.model?('✅ '+j.model+' ready'):'✅ saved'):(j.detail||'error')}catch(e){$('pf_out').textContent=String(e)}}
+async function slotTrust(n,on,fixed){if(fixed){uiAlert('Ei AI free tier-e-o data train kore na, tai eta shob shomoy safe.');return}
+  if(on&&!await uiConfirm('"'+n+'" ki tomar nijer paid account, jeta prompt rekhe dey na / train kore na? Tahole gopon kaj-o ekhane jabe.'))return;
+  await api('/api/cloud/slots',{trust:{name:n,on:!!on}});renderCtl()}
 async function fsAdd(n){const o=$('fs_'+n+'_o'),k=$('fs_'+n+'_k').value.trim(),a=$('fs_'+n+'_a');if(!k){o.textContent='age key paste koro';return}
   o.textContent='save korchhi…';const r=await fetch('/api/cloud/slots',{method:'POST',headers:{'content-type':'application/json','x-token':TOKEN},body:JSON.stringify({preset:n,name:n,key:k,account:a?a.value.trim():''})});
   const j=await r.json();if(!r.ok){o.textContent='❌ '+(j.detail||'hoy ni');return}
@@ -924,7 +931,7 @@ async function renderCtl(){
       <p style="color:var(--mut);margin-bottom:10px">Gemini main thake. Ei gulo add korle DreamOS kaj bujhe nijei bechhe ney: <b>code → Z.ai</b>, <b>druto chat / Gemini busy → Groq</b>, baki backup <b>Cloudflare → OpenRouter</b>. Ajker free limit shesh hole oi slot pore-r din porjonto bad. ${k.groq_stt?'Mic-er kotha lekhay: <b style="color:var(--ok)">Groq Whisper ✓</b>':'Groq add korle mic-er kotha-o druto lekhay hobe (Whisper, din-e 8 ghonta free).'}</p>
       <div class="fsgrid">${(k.free||[]).map(card).join('')}</div>
       <label style="margin-top:10px"><input type="checkbox" ${k.auto_order?'checked':''} onchange="api('/api/settings',{cloud_auto_order:this.checked?'1':'0'})"> Kaj onujayi slot nijei bechhe nao (bondho korle niche-r order-e try kore)</label>
-      <h3>Shob slot (upor theke niche try kore)</h3>`+(k.slots.length?k.slots.map((s,i)=>`<div class="row"><span><b>${i+1}. ${esc(s.name)}</b> ${esc(s.label||'')} · ${esc(s.model)}${s.vision?' · 👁':''}${s.cooldown_s?` · ⏳ ${s.cooldown_s}s rest`:''}<br><small style="color:var(--mut)">${lim(s)||esc(s.base)}</small></span><span style="white-space:nowrap"><button class="btn" onclick="slotTest('${esc(s.name)}',this)">Test</button> ${i?`<button class="btn" onclick="slotUp(${i})">↑</button>`:''} ${s.name!='main'?`<button class="btn no" onclick="slotDel('${esc(s.name)}')">✕</button>`:''}</span></div>`).join(''):'<div style="color:var(--mut)">Kono slot nai — upor theke ekta free slot add koro.</div>')+
+      <h3>Shob slot (upor theke niche try kore)</h3>`+(k.slots.length?k.slots.map((s,i)=>`<div class="row"><span><b>${i+1}. ${esc(s.name)}</b> ${esc(s.label||'')} · ${esc(s.model)}${s.vision?' · 👁':''}${s.cooldown_s?` · ⏳ ${s.cooldown_s}s rest`:''}<br><small style="color:var(--mut)">${lim(s)||esc(s.base)}</small></span><span style="white-space:nowrap"><button class="btn" title="${s.trusted?'Gopon kaj-o ekhane jete pare (safe / tomar paid account)':'Gopon kaj ekhane jabe na — tomar nijer paid account hole chapo'}" onclick="slotTrust('${esc(s.name)}',${s.trusted?0:1},${CK.presets[s.preset]&&CK.presets[s.preset].trains===false?1:0})">${s.trusted?'🔒 safe':'🔓'}</button> <button class="btn" onclick="slotTest('${esc(s.name)}',this)">Test</button> ${i?`<button class="btn" onclick="slotUp(${i})">↑</button>`:''} ${s.name!='main'?`<button class="btn no" onclick="slotDel('${esc(s.name)}')">✕</button>`:''}</span></div>`).join(''):'<div style="color:var(--mut)">Kono slot nai — upor theke ekta free slot add koro.</div>')+
     `<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--c1)">Onno slot (nijer paid model, Mistral, Together, custom…)</summary>
     <select id="ck_p" onchange="$('ck_h').textContent=CK.presets[this.value].hint">${Object.entries(k.presets).map(([n,p])=>`<option value="${n}">${esc(p.label)}</option>`).join('')}</select>
     <input id="ck_n" placeholder="naam (e.g. kimi, mistral)"><input id="ck_k" type="password" placeholder="API key">

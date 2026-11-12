@@ -125,6 +125,7 @@ def state(request: Request, ws: int = 1):
     wss = [w for w in db.q("SELECT * FROM workspaces ORDER BY id") if ws_allowed(u, w["id"])]
     for w in wss:
         w["spent"] = round(db.month_spend(w["id"]), 4)
+        w["private"] = db.get_setting(f"ws_private_{w['id']}", "0") == "1"
     return {
         "workspaces": wss,
         "providers": {p: {"label": c["label"], "connected": providers.available(p, ws), "own_key": bool(db.get_setting(f"ws{ws}:" + (c["key"] or "_"))), "model": providers.model_name(p)}
@@ -165,13 +166,20 @@ def _project_vals(d, old=None):
 
 @app.post("/api/workspace")
 async def add_workspace(req: Request):
-    v = _project_vals(await req.json())
+    d = await req.json()
+    v = _project_vals(d)
     try:
         i = db.x("INSERT INTO workspaces(name,kind,client,folder,notes,brand_voice,rules,monthly_budget,archived,created) VALUES(?,?,?,?,?,?,?,?,?,?)",
                  (v["name"], v["kind"], v["client"], v["folder"], v["notes"], v["brand_voice"], v["rules"], v["monthly_budget"], v["archived"], time.time()))
     except Exception:
         raise HTTPException(400, "ei naame project already ache")
+    _set_private(i, d)
     return {"id": i}
+
+
+def _set_private(ws_id, d):
+    if "private" in d:
+        db.set_setting(f"ws_private_{ws_id}", "1" if d.get("private") in (1, "1", True, "true") else "0")
 
 
 @app.post("/api/workspace/{ws_id}")
@@ -179,7 +187,9 @@ async def update_workspace(ws_id: int, req: Request):
     old = db.q("SELECT * FROM workspaces WHERE id=?", (ws_id,), one=True)
     if not old:
         raise HTTPException(404)
-    v = _project_vals(await req.json(), old)
+    d = await req.json()
+    v = _project_vals(d, old)
+    _set_private(ws_id, d)
     if v["archived"] and not db.q("SELECT 1 FROM workspaces WHERE archived=0 AND id!=?", (ws_id,), one=True):
         raise HTTPException(400, "shesh active project archive kora jabe na")
     try:
@@ -346,7 +356,7 @@ def models_targets(ws: int = 1):
             "auto_label": providers.PROVIDERS[p]["label"] if p else "", "auto_model": providers.model_name(p) if p else ""}
 
 
-VIEW_KEYS = ("assistant_name", "tts_voice_bn", "tts_bn_convert", "tts_engine_bn", "tts_rate_bn", "local_enabled", "model_local", "model_claude", "model_openai", "model_gemini", "cloud_base", "model_cloud",
+VIEW_KEYS = ("gemini_paid", "privacy_guard", "assistant_name", "tts_voice_bn", "tts_bn_convert", "tts_engine_bn", "tts_rate_bn", "local_enabled", "model_local", "model_claude", "model_openai", "model_gemini", "cloud_base", "model_cloud",
              "cloud_first", "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id",
              "gads_max_daily", "plan_mode", "auto_understand", "brief_time", "max_parallel", "git_mode", "main_provider", "don_auto_hello", "tts_banglish",
              "quality_mode", "strong_budget", "strong_model")
@@ -614,7 +624,11 @@ async def chat_stream(req: Request):
                                                         short_system=c["short"], status=status):
                 parts.append(chunk)
                 yield ev({"t": "c", "d": chunk})
-            yield ev({"t": "done", **_finish(c, "".join(parts), status.get("provider", c["provider"]), 0, 0, status.get("notes"))})
+            res = _finish(c, "".join(parts), status.get("provider", c["provider"]), 0, 0, status.get("notes"))
+            if status.get("guard"):
+                res["why"] = (res.get("why") or "") + " · " + status["guard"]
+                res["guard"] = status["guard"]
+            yield ev({"t": "done", **res})
         except Exception as e:
             yield ev({"t": "done", **_say(c["ws_id"], f"❌ {e}", c["provider"], c["task"], c["why"])})
 
@@ -667,7 +681,7 @@ async def settings(req: Request):
     if "local_enabled" in d and str(d["local_enabled"]).strip() != "":
         d["local_enabled"] = "1" if str(d["local_enabled"]).strip().lower() in ("1", "on", "true", "yes", "hae", "ha") else "0"
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "cloud_auto_order", "groq_stt_model", "tts_engine", "tts_rate", "whisper_model", "main_provider", "don_auto_hello", "assistant_name", "tts_voice_bn", "tts_bn_convert", "tts_engine_bn", "tts_rate_bn", "tts_gemini_voice", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "cloud_auto_order", "gemini_paid", "privacy_guard", "groq_stt_model", "tts_engine", "tts_rate", "whisper_model", "main_provider", "don_auto_hello", "assistant_name", "tts_voice_bn", "tts_bn_convert", "tts_engine_bn", "tts_rate_bn", "tts_gemini_voice", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:
@@ -965,7 +979,11 @@ async def profile_save(req: Request):
 def cloud_slots():
     from . import cloudslots
     from . import voice
-    return {"slots": cloudslots.public(), "presets": cloudslots.PRESETS, "free": list(cloudslots.FREE), "usage": cloudslots.public_usage(),
+    from . import guard
+    pub = cloudslots.public()
+    for x in pub:
+        x["trusted"] = guard.slot_trusted(x)
+    return {"slots": pub, "presets": cloudslots.PRESETS, "free": list(cloudslots.FREE), "guard": guard.on(), "gemini_paid": db.get_setting("gemini_paid", "0") == "1", "usage": cloudslots.public_usage(),
             "auto_order": db.get_setting("cloud_auto_order", "1") == "1", "groq_stt": bool(cloudslots.key_for("groq")),
             "busy": {p: providers.is_busy(p) for p in providers.PROVIDERS}}
 
@@ -987,6 +1005,8 @@ async def cloud_slot_save(req: Request):
     try:
         if d.get("order"):
             cloudslots.set_order(d["order"]); return {"ok": True}
+        if d.get("trust"):
+            cloudslots.set_trusted(str(d["trust"].get("name", "")), bool(d["trust"].get("on"))); return {"ok": True}
         return {"ok": True, "name": cloudslots.save(d)}
     except Exception as e:
         raise HTTPException(400, str(e))

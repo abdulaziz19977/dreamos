@@ -194,8 +194,14 @@ def stream_with_fallback(first, system, messages, ws_id=0, task=None, short_syst
         sysmsg = short_system if (p == "local" and short_system) else system
         msgs = messages[-4:] if p == "local" else messages
         t0, got = time.time(), False
+        tok = None
         try:
-            for chunk in stream(p, sysmsg, msgs, ws_id, task):
+            from . import guard, cloudslots
+            sysmsg, msgs, mapping, info = guard.prepare(p, sysmsg, msgs, ws_id)     # gopon data guard (see guard.py)
+            if guard.note(info) and guard.note(info) not in status.get("guard", ""):
+                status["guard"] = guard.note(info)
+            tok = cloudslots.SAFE_ONLY.set(info["level"] == "private") if p == "cloud" else None
+            for chunk in guard.unmask_stream(stream(p, sysmsg, msgs, ws_id, task), mapping):
                 if not got:
                     status["provider"], status["first_s"] = p, round(time.time() - t0, 1)
                 got = True
@@ -209,6 +215,16 @@ def stream_with_fallback(first, system, messages, ws_id=0, task=None, short_syst
             if got:
                 yield f"\n\n(⚠️ uttor majhe theme gelo: {str(e)[:120]})"
                 return
-            providers.mark_busy(p, str(e))
+            if "🔒" not in str(e):
+                providers.mark_busy(p, str(e))
             status["notes"].append(f"{providers.PROVIDERS[p]['label']}: {str(e)[:140]}")
+        finally:
+            if tok is not None:
+                try:
+                    cloudslots.SAFE_ONLY.reset(tok)
+                except ValueError:
+                    pass
+    from . import guard
+    if status["notes"] and all("🔒" in x for x in status["notes"]):
+        raise RuntimeError(guard.none_safe_message())
     raise RuntimeError("Kono AI uttor dite parlo na:\n" + "\n".join(status["notes"]))

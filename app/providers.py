@@ -340,9 +340,13 @@ def call_with_fallback(first, system, messages, ws_id=0, task=None):
             return text, it, ot, p, notes
         except Exception as e:
             msg = str(e)
-            mark_busy(p, msg)
+            if "🔒" not in msg:
+                mark_busy(p, msg)
             hint = " (model naam ta ar nai — Settings e model bodlao)" if "404" in msg else ""
             notes.append(f"{PROVIDERS[p]['label']}: {msg[:120]}{hint}")
+    from . import guard
+    if notes and all("🔒" in x for x in notes):
+        raise RuntimeError(guard.none_safe_message())
     raise RuntimeError("Kono AI uttor dite parlo na:\n" + "\n".join(notes))
 
 
@@ -362,3 +366,20 @@ def local_is_slow():
     if forced in ("fast", "slow"):
         return forced == "slow"
     return (tps and tps < 12) or secs > 15
+
+
+# ---------- gopon data guard: every AI call goes through it (see guard.py) ----------
+_raw_call = call
+
+
+def call(p, system, messages, ws_id=0, task=None, model=None):
+    from . import guard, cloudslots
+    system, messages, mapping, info = guard.prepare(p, system, messages, ws_id)
+    tok = cloudslots.SAFE_ONLY.set(info["level"] == "private") if p == "cloud" else None
+    try:
+        text, it, ot = _raw_call(p, system, messages, ws_id, task, model)
+    finally:
+        if tok is not None:
+            cloudslots.SAFE_ONLY.reset(tok)
+    from . import privacy
+    return privacy.unmask(text or "", mapping), it, ot
