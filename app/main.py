@@ -32,7 +32,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth", "/api/guideline")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth", "/api/guideline", "/api/siteguard")
 
 
 def hash_tok(t):
@@ -992,6 +992,34 @@ async def profile_save(req: Request):
         return {"ok": True}
     except Exception as e:
         raise HTTPException(400, str(e))
+
+
+@app.get("/api/siteguard")
+def siteguard_get():
+    from . import siteguard
+    out = []
+    for s in siteguard.sites():
+        r = siteguard.last(s["name"]) or {}
+        fs = r.get("findings", [])
+        out.append({**s, "last": r.get("ts"), "counts": {k: sum(1 for f in fs if f["severity"] == k) for k in ("critical", "high", "medium", "low")},
+                    "findings": fs[:200], "outside": r.get("outside", []), "wp": [{"root": w.get("root"), "version": w.get("version"), "wpcli": w.get("wpcli")} for w in r.get("wp", [])]})
+    return {"sites": out, "pubkey": siteguard.ensure_key()}
+
+
+@app.post("/api/siteguard/site")
+async def siteguard_add(req: Request):
+    from . import siteguard
+    d = await req.json()
+    msg = siteguard.add_site(str(d.get("name") or ""), str(d.get("target") or ""), str(d.get("url") or ""),
+                             [x.strip() for x in str(d.get("roots") or "").split(",") if x.strip()])
+    return {"ok": msg.startswith("✅"), "msg": msg}
+
+
+@app.delete("/api/siteguard/site/{name}")
+def siteguard_del(name: str):
+    from . import siteguard
+    siteguard.remove_site(name)
+    return {"ok": True}
 
 
 @app.get("/api/guideline")

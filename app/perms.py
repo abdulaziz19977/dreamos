@@ -19,6 +19,8 @@ SCOPES = {
     "deploy.staging":   {"label": "STAGING server e deploy (test site)", "risk": "high"},
     "deploy.production": {"label": "PRODUCTION (live site) e deploy", "risk": "high", "once_only": True},
     "message.send":     {"label": "CUSTOMER/CLIENT-KE message PATHANO (ei ekta message, tumi text dekhe approve korle)", "risk": "high", "once_only": True},
+    "site.scan":        {"label": "Website-er server-e SSH diye malware SCAN (shudhu pore, kichu bodlay na)", "risk": "low"},
+    "site.clean":       {"label": "Website-er server-e malware THIK kora (backup + quarantine, restore kora jay)", "risk": "high", "once_only": True},
     "ads.draft":        {"label": "Meta e DRAFT/PAUSED ad banano (publish na)", "risk": "high"},
 }
 SESSION_SECS = 12 * 3600

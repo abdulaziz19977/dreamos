@@ -175,8 +175,8 @@ def detect(text):
         return ("apis", mapi.group(1).strip())
     from . import team as _team, improve as _imp
     from .tools import mobile as _mob
-    from . import sitebuilder as _sb, guideline as _gl, stacks as _st, sysbuilder as _sys, verify as _vf
-    for _d in (_team.detect, _imp.detect, _mob.detect, _sb.detect, _gl.detect, _st.detect_cmd, _sys.detect, _vf.detect):
+    from . import sitebuilder as _sb, guideline as _gl, stacks as _st, sysbuilder as _sys, verify as _vf, siteguard as _sg
+    for _d in (_team.detect, _imp.detect, _mob.detect, _sb.detect, _gl.detect, _st.detect_cmd, _sys.detect, _vf.detect, _sg.detect):
         _i = _d(text)
         if _i:
             return _i
@@ -830,6 +830,9 @@ def dispatch(run, intent):
         elif k == "stacks":
             from . import stacks
             res = stacks.report()
+        elif k.startswith("sg_"):
+            from . import siteguard
+            res = siteguard.dispatch(run, intent)
         elif k == "verify":
             from . import verify
             from pathlib import Path as _P
