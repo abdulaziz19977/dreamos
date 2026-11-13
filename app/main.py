@@ -75,6 +75,11 @@ def own_run(req: Request, rid):
     return r
 
 
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
 @app.middleware("http")
 async def auth(request: Request, call_next):
     p = request.url.path
@@ -574,10 +579,10 @@ def _prepare(d, user):
         msgs[-1] = {"role": "user", "content": text, "images": [{"mime": i["mime"], "b64": i["b64"]} for i in imgs]}
 
     if provider is None:
-        reply = (f"🧪 DEMO MODE — kono API/model connect kora nai, tai asol AI uttor dite parchhi na.\n\n"
-                 f"Ami ja bujhlam:\n• Workspace: {ws['name']}\n• Task type: {task}\n"
-                 f"• Router er decision: {why}\n• Relevant memory paoa gese: {len(mems)} ta\n\n"
-                 "Settings theke ekta API key (ba local Ollama) add korle ei ekoi command asol kaj korbe.")
+        reply = ("🔌 Ekhono kono AI connect nai, tai uttor dite parchhi na.\n\n"
+                 "Shobcheye shohoj (free, 1 minute): upore **AI connect nai** chip-e click → **Gemini** → aistudio.google.com/apikey theke "
+                 "key niye paste → Connect. Tarpor abar likho / bolo.\n"
+                 "Claude, GPT, Muse ba free Groq-o same jaygay (Control center → Models / Cloud AI).")
         return {"done": _say(ws_id, reply, "demo", task, why)}
     return {"ws_id": ws_id, "text": text, "imgs": bool(imgs), "task": task, "ck": ck, "provider": provider, "why": why,
             "system": system, "short": short, "msgs": msgs}

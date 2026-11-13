@@ -625,6 +625,8 @@ async function send(text){
     B.removeAttribute('id');$('liveM')?.removeAttribute('id');
     if(!r)throw new Error('uttor shesh hoy nai');
     if(r.run_id){if(live){VQ.open=false}trackRun(r.run_id,r.suggest_workflow,text);return}
+    if(r.model=='demo'&&MP&&!pTabs().some(t=>t.connected)){setMode('idle');$('caption').textContent='Age ekta AI connect koro — Gemini free';
+      setTimeout(()=>{if($('mpop').style.display!='block')$('mchip').click()},400);await refresh();return}
     if(r.task_type=='help'){$('caption').textContent='Puro list Mission Log e dilam 👉';setMode('idle');await refresh();return}
     const plain=r.reply.replace(/^#{1,6}\s+/gm,'').replace(/\*\*|`/g,'');
     $('caption').textContent=plain.length>260?plain.slice(0,260)+'…':plain;
@@ -633,8 +635,15 @@ async function send(text){
     const after=conv?()=>setTimeout(toggleMic,250):null;
     if(live){vqAdd(full.slice(said));VQ.done=after;VQ.open=false;if(!VQ.busy&&!VQ.q.length&&!curAudio){VQ.done=null;after&&after()}}
     else speak(r.speak||plain,after);await refresh();
-  }catch(e){VQ.open=false;$('caption').textContent='Error: '+e.message;setMode('idle')}
+  }catch(e){VQ.open=false;setMode('idle');
+    if(e instanceof TypeError&&!send.retry){           // "Failed to fetch": the DreamOS server stopped — wait for it to come back, then send again
+      $('caption').textContent='DreamOS-er bhitorer server bondho hoye gechhe — abar chalu hochhe, ektu opekkha koro…';
+      if(await waitServer(40)){send.retry=true;$('log').lastElementChild?.remove();try{await send(text)}finally{send.retry=false}}
+      else $('caption').textContent='Server chalu holo na. Ghorir pashe DreamOS icon → Restart chapo (ba DreamOS abar kholo).';
+      return}
+    $('caption').textContent='Error: '+(e instanceof TypeError?'DreamOS server-e pouchate parlam na':e.message)}
 }
+async function waitServer(sec){for(let i=0;i<sec;i++){try{const r=await fetch('/healthz',{cache:'no-store'});if(r.ok)return true}catch(e){}await new Promise(r=>setTimeout(r,1000))}return false}
 $('inp').addEventListener('keydown',e=>{if(e.key=='Enter')send($('inp').value)});
 async function fb(id,s){let note='';if(s<0)note=await uiPrompt('Ki bhul chilo? (eta rule hishebe mone thakbe, khali rakhte paro)')||'';await api('/api/feedback',{msg_id:id,score:s,note});refresh()}
 async function dlFile(n){const f=await fetch('/api/export/file/'+n,{headers:{'x-token':TOKEN}});if(!f.ok){uiAlert('File pawa jayni');return}const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=n;a.click()}
