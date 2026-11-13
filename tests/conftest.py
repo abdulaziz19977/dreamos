@@ -10,6 +10,8 @@ def _clean_keys():
     """Never leak API keys between tests (a stray key would make a test call the real network)."""
     db.x("DELETE FROM settings WHERE key LIKE 'key_%' OR key LIKE '%:key_%' OR key='meta_token'")
     db.set_setting("ship_engine", "dreamos")      # never start the real Claude Code CLI from tests
+    db.set_setting("sys_verify", "0")             # no real app start / Lighthouse / scanners unless a test turns it on
+    db.set_setting("verify_websites", "0")
     yield
 
 

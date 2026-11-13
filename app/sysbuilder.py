@@ -53,10 +53,12 @@ PLAN_SYS = ("You are DreamOS's lead engineer and product designer for DreamLance
 STEPS_SYS = ("You are DreamOS's lead engineer. From the planning documents, write the BUILD PLAN as JSON only:\n"
              '{"steps":[{"title":"short","prompt":"the exact instruction for the coding agent: what to build in this step, which files, '
              'which tests to write FIRST (TDD), acceptance criteria from the PRD","test":"shell command that proves this step, or empty to use the '
-             'stack verify command"}],"notes":"anything Noman must decide or install"}\n'
+             'stack verify command"}],"run":"shell command that starts the app locally for testing on port $PORT (e.g. npm run dev -- --port $PORT)",'
+             '"notes":"anything Noman must decide or install"}\n'
              "Rules: 4-10 steps, smallest useful order: 1) project scaffold + tooling + test runner + CI config, 2) database schema + migrations + seed, "
              "3) auth + roles, then one step per feature module, then UI polish + performance (compression, cache, lazy load, minify), "
-             "last: e2e smoke test + README. Every step must leave the tests passing. Never deploy, publish or use real secrets.")
+             "last: Playwright end-to-end tests for the main user journeys in the UX flow (playwright.config + tests/e2e, the test starts the app "
+             "itself via webServer) + README. Every step must leave the tests passing. Never deploy, publish or use real secrets.")
 SEC_SYS = ("You are a SECURITY AGENT. Your job is to BREAK this change like a real attacker would. Look for: injection (SQL, command, template), XSS, "
            "CSRF, broken auth or role checks (IDOR — can user A read user B's data?), mass assignment, secrets in code, weak password storage, missing "
            "rate limits on login/OTP, insecure file upload, path traversal, SSRF, open redirects, missing input validation, sensitive data in logs or "
@@ -146,13 +148,14 @@ def make_docs(ctx, target, brief, kind, llm, ws=None, feedback=""):
     if not steps:
         raise RuntimeError("AI build plan banate parlo na")
     notes = str(plan.get("notes") or "")
+    run_cmd = str(plan.get("run") or "").strip()
     md = ["# Build plan with prompts", "", f"Stack: {', '.join(names) or 'house default'}", ""]
     for i, s in enumerate(steps, 1):
         md += [f"## Step {i}: {s.get('title', '')}", "", "**Prompt:**", "", s["prompt"], "", f"**Test:** `{s.get('test') or 'stack verify command'}`", ""]
     if notes:
         md += ["## Notes for Noman", "", notes]
     (d / "07-build-plan.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    (Path(target) / "build-plan.json").write_text(json.dumps({"stack": names, "steps": steps, "notes": notes,
+    (Path(target) / "build-plan.json").write_text(json.dumps({"stack": names, "steps": steps, "notes": notes, "run": run_cmd,
                                                               "date": dt.date.today().isoformat()}, ensure_ascii=False, indent=2), encoding="utf-8")
     return steps, names, notes
 
@@ -315,11 +318,20 @@ def execute(ctx, target, steps, names, notes, llm, runner=None, brief=""):
             rev = final_review(ctx, t, llm, runner)
         except Exception as ex:
             rev = f"Review chalate parlam na ({str(ex)[:80]})"
+    ver = ""
+    if report and all(r.startswith("✅") for r in report if r[:1] in "✅❌⛔") and db.get_setting("sys_verify", "1") == "1":
+        try:
+            from . import verify
+            ver = verify.run_all(ctx, t, llm, runner)
+        except Exception as ex:
+            ver = f"Verify chalate parlam na ({str(ex)[:120]})"
     out = [_summary(steps, names, notes, t), "", "— Build —"] + report
     if sec:
         out += ["", "— 🛡 Security agent —"] + sec
     if rev:
         out += ["", rev]
+    if ver:
+        out += ["", "— ▶️ Chaliye dekha (browser + security tool + Lighthouse) —", ver]
     if miss:
         out.append("\nInstall koro: " + ", ".join(miss))
     out.append("\nShob kaj git-e step-by-step commit ache (rollback: git log). Production deploy tumi nije korba.")

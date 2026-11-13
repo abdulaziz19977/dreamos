@@ -32,7 +32,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth", "/api/guideline")
 
 
 def hash_tok(t):
@@ -377,6 +377,16 @@ def settings_view():
     vals = {k: db.get_setting(k, "") for k in VIEW_KEYS}
     keys = {k: bool(db.get_setting(k)) for k in ("key_anthropic", "key_openai", "key_gemini", "key_cloud", "telegram_token")}
     return {"values": vals, "keys_set": keys}
+
+
+@app.post("/api/models/connect")
+async def models_connect(req: Request):
+    """Add an AI key from the model chip / Models tab: checked against the provider first, then saved (value never sent back)."""
+    from . import models
+    d = await req.json()
+    if d.get("remove"):
+        return models.disconnect(str(d.get("provider") or ""), int(d.get("ws") or 0))
+    return models.connect(str(d.get("provider") or ""), str(d.get("key") or ""), int(d.get("ws") or 0))
 
 
 @app.get("/api/models/list")

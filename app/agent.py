@@ -175,8 +175,8 @@ def detect(text):
         return ("apis", mapi.group(1).strip())
     from . import team as _team, improve as _imp
     from .tools import mobile as _mob
-    from . import sitebuilder as _sb, guideline as _gl, stacks as _st, sysbuilder as _sys
-    for _d in (_team.detect, _imp.detect, _mob.detect, _sb.detect, _gl.detect, _st.detect_cmd, _sys.detect):
+    from . import sitebuilder as _sb, guideline as _gl, stacks as _st, sysbuilder as _sys, verify as _vf
+    for _d in (_team.detect, _imp.detect, _mob.detect, _sb.detect, _gl.detect, _st.detect_cmd, _sys.detect, _vf.detect):
         _i = _d(text)
         if _i:
             return _i
@@ -830,6 +830,11 @@ def dispatch(run, intent):
         elif k == "stacks":
             from . import stacks
             res = stacks.report()
+        elif k == "verify":
+            from . import verify
+            from pathlib import Path as _P
+            f = _P(intent[1]).expanduser()
+            res = verify.run_all(run, f, llm) if f.is_dir() else f"Folder nai: {f}"
         elif k == "sys_run":
             from . import sysbuilder
             res = sysbuilder.run_saved(run, intent[1], llm)

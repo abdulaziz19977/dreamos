@@ -3,6 +3,7 @@ Lists come live from each provider's own /models endpoint (cached 10 min), so ne
 Targets: claude, openai, gemini, gemini_fast, local, strong (saver brain), cloud:<slot name>."""
 import json
 import time
+import re
 import httpx
 from . import db, providers
 
@@ -67,6 +68,66 @@ def _fetch(target, ws_id):
         items = d.get("data", d if isinstance(d, list) else [])
         return [m["id"] if isinstance(m, dict) else str(m) for m in items]
     raise RuntimeError("ajana target")
+
+
+KEY_SETTING = {"gemini": "key_gemini", "claude": "key_anthropic", "openai": "key_openai"}
+KEY_HELP = {"gemini": "https://aistudio.google.com/apikey", "claude": "https://console.anthropic.com/settings/keys",
+            "openai": "https://platform.openai.com/api-keys"}
+KEY_SHAPE = {"gemini": re.compile(r"^AIza[0-9A-Za-z_\-]{20,}$"), "claude": re.compile(r"^sk-ant-[0-9A-Za-z_\-]{20,}$"),
+             "openai": re.compile(r"^sk-[0-9A-Za-z_\-]{20,}$")}
+
+
+def test_key(p, k):
+    """Check a key against the provider before saving it. -> (ok, models_or_error, network_problem)."""
+    k = (k or "").strip()
+    try:
+        if p == "gemini":
+            r = httpx.get("https://generativelanguage.googleapis.com/v1beta/models", params={"pageSize": 1000}, headers={"x-goog-api-key": k}, timeout=20)
+        elif p == "claude":
+            r = httpx.get("https://api.anthropic.com/v1/models", params={"limit": 1000}, timeout=20, headers={"x-api-key": k, "anthropic-version": "2023-06-01"})
+        elif p == "openai":
+            r = httpx.get("https://api.openai.com/v1/models", headers={"Authorization": "Bearer " + k}, timeout=20)
+        else:
+            return False, "ajana provider", False
+    except httpx.HTTPError as ex:
+        return False, f"internet / server-e pouchate parlam na ({type(ex).__name__})", True
+    if r.status_code in (400, 401, 403):
+        return False, "key thik na (provider bollo: " + str(r.status_code) + ") — abar copy kore paste koro", False
+    if r.status_code == 429:
+        return True, [], False          # valid key, just rate-limited / out of quota right now
+    if r.status_code >= 400:
+        return False, f"provider error {r.status_code}", True
+    d = r.json()
+    if p == "gemini":
+        return True, [m["name"].split("/", 1)[-1] for m in d.get("models", []) if "generateContent" in m.get("supportedGenerationMethods", [])], False
+    return True, [m["id"] for m in d.get("data", [])], False
+
+
+def connect(p, k, ws_id=0):
+    """Validate + save a provider key (global, or the workspace's own when ws_id>0). Never returns the key."""
+    if p not in KEY_SETTING:
+        return {"ok": False, "error": "ei provider-e key lage na"}
+    k = re.sub(r"\s+", "", k or "")
+    if len(k) < 20:
+        return {"ok": False, "error": "puro key paste koro"}
+    ok, res, net = test_key(p, k)
+    if not ok and not net:
+        return {"ok": False, "error": res}
+    (db.set_setting_ws(ws_id, KEY_SETTING[p], k) if ws_id else db.set_setting(KEY_SETTING[p], k))
+    _cache.pop((p, ws_id), None)
+    if p == "gemini":
+        _cache.pop(("gemini_fast", ws_id), None)
+    warn = "" if KEY_SHAPE[p].match(k) else " (key-er shape ektu alada — kaj na korle abar dekho)"
+    if not ok:
+        return {"ok": True, "checked": False, "note": res + " — tobu save korlam, internet thik hole kaj korbe" + warn}
+    return {"ok": True, "checked": True, "models": len(res), "note": f"✓ connect holo — {len(res)} ta model" + warn}
+
+
+def disconnect(p, ws_id=0):
+    if p in KEY_SETTING:
+        (db.set_setting_ws(ws_id, KEY_SETTING[p], "") if ws_id else db.set_setting(KEY_SETTING[p], ""))
+        _cache.pop((p, ws_id), None)
+    return {"ok": True}
 
 
 def list_models(target, ws_id=0, fresh=False):

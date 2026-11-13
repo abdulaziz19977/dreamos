@@ -172,6 +172,8 @@ select.lang{background:var(--glass);color:var(--mut);border:1px solid var(--line
 .badge{position:relative}.badge i{position:absolute;top:-4px;right:-4px;background:var(--bad);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;font-style:normal}
 dialog.ctlbig{width:min(1040px,96vw);height:min(780px,92vh)}
 .ctlnav{overflow-y:auto;min-width:210px}
+.kbox{padding:12px 14px;display:flex;flex-direction:column;gap:6px}.kbox b{font-size:14px}.kbox p{margin:0;color:var(--mut);font-size:12.5px}.kbox ol{margin:2px 0 4px 18px;padding:0;font-size:12.5px;color:var(--tx2,var(--tx))}.kbox a{color:var(--c1)}
+.krow{display:flex;gap:6px}.krow input{flex:1;min-width:0;background:var(--inp);color:var(--tx);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-size:13px}.krow input:focus{outline:none;border-color:var(--c1)}.kmsg{color:var(--mut);font-size:11.5px}.ptab.off{opacity:.75}.ptab .plus{margin-right:4px;color:var(--c1);font-weight:700}
 .gsteps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.gstep{display:flex;gap:8px;align-items:center;background:var(--inp);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:13px}.gstep b{width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--c2);color:#fff;font-size:11px}
 .gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}.gcard{background:var(--inp);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;color:var(--mut)}.gcard b{display:block;color:var(--tx);font-size:13px;margin-bottom:3px}
 .gstack{display:flex;flex-wrap:wrap;gap:6px}.gstack .chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;color:var(--mut)}.gstack .chip.ok{color:var(--tx);border-color:var(--c1)}
@@ -404,7 +406,7 @@ async function refresh(){
   const ADM=S.me.role=='admin';$('who').innerHTML=`<span class="av">${esc((S.me.name||'?')[0].toUpperCase())}</span><span class="tx"><div class="nm">${esc(S.me.name)}</div><div class="rl ${ADM?'':'op'}">${ADM?'● Malik — shob access':'● Team — shudhu nijer project'}</div></span>`;
   $('who').title=ADM?'Tumi login acho '+S.me.name+' hishebe: settings, key, permission shob tumi bodlate paro.':'Tumi team member hishebe login acho: shudhu tomake deya project dekhte paro.';$('ctlBtn').style.display=ADM?'':'none';$('setBtn').style.display=ADM?'':'none';
   const PV=Object.values(S.providers),PON=PV.filter(p=>p.connected);
-  $('prov').innerHTML=PV.map(p=>`<div class="row" style="cursor:pointer" title="Model bodlate click koro" onclick="openModels()"><span><i class="dot ${p.connected?(p.busy?'busy':'on'):''}"></i>${p.label}</span><span style="color:var(--mut);text-align:right">${p.connected?esc(p.model)+(p.busy?' · busy':''):'not connected'}</span></div>`).join('');
+  $('prov').innerHTML=PV.map(p=>`<div class="row" style="cursor:pointer" title="Model bodlate click koro" onclick="openModels()"><span><i class="dot ${p.connected?(p.busy?'busy':'on'):''}"></i>${p.label}</span><span style="color:var(--mut);text-align:right">${p.connected?esc(p.model)+(p.busy?' · busy':''):'<span style="color:var(--c1)">+ connect</span>'}</span></div>`).join('');
   $('provSum').textContent=PON.length+'/'+PV.length+' connected';provFold(true);
   $('mem').innerHTML=S.memories.length?S.memories.map(m=>`<div class="mem"><span>${esc(m.text)}</span><button onclick="delMem(${m.id})">✕</button></div>`).join(''):'<div style="color:var(--mut);font-size:12px">Khali. "mone rakho: …" bolo.</div>';
   const w=S.workspaces.find(w=>w.id==WS);
@@ -475,20 +477,39 @@ const pTabs=()=>MP.targets.filter(t=>['gemini','claude','openai','local'].includ
 function isMainT(t){return MP.main==t.target||(MP.main=='cloud'&&t.target.startsWith('cloud:'))}
 function modelPop(ev){ev.stopPropagation();const P=$('mpop');if(P.style.display=='block'){P.style.display='none';return}if(!MP)return;
   if(!P.dataset.w){P.dataset.w=1;P.addEventListener('click',e=>e.stopPropagation())}
-  const cur=pTabs().find(t=>isMainT(t)&&t.connected);MPV=cur?cur.target:'auto';MQ='';
+  const cur=pTabs().find(t=>isMainT(t)&&t.connected);MPV=cur?cur.target:(pTabs().some(t=>t.connected)?'auto':'gemini');MQ='';
   const r=$('mchip').getBoundingClientRect();P.style.left=Math.max(8,Math.min(r.left,innerWidth-450))+'px';P.style.top=(r.bottom+8)+'px';
   P.style.display='block';renderPop()}
 function renderPop(){const P=$('mpop');
-  const tb=(id,label,con,act)=>`<button class="ptab ${MPV==id?'on':''}" ${con?'':'disabled title="connect nai — Settings-e key dao"'} onclick="MPV='${id}';MQ='';renderPop()">${esc(label)}${act?'<i title="ekhon eta chalche"></i>':''}</button>`;
+  const tb=(id,label,con,act)=>`<button class="ptab ${MPV==id?'on':''} ${con?'':'off'}" ${con?'':'title="connect nai — click kore key dao"'} onclick="MPV='${id}';MQ='';renderPop()">${con?'':'<b class="plus">+</b>'}${esc(label)}${act?'<i title="ekhon eta chalche"></i>':''}</button>`;
   let h=`<div class="phead"><b>Main AI — kon AI kaj korbe</b><small>Ekhon: ${esc($('mchipT').textContent)}</small></div>`+
     `<div class="ptabs">${tb('auto','Auto',true,MP.main=='auto')}${pTabs().map(t=>tb(t.target,pShort(t),t.connected,isMainT(t))).join('')}</div>`;
   if(MPV=='auto'){h+=`<div class="popt ${MP.main=='auto'?'on':''}" onclick="setMain('auto')"><span class="rd"></span><span><b>Auto (kaj onujayi)</b><small>Saver brain: shohoj kaj sosta model-e, kothin kaj strong model-e${MP.auto_label?' · ekhon '+esc(MP.auto_label+' '+MP.auto_model):''}</small></span></div>
       <p class="pmsg">Kono provider-er tab-e giye model-e click korle shob kaj shei model-e cholbe.</p>`}
+  else if(!(MP.targets.find(x=>x.target==MPV)||{}).connected){h+=keyBox(MPV,'pk')}
   else{h+=`<div class="psearch"><svg class="ic sm"><use href="#i-search"/></svg><input id="pmQ" placeholder="Model khojo — flash, pro, antigravity, deep-research…" value="${esc(MQ)}" oninput="MQ=this.value;renderList()" onkeydown="if(event.key=='Enter'&&MLIST.length){pmPick(0)}else if(event.key=='Escape'){$('mpop').style.display='none'}"></div>
       <div class="plist" id="plist"><div class="pmsg">model list anchhi…</div></div>
       <div class="pfoot"><label><input type="checkbox" ${MALL?'checked':''} onchange="MALL=this.checked;renderList()">Image / audio model-o dekhao</label><span><a class="plink" style="display:inline;margin:0" onclick="MLC['${MPV}']=null;loadList('${MPV}',1)">↻</a> <span id="pmMsg"></span></span></div>`}
   h+='<a class="plink" onclick="$(\'mpop\').style.display=\'none\';openModels()">Shob model settings →</a>';
-  P.innerHTML=h;if(MPV!='auto'){loadList(MPV);setTimeout(()=>{const q=$('pmQ');if(q)q.focus()},30)}}
+  P.innerHTML=h;const ct=MP.targets.find(x=>x.target==MPV);if(ct&&!ct.connected){setTimeout(()=>{const q=$('pk_key');if(q)q.focus()},30);return}if(MPV!='auto'){loadList(MPV);setTimeout(()=>{const q=$('pmQ');if(q)q.focus()},30)}}
+const KINFO={gemini:['Gemini','AIza…','https://aistudio.google.com/apikey','Free key — Google account diye 1 minute-e. Bangla voice ar druto chat-er jonno shobcheye bhalo.'],
+  claude:['Claude','sk-ant-…','https://console.anthropic.com/settings/keys','Code ar kothin kaj-e shobcheye bhalo (paid). Dile saver brain (plan + review) chalu hoy.'],
+  openai:['GPT (OpenAI)','sk-…','https://platform.openai.com/api-keys','GPT model-gulo (paid).']};
+function keyBox(p,pre){const k=KINFO[p];
+  if(!k)return p=='local'?`<div class="kbox"><b>Local AI (Ollama) bondho</b><p>Control center → Local AI theke chalu koro — internet chhara, free.</p><button class="btn" onclick="$('mpop').style.display='none';openCtlTab('o')">Local AI setup →</button></div>`:'<div class="pmsg">Eta connect nai.</div>';
+  return `<div class="kbox"><b>${k[0]} connect koro</b><p>${k[3]}</p>
+    <ol><li><a href="${k[2]}" target="_blank" rel="noopener">${k[2].replace('https://','')}</a> kholo, "Create API key" chapo</li><li>Key copy kore niche paste koro</li></ol>
+    <div class="krow"><input id="${pre}_key" type="password" autocomplete="off" placeholder="${k[1]} key paste koro" onkeydown="if(event.key=='Enter')keyConnect('${p}','${pre}')"><button class="btn go" id="${pre}_btn" onclick="keyConnect('${p}','${pre}')">Connect</button></div>
+    <small id="${pre}_msg" class="kmsg">Key shudhu tomar PC-te thake; save-er age provider-er kache check kori.</small></div>`}
+async function keyConnect(p,pre){const i=$(pre+'_key'),m=$(pre+'_msg'),b=$(pre+'_btn');const v=(i&&i.value||'').trim();if(!v){m.textContent='Key paste koro';return}
+  b.disabled=true;m.textContent='check korchhi…';
+  try{const r=await api('/api/models/connect',{provider:p,key:v});if(!r.ok){m.innerHTML='<span style="color:var(--bad)">❌ '+esc(r.error)+'</span>';b.disabled=false;return}
+    i.value='';m.innerHTML='<span style="color:var(--ok)">'+esc(r.note)+'</span>';MLC[p]=null;
+    await loadModelChip();refresh();
+    if(pre=='pk'){MPV=p;setTimeout(renderPop,500)}else setTimeout(()=>ctab('m'),900)}
+  catch(e){m.textContent='❌ '+e;b.disabled=false}}
+async function keyRemove(p){if(!window.confirm(KINFO[p][0]+'-er key muche dibo?'))return;await api('/api/models/connect',{provider:p,remove:1});await loadModelChip();refresh();ctab('m')}
+function openCtlTab(id){openModels().then(()=>ctab(id))}
 async function loadList(t,fresh){if(MLC[t]){renderList();return}
   try{const r=await api('/api/models/list?ws='+WS+'&target='+encodeURIComponent(t)+(fresh?'&fresh=1':''));MLC[t]=r.error?{err:r.error}:{ms:r.models}}catch(e){MLC[t]={err:String(e)}}
   if(MPV==t)renderList()}
@@ -940,7 +961,7 @@ async function renderCtl(){
     el.innerHTML='<h3>Models — kon API-te kon model chalbe</h3><p style="color:var(--mut)">"List" chaple oi API-r shob model ashbe (live). Bechhe "Use" chapo. Naam jana thakle nije-o likhte paro.</p>'+
     r.targets.map((t,i)=>`<div class="row" style="flex-wrap:wrap;align-items:center"><span style="min-width:180px"><b>${esc(t.label)}</b><br><small style="color:var(--mut)">ekhon: ${t.connected?esc(t.current):'connect nai'}</small></span>
       ${t.connected?`<span style="display:flex;gap:4px;flex:1;min-width:240px"><input id="md_${i}" list="mdl_${i}" placeholder="${esc(t.current)}" style="flex:1;min-width:0"><datalist id="mdl_${i}"></datalist>
-      <button class="btn" onclick="mdList(${i})">List</button><button class="btn go" onclick="mdSet(${i})">Use</button></span><small id="mdo_${i}" style="color:var(--mut);width:100%"></small>`:''}</div>`).join('');return}
+      <button class="btn" onclick="mdList(${i})">List</button><button class="btn go" onclick="mdSet(${i})">Use</button>${KINFO[t.target]?`<button class="btn no" title="key muchhe dao" onclick="keyRemove('${t.target}')">✕</button>`:''}</span><small id="mdo_${i}" style="color:var(--mut);width:100%"></small>`:(KINFO[t.target]||t.target=='local'?`<div style="width:100%;margin-top:6px">${keyBox(t.target,'mk'+i)}</div>`:'')}</div>`).join('');return}
   if(ctabId=='k'){const k=await api('/api/cloud/slots');window.CK=k;const U=k.usage||{};
     const lim=s=>{const u=U[s.name]||{};return u.rpd?`aj ${u.req}/${u.rpd} request${u.tpd?` · ${Math.round((u.tok||0)/1000)}K/${Math.round(u.tpd/1000)}K token`:''}${u.used_up?' · <b style="color:var(--warn)">ajker free shesh</b>':''}`:(u.req?`aj ${u.req} request`:'')};
     const card=n=>{const p=k.presets[n],have=k.slots.find(s=>s.preset==n);

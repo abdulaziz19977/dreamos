@@ -210,6 +210,12 @@ def build(ctx, brief, llm=None):
     out.append("\n— Build —\n" + res[-1500:])
     if kind == "website" and (target / "index.html").is_file():
         out.append("\n— Chokhe dekha check —\n" + sitecheck.check(str(target)))
+        if db.get_setting("verify_websites", "1") == "1":
+            try:
+                from . import verify
+                out.append("\n— Speed + security map —\n" + verify.run_all(ctx, target, llm, runner=False, fix=False))
+            except Exception as ex:
+                out.append(f"\n(Speed map chalate parlam na: {str(ex)[:100]})")
         out.append(f"\nBrowser-e kholo: {(target / 'index.html').resolve().as_uri()}")
     out.append(f"\n⬇ Puro folder zip: [[path:{target}]]")
     out.append("Aro kaj: `code " + str(target) + ": <ki bodlabo>`  |  marketing: `launch " + str(target) + "`")
