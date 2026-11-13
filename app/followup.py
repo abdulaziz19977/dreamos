@@ -17,6 +17,7 @@ FIX_RX = re.compile(r"\b(fix|fixed|thik|thiik|update|bodla|bodlao|change|kro|kor
                     r"akono|ekhono|ekhon[oо]|problem|bug|bhul|vul|kaj kore na|dekha\s?ja(?:cche|sse|y)|dekhacche|dekhasse|ashe na|ase na|nai)\b", re.I)
 ABOUT_RX = re.compile(r"\b(site|website|page|button|section|hero|menu|code|design|layout|color|colour|text|lekha|image|chobi|logo|footer|header|"
                       r"form|eita|oita|eta|ota|ei ta|oi ta|portfolio|feature|card|mobile|font|spacing)\b", re.I)
+REF_RX = re.compile(r"\b(jeita|jeta|je ta|oita|oitai|shesh|last|tomar|tmi|tumi)\b.{0,25}\b(baniye\w*|banai\w*|banale|banali|baniyecho|baniyeso|built|made)\b", re.I)
 NOT_FIX = re.compile(r"^\s*(ami|amar)\s+(thik|valo|bhalo)|^\s*(kemon|how are)|^\s*(ok|thanks|dhonnobad|thank you)\s*$", re.I)
 
 
@@ -28,10 +29,38 @@ def last(ws_id, max_age=3 * 86400):
     try:
         d = json.loads(db.get_setting(f"last_project_{ws_id}") or "{}")
     except Exception:
-        return None
-    if not d.get("path") or time.time() - d.get("ts", 0) > max_age or not Path(d["path"]).is_dir():
-        return None
-    return d
+        d = {}
+    if d.get("path") and time.time() - d.get("ts", 0) <= max_age and Path(d["path"]).is_dir():
+        return d
+    return discover(ws_id, max_age * 3)
+
+
+def discover(ws_id, max_age=9 * 86400):
+    """Not remembered (built before DreamOS kept track, or after a restart): find it from the last build run, else the newest
+    DreamOS project folder in this workspace's folder."""
+    since = time.time() - max_age
+    for r in db.q("SELECT result, ts FROM runs WHERE ws_id=? AND ts>? AND result LIKE '%project: %' ORDER BY ts DESC LIMIT 20", (ws_id, since)):
+        m = re.search(r"🏗 ([\w-]+) project: (.+)", r["result"] or "")
+        if m and Path(m.group(2).strip()).is_dir():
+            return {"path": m.group(2).strip(), "kind": m.group(1), "what": "", "ts": int(r["ts"])}
+    ws = db.q("SELECT folder FROM workspaces WHERE id=?", (ws_id,), one=True)
+    root = Path(ws["folder"]).expanduser() if ws and ws.get("folder") else None
+    if root and root.is_dir():
+        cands = []
+        for p in list(root.glob("*/docs/brief.md")) + list(root.glob("*/*/docs/brief.md")):
+            if p.stat().st_mtime > since:
+                cands.append((p.stat().st_mtime, p.parent.parent))
+        if cands:
+            mt, proj = max(cands)
+            return {"path": str(proj), "kind": "website" if (proj / "index.html").is_file() else "app", "what": "", "ts": int(mt)}
+    return None
+
+
+def recent_complaints(ws_id, n=6):
+    """What the user said about the problem in the last messages (so 'jeita bolechi oita fix koro' carries the real complaint)."""
+    rows = db.q("SELECT content FROM messages WHERE ws_id=? AND role='user' ORDER BY id DESC LIMIT ?", (ws_id, n))
+    out = [r["content"][:300] for r in rows if r["content"] and len(r["content"]) > 6]
+    return list(reversed(out))
 
 
 def detect(text, ws_id, has_image=False):
@@ -39,10 +68,11 @@ def detect(text, ws_id, has_image=False):
     t = (text or "").strip()
     if not t or NOT_FIX.search(t) or t.startswith(("build", "code ", "site ", "ship ", "deploy", "verify ", "siteguard")):
         return None
+    t = re.sub(r"^\s*fix\s+koro\s*:\s*", "fix koro: ", t, flags=re.I)
     lp = last(ws_id)
-    if not lp or not FIX_RX.search(t):
+    if not lp or not (FIX_RX.search(t) or REF_RX.search(t)):
         return None
-    if not (has_image or ABOUT_RX.search(t) or len(t) < 40):
+    if not (has_image or ABOUT_RX.search(t) or REF_RX.search(t) or len(t) < 40):
         return None
     return ("fix_last", lp["path"], t)
 
@@ -78,7 +108,8 @@ def fix(ctx, folder, text, llm=None, imgs=None):
     if seen:
         ctx.log("👁 Screenshot dekhe bujhlam: " + seen[:160])
     before, _ = sitecheck.static_check(str(t)) if any(t.glob("*.html")) else ([], 0)
-    problem = text + (f"\nWhat the screenshot shows: {seen}" if seen else "") + (
+    said = [c for c in recent_complaints(getattr(ctx, "ws_id", 0)) if c.strip() != text.strip()]
+    problem = text + ("\nEarlier the owner said about this problem:\n- " + "\n- ".join(said[-5:]) if said else "") + (f"\nWhat the screenshot shows: {seen}" if seen else "") + (
         "\nAutomatic page check found: " + "; ".join(before[:6]) if before else "")
     if (t / "docs" / "site.json").is_file():
         from . import sitebuilder

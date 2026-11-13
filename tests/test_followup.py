@@ -68,3 +68,27 @@ def test_fix_reports_honestly_when_still_broken(tmp_path, monkeypatch):
     monkeypatch.setattr(sitebuilder, "screenshots", lambda t: [])
     out = followup.fix(Ctx(), str(tmp_path), "fix koro", lambda *a, **k: "")
     assert out.startswith("❌ Ekhono thik hoy ni") and "object" in out
+
+
+def test_finds_project_built_before_tracking_and_uses_earlier_complaints(tmp_path, monkeypatch):
+    import time as _t
+    db.set_setting("last_project_8", "")
+    site = tmp_path / "tmi-amake-1-page-1ta"
+    site.mkdir()
+    (site / "index.html").write_text("<html><head><title>x</title><meta name=viewport></head><body><h1>a</h1>ok</body></html>")
+    db.x("INSERT INTO runs(id,ts,ws_id,user,text,status,result) VALUES(?,?,?,?,?,?,?)",
+         ("r8", _t.time() - 3600, 8, "Noman", "build: portfolio", "done", f"🏗 website project: {site}\n📄 3 ta file:"))
+    assert followup.detect("fix koro", 8) == ("fix_last", str(site), "fix koro")
+    assert followup.detect("jeita tmi baniyeso", 8)[0] == "fix_last"
+    assert followup.detect("website jeita baniyeso oitar j problem ami bolechi oita fix koro", 8)[0] == "fix_last"
+    db.x("INSERT INTO messages(ws_id,role,content,ts) VALUES(8,'user','button er niche code dekha jacche',?)", (_t.time(),))
+    seen = []
+    from app.tools import ship
+    def fake_ship(ctx, folder, instr, *a, **k):
+        seen.append(instr); return "✅ test PASS"
+    monkeypatch.setattr(ship, "ship", fake_ship)
+    monkeypatch.setattr(sitebuilder, "screenshots", lambda t: [])
+    class C8(Ctx):
+        ws_id = 8
+    followup.fix(C8(), str(site), "fix koro", lambda *a, **k: "")
+    assert "button er niche code dekha jacche" in seen[0]
