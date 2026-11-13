@@ -157,7 +157,8 @@ def crawl(url, limit=10):
     pages, shots, seen, queue = [], [], set(), [url]
     try:
         with sync_playwright() as pw:
-            b = pw.chromium.launch()
+            from .browserkit import launch as _launch
+            b = _launch(pw)
             while queue and len(pages) < limit:
                 u = queue.pop(0).split("#")[0]
                 if u in seen:
@@ -195,6 +196,10 @@ def crawl(url, limit=10):
                             info["overflow"] = pg.evaluate("document.documentElement.scrollWidth > window.innerWidth + 2")
                         else:
                             info["no_alt"] = pg.evaluate("[...document.images].filter(i=>!i.hasAttribute('alt')).length")
+                            from .tools.sitecheck import RAW_RX
+                            mraw = RAW_RX.search(pg.evaluate("document.body ? document.body.innerText : ''") or "")
+                            if mraw:
+                                info["raw"] = mraw.group(0)[:60]
                             for h in pg.evaluate("[...document.querySelectorAll('a[href]')].map(a=>a.href)"):
                                 if h.startswith(url) and h.split("#")[0] not in seen and not re.search(r"logout|signout|delete|\.(pdf|zip|png|jpg)$", h, re.I):
                                     queue.append(h)
@@ -223,6 +228,8 @@ def page_issues(pages):
             out.append(f"Page {path}: console error — " + " | ".join(dict.fromkeys(p["console"]))[:300])
         if p.get("failed"):
             out.append(f"Page {path}: request fail — " + ", ".join(p["failed"][:5]))
+        if p.get("raw"):
+            out.append(f"Page {path}: page-e code / object lekha dekhachhe ('{p['raw']}') — render bug")
         if p.get("overflow"):
             out.append(f"Page {path}: mobile (390px)-e pashe scroll ashe")
         if p.get("no_alt"):
@@ -436,6 +443,14 @@ def lighthouse(url):
             env["CHROME_PATH"] = pw.chromium.executable_path
     except Exception:
         pass
+    if not os.path.isfile(env.get("CHROME_PATH", "")):             # Playwright Chromium never downloaded: use Edge / Chrome on this PC
+        for c in (os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"), os.path.expandvars(r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"),
+                  os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"), "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/microsoft-edge"):
+            if "%" not in c and os.path.isfile(c):
+                env["CHROME_PATH"] = c
+                break
+        else:
+            env.pop("CHROME_PATH", None)
     cmd = (f'npx --yes lighthouse@12 {url} --output=json --output-path=stdout --quiet '
            '--only-categories=performance,accessibility,best-practices,seo --chrome-flags="--headless=new --no-sandbox"')
     code, so, se = _sh(cmd, str(Path.home()), 300, env)

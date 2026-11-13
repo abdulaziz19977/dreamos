@@ -830,6 +830,9 @@ def dispatch(run, intent):
         elif k == "stacks":
             from . import stacks
             res = stacks.report()
+        elif k == "fix_last":
+            from . import followup
+            res = followup.fix(run, intent[1], intent[2], llm, intent[3] if len(intent) > 3 else None)
         elif k.startswith("sg_"):
             from . import siteguard
             res = siteguard.dispatch(run, intent)

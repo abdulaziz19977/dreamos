@@ -514,7 +514,9 @@ def _prepare(d, user):
     db.x("INSERT INTO cmdcount(norm,ws_id,n) VALUES(?,?,1) ON CONFLICT(norm,ws_id) DO UPDATE SET n=n+1", (nrm, ws_id))
     cnt = db.q("SELECT n FROM cmdcount WHERE norm=? AND ws_id=?", (nrm, ws_id), one=True)["n"]
 
-    intent = None if imgs else agent.detect(text)
+    from . import followup
+    fx = followup.detect(text, ws_id, bool(imgs))      # "fix koro / thik hoy nai" about the project DreamOS just built -> a real fix run
+    intent = (fx + (imgs,)) if fx else (None if imgs else agent.detect(text))
     if (not intent and not imgs and db.get_setting("auto_understand", "1") == "1" and brain.looks_like_task(text)
             and router.choose("simple", ws_id)[0]):
         try:
@@ -551,7 +553,7 @@ def _prepare(d, user):
     system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}.\n" + persona.prompt_block() + projects.prompt_block(ws) + profile.prompt_block(2500) +
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
               "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use. "
-              "Short question -> short direct answer.\n")
+              "Short question -> short direct answer.\n" + followup.chat_rule(ws_id))
     if mems:
         system += "Relevant memory:\n" + "\n".join("- " + r["text"] for r in mems)
     voice_note = ""
@@ -570,7 +572,7 @@ def _prepare(d, user):
             system += "\n" + sk
     # small local model: short prompt = much faster (no skills, short profile, last 4 messages)
     short = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}. Workspace: {ws['name']}.\n" + profile.prompt_block(600)
-             + "Reply in the user's language/style (Banglish/Bangla/English), short and practical.\n"
+             + "Reply in the user's language/style (Banglish/Bangla/English), short and practical.\n" + followup.chat_rule(ws_id)
              + ("Relevant memory:\n" + "\n".join("- " + mm["text"] for mm in mems[:3]) + "\n" if mems else "") + voice_note)
 
     hist = db.q("SELECT role, content FROM messages WHERE ws_id=? AND role IN ('user','assistant') ORDER BY id DESC LIMIT 11", (ws_id,))[::-1]

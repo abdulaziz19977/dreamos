@@ -32,6 +32,17 @@ class _P(HTMLParser):
                 self.refs.append(v)
 
 
+RAW_RX = re.compile(r"\{\s*['\"][a-z_]+['\"]\s*:|\[object Object\]|\$\{[a-zA-Z_.]+\}|\{\{\s*[a-zA-Z_.]+\s*\}\}|\bundefined\b|\bNaN\b|\bNone\b(?=\s*<)")
+
+
+def _visible_text(html_text):
+    """Text a visitor actually sees (no script / style / tags), entities decoded."""
+    import html as _h
+    t = re.sub(r"(?is)<(script|style|noscript|template)[^>]*>.*?</\1>", " ", html_text)
+    t = re.sub(r"(?s)<[^>]+>", " ", t)
+    return _h.unescape(t)
+
+
 def static_check(folder):
     """-> (issues list, pages count)."""
     root = Path(folder).expanduser()
@@ -45,6 +56,9 @@ def static_check(folder):
         except Exception as e:
             issues.append(f"{rel}: HTML porte parlam na ({e})")
             continue
+        raw = RAW_RX.search(_visible_text(page.read_text(encoding="utf-8", errors="ignore")))
+        if raw:
+            issues.append(f"{rel}: page-e code / object lekha dekhachhe: '{raw.group(0)[:60]}' (render bug)")
         if not p.title:
             issues.append(f"{rel}: <title> nai")
         if not p.viewport:
@@ -74,7 +88,8 @@ def browser_check(start, slug):
     notes, shots = [], []
     try:
         with sync_playwright() as pw:
-            b = pw.chromium.launch()
+            from ..browserkit import launch as _launch
+            b = _launch(pw)
             for label, vp in (("desktop", {"width": 1366, "height": 800}), ("mobile", {"width": 390, "height": 844})):
                 pg = b.new_page(viewport=vp)
                 errs, fails = [], []

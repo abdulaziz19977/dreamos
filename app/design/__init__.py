@@ -84,8 +84,35 @@ def icon(name):
     return f"<svg {A}>{ICONS.get(name, ICONS['spark'])}</svg>"
 
 
+TEXT_KEYS = ("text", "label", "title", "name", "value", "q", "quote", "desc", "description")
+
+
+def plain(x):
+    """Text for a value the AI may give as a string, a number, a {icon, text} object or a list — never a Python repr on the page."""
+    if x is None:
+        return ""
+    if isinstance(x, dict):
+        for k in TEXT_KEYS:
+            if x.get(k) not in (None, ""):
+                return plain(x[k])
+        return " ".join(plain(v) for v in x.values() if isinstance(v, (str, int, float)) and not str(v).startswith(("http", "#", "/")))[:200]
+    if isinstance(x, (list, tuple)):
+        return ", ".join(plain(v) for v in x if plain(v))
+    return str(x)
+
+
 def e(s):
-    return html.escape(str(s or ""), quote=True)
+    return html.escape(plain(s), quote=True)
+
+
+def _ic(x, default="check"):
+    return icon(x.get("icon") if isinstance(x, dict) and x.get("icon") else default)
+
+
+def _list(x):
+    if isinstance(x, str):
+        return [p.strip() for p in re.split(r"\s*[\n•;|]\s*", x) if p.strip()]
+    return list(x) if isinstance(x, (list, tuple)) else []
 
 
 def _rich(title, hl):
@@ -141,7 +168,7 @@ def visual(kind, spec, sec=None):
 # ---------- sections ----------
 def s_hero(s, spec):
     center = s.get("variant") == "center"
-    badges = "".join(f'<span>{icon("check")}{e(b)}</span>' for b in (s.get("badges") or [])[:4])
+    badges = "".join(f'<span>{_ic(b)}{e(b)}</span>' for b in _list(s.get("badges"))[:4])
     text = (f'<div class="reveal">' + (f'<span class="eyebrow"><span class="dot"></span>{e(s.get("eyebrow"))}</span>' if s.get("eyebrow") else "") +
             f'<h1>{_rich(s.get("title"), s.get("highlight"))}</h1><p class="lead">{e(s.get("text"))}</p>'
             f'<div class="hero-actions">{_btn(s.get("cta"))}{_btn(s.get("cta2"), "btn-ghost", False)}</div>'
@@ -189,7 +216,7 @@ def s_steps(s, spec):
 
 
 def s_split(s, spec):
-    bullets = "".join(f'<li>{icon("check")}<span>{e(b)}</span></li>' for b in (s.get("bullets") or [])[:6])
+    bullets = "".join(f'<li>{_ic(b)}<span>{e(b)}</span></li>' for b in _list(s.get("bullets"))[:6])
     text = (f'<div class="reveal">' + (f'<span class="eyebrow">{e(s.get("eyebrow"))}</span>' if s.get("eyebrow") else "") +
             f'<h2>{_rich(s.get("title"), s.get("highlight"))}</h2><p class="lead">{e(s.get("text"))}</p>'
             + (f'<ul class="checks">{bullets}</ul>' if bullets else "") + (f'<div style="margin-top:28px">{_btn(s.get("cta"))}</div>' if s.get("cta") else "") + '</div>')
@@ -225,7 +252,7 @@ def s_testimonials(s, spec):
 def s_pricing(s, spec):
     cards = ""
     for p in (s.get("items") or [])[:4]:
-        feats = "".join(f'<li>{icon("check")}<span>{e(f)}</span></li>' for f in (p.get("features") or [])[:8])
+        feats = "".join(f'<li>{_ic(f)}<span>{e(f)}</span></li>' for f in _list(p.get("features"))[:8])
         cards += (f'<div class="card plan reveal{" featured" if p.get("featured") else ""}">' + (f'<span class="ribbon">{e(p.get("ribbon") or "Most popular")}</span>' if p.get("featured") else "") +
                   f'<h3>{e(p.get("name"))}</h3><p>{e(p.get("text"))}</p><div class="amount">{e(p.get("price"))}<small> {e(p.get("period"))}</small></div>'
                   f'<ul class="checks">{feats}</ul>{_btn(p.get("cta") or {"label": "Get started", "href": "#contact"}, "btn-primary" if p.get("featured") else "btn-ghost", False)}</div>')
@@ -377,6 +404,10 @@ def render_site(spec, target):
             anchors = anchors[:5]
         spec["anchors"] = anchors
     written = []
+    for p in pages:                               # AI sometimes gives "items": ["text", ...] where a card {title, text} is expected
+        for sec in p.get("sections") or []:
+            if isinstance(sec.get("items"), list) and sec.get("type") != "logos":
+                sec["items"] = [({"title": x, "text": ""} if not isinstance(x, dict) else x) for x in sec["items"]]
     for i, p in enumerate(pages):
         secs = p.get("sections") or []
         body = "" if (i == 0 or any(s.get("type") == "hero" for s in secs)) else page_hero(p, spec)

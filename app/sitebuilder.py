@@ -101,7 +101,8 @@ def screenshots(target):
     out = []
     try:
         with sync_playwright() as pw:
-            b = pw.chromium.launch()
+            from .browserkit import launch as _launch
+            b = _launch(pw)
             for label, vp in (("desktop", {"width": 1440, "height": 900}), ("mobile", {"width": 390, "height": 844})):
                 pg = b.new_page(viewport=vp, device_scale_factor=1)
                 pg.goto(url, wait_until="networkidle", timeout=30000)
@@ -193,6 +194,11 @@ def update(ctx, folder, change, llm):
     if not _valid(new):
         return "AI-er uttor bujhte parlam na, kichu bodlai ni. Abar try koro."
     pages = design.render_site(new, t)
+    try:
+        from . import followup
+        followup.remember(getattr(ctx, "ws_id", 0), t, "website", change)
+    except Exception:
+        pass
     shots = screenshots(t)
     prev = save_shots(t, shots) if shots else []
     return f"✅ Site update holo ({len(pages)} page): {change[:100]}\nBrowser-e kholo: {(t / 'index.html').resolve().as_uri()}\n" + "\n".join(f"[[path:{p}]]" for p in prev)

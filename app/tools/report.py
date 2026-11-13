@@ -43,7 +43,8 @@ def to_pdf(title, text, brand=""):
         try:
             from playwright.sync_api import sync_playwright
             with sync_playwright() as pw:
-                b = pw.chromium.launch(headless=True)
+                from ..browserkit import launch as _launch
+                b = _launch(pw, headless=True)
                 pg = b.new_page()
                 pg.set_content(h)
                 pg.pdf(path=str(f), format="A4", margin={"top": "16mm", "bottom": "16mm", "left": "14mm", "right": "14mm"}, print_background=True)

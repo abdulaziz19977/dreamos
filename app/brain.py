@@ -40,7 +40,7 @@ goal {objective}                      a recurring / long-term objective to sched
 chat {}                               just answer, explain or talk — no action needed"""
 
 UNDERSTAND_SYS = f"""You route the user's message to ONE DreamOS action. Reply with ONE JSON object only:
-{{"action":"<name>","args":{{...}},"question":"<only if a REQUIRED arg is missing: one short question in the user's language, else empty>"}}
+{{"action":"<name>","args":{{...}},"question":"<only if a REQUIRED arg is missing: one short question, else empty. Write it in Banglish (Bangla in English letters, like the user) — or Bangla script if the user wrote Bangla script, English if the user wrote English. NEVER Hindi or Urdu>"}}
 Actions:
 {CATALOG}
 Rules: pick chat for questions, explanations, opinions and small talk. Use the user's own words for task/brief/prompt args.

@@ -42,7 +42,8 @@ def _page():
     if not _state["pw"]:
         _state["pw"] = sync_playwright().start()
     headless = db.get_setting("browser_headless", "0") == "1"
-    _state["ctx"] = _state["pw"].chromium.launch_persistent_context(str(PROFILE), headless=headless, viewport={"width": 1280, "height": 800})
+    from ..browserkit import launch_persistent
+    _state["ctx"] = launch_persistent(_state["pw"], str(PROFILE), headless=headless, viewport={"width": 1280, "height": 800})
     _state["page"] = _state["ctx"].pages[0] if _state["ctx"].pages else _state["ctx"].new_page()
     return _state["page"]
 
