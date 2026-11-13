@@ -29,8 +29,20 @@ def test_status_up_and_default(monkeypatch):
 def test_pull_progress(monkeypatch):
     lines = ['{"status":"pulling","total":100,"completed":50}', '{"status":"success"}']
     monkeypatch.setattr(ollama.httpx, "stream", lambda *a, **k: R(lines=lines))
-    assert ollama.pull("x:1")
+    monkeypatch.setattr(ollama, "running", lambda: True)
+    assert ollama.pull("x:1")[0]
     for _ in range(50):
         if ollama.PULLS["x:1"]["status"] == "done": break
         time.sleep(0.05)
     assert ollama.PULLS["x:1"]["pct"] == 100
+
+
+def test_pull_without_ollama_says_why(monkeypatch):
+    monkeypatch.setattr(ollama, "running", lambda: False)
+    monkeypatch.setattr(ollama, "exe", lambda: "")
+    ok, msg = ollama.pull("llama3.2:3b")
+    assert not ok and "install nai" in msg and ollama.PULLS["llama3.2:3b"]["status"] == "error"
+    def boom(*a, **k): raise ollama.httpx.ConnectError("x")
+    monkeypatch.setattr(ollama.httpx, "get", boom)
+    st = ollama.status()
+    assert st["running"] is False and st["installed"] is False and "install nai" in st["error"]

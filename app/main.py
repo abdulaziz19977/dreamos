@@ -943,7 +943,15 @@ async def ollama_pull(req: Request):
     m = (await req.json()).get("model", "").strip()
     if not re.match(r"^[\w.\-:/]{2,80}$", m):
         raise HTTPException(400, "model name thik na")
-    return {"started": ollama.pull(m)}
+    ok, msg = ollama.pull(m)
+    return {"started": ok, "msg": msg}
+
+
+@app.post("/api/ollama/start")
+def ollama_start():
+    from .tools import ollama
+    ok, msg = ollama.start()
+    return {"ok": ok, "msg": msg}
 
 
 @app.post("/api/ollama/default")

@@ -1,5 +1,5 @@
 """Local model manager for Ollama (free models on your own GPU/CPU)."""
-import json, threading
+import json, os, shutil, subprocess, threading, time
 import httpx
 from .. import db, providers
 
@@ -29,6 +29,44 @@ def kind():
     return db.get_setting("local_kind", "ollama")
 
 
+def exe():
+    """Path of the ollama program on this PC, or ''."""
+    p = shutil.which("ollama")
+    if p:
+        return p
+    for c in (os.path.expandvars(r"%LOCALAPPDATA%\Programs\Ollama\ollama.exe"), os.path.expandvars(r"%ProgramFiles%\Ollama\ollama.exe"),
+              "/usr/local/bin/ollama", "/usr/bin/ollama", "/Applications/Ollama.app/Contents/Resources/ollama"):
+        if c and "%" not in c and os.path.isfile(c):
+            return c
+    return ""
+
+
+def running():
+    try:
+        return httpx.get(host() + ("/v1/models" if kind() == "openai" else "/api/tags"), timeout=3).status_code < 500
+    except Exception:
+        return False
+
+
+def start(wait=20):
+    """Start the Ollama server if it is installed but not running. -> (ok, message)"""
+    if running():
+        return True, "Ollama cholchhe"
+    e = exe()
+    if not e:
+        return False, "Ollama install nai — ollama.com/download theke install koro (free), tarpor 'Abar check koro'"
+    kw = {"creationflags": 0x08000000 | 0x00000008} if os.name == "nt" else {"start_new_session": True}     # no window, detached
+    try:
+        subprocess.Popen([e, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
+    except Exception as ex:
+        return False, f"Ollama chalu korte parlam na: {ex}"
+    for _ in range(wait):
+        time.sleep(1)
+        if running():
+            return True, "Ollama chalu holo"
+    return False, "Ollama chalu hoy ni — ekbar Ollama app nije kholo"
+
+
 def status():
     try:
         if kind() == "openai":
@@ -43,7 +81,9 @@ def status():
                 "vision": db.get_setting("model_local_vision"), "enabled": providers.available("local"),
                 "catalog": CATALOG, "pulls": PULLS}
     except Exception as e:
-        return {"running": False, "kind": kind(), "error": f"Ollama chalu nai ({host()}): install: https://ollama.com/download", "models": [],
+        inst = bool(exe())
+        return {"running": False, "installed": inst, "kind": kind(),
+                "error": ("Ollama install ache kintu chalu nai." if inst else "Ei PC-te Ollama install nai — local AI chalate age eta lagbe (free)."), "models": [],
                 "catalog": CATALOG, "pulls": PULLS, "enabled": providers.available("local"),
                 "default": db.get_setting("model_local", "qwen2.5:7b"), "vision": db.get_setting("model_local_vision")}
 
@@ -67,11 +107,17 @@ def _pull(model):
 
 
 def pull(model):
+    """-> (started, message)"""
     t = PULLS.get(model)
     if t and t["status"] not in ("done", "error"):
-        return False
+        return False, "already namchhe"
+    if kind() == "ollama" and not running():
+        ok, msg = start()
+        if not ok:
+            PULLS[model] = {"status": "error", "pct": 0, "error": msg}
+            return False, msg
     threading.Thread(target=_pull, args=(model,), daemon=True).start()
-    return True
+    return True, "namano shuru"
 
 
 def set_default(model, vision=False):
