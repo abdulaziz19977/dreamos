@@ -28,6 +28,12 @@ PRESETS = {
                    "hint": "model id from openrouter.ai/models (free ones end in :free)",
                    "roles": {}, "rpd": 50, "tpd": 0, "trains": None, "signup": "https://openrouter.ai/keys",
                    "good": "Din-e 50 request free (ekbar $10 dile 1,000). Shesh backup."},
+    "muse": {"label": "Meta Muse Wonder", "base": "https://api.meta.ai/v1", "model": "muse-wonder-1.0",
+             "hint": "muse-wonder-1.0 (1M context; Wonder Full shudhu Muse Code app-e, API-te nai)",
+             "roles": {"code": 0, "strategy": 0.5, "research": 3, "ads": 3, "write": 4, "report": 4, "simple": 5, "action": 3},
+             "rpd": 0, "tpd": 0, "trains": False, "slow": True, "signup": "https://dev.meta.ai",
+             "good": "Boro code / build kaj-e khub bhalo (DeepSWE-e Opus 5.5-er upore), 1M context. Dhir (~30 sec por uttor shuru), tai chat / voice-e "
+                     "use hoy na; tottho-r kaje bhul beshi, tai research-e shesh-e. API-te tomar data train kore na."},
     "ollama": {"label": "Ollama Cloud", "base": "https://ollama.com/v1", "hint": "glm-5.3, kimi-k3, mimo-v2.6-pro, qwen3-coder:480b"},
     "mistral": {"label": "Mistral AI", "base": "https://api.mistral.ai/v1", "model": "mistral-small-latest", "hint": "mistral-small-latest · codestral-latest (docs.mistral.ai)",
                 "roles": {"code": 1}, "trains": None},
@@ -35,6 +41,7 @@ PRESETS = {
     "custom": {"label": "Other (OpenAI-compatible)", "base": "", "hint": "base URL ending in /v1"},
 }
 FREE = ("groq", "zai", "cloudflare", "openrouter")
+FEATURED = ("muse",) + FREE          # cards on Control center -> Cloud AI
 NAME = re.compile(r"^[a-z0-9][a-z0-9\-]{0,20}$")
 _cool = {}            # slot name -> until (epoch)
 COOL_LIMIT, COOL_AUTH = 600, 3600

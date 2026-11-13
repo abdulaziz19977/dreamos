@@ -118,3 +118,17 @@ def test_model_key_connect(monkeypatch):
     assert models.connect("local", "x" * 30)["ok"] is False and models.connect("openai", "short")["ok"] is False
     models.disconnect("claude"); models.disconnect("gemini")
     assert not db.get_setting("key_anthropic") and not db.get_setting("key_gemini")
+
+
+def test_muse_preset_routing(monkeypatch):
+    from app import cloudslots, router, providers
+    p = cloudslots.PRESETS["muse"]
+    assert p["base"] == "https://api.meta.ai/v1" and p["trains"] is False and "muse" in cloudslots.FEATURED
+    slot = {"name": "muse", "preset": "muse", "base": p["base"], "model": p["model"], "key": "k", "vision": False}
+    monkeypatch.setattr(cloudslots, "slots", lambda ws_id=0, include_cooling=True: [slot])
+    monkeypatch.setattr(providers, "available", lambda prov, ws_id=0: prov in ("gemini", "cloud"))
+    db.set_setting("main_provider", "auto"); db.set_setting("quality_mode", "off")
+    assert router.choose("code", 0)[0] == "cloud"          # Muse codes
+    assert router.choose("write", 0)[0] == "gemini"        # chat / voice stays on fast Gemini
+    from app import guard
+    assert guard.slot_trusted(slot)                        # API mode does not train -> gopon kaj allowed

@@ -509,7 +509,7 @@ async function keyConnect(p,pre){const i=$(pre+'_key'),m=$(pre+'_msg'),b=$(pre+'
     if(pre=='pk'){MPV=p;setTimeout(renderPop,500)}else setTimeout(()=>ctab('m'),900)}
   catch(e){m.textContent='❌ '+e;b.disabled=false}}
 async function keyRemove(p){if(!window.confirm(KINFO[p][0]+'-er key muche dibo?'))return;await api('/api/models/connect',{provider:p,remove:1});await loadModelChip();refresh();ctab('m')}
-function openCtlTab(id){openModels().then(()=>ctab(id))}
+async function openCtlTab(id){if(S.me.role!='admin')return;CT=await api('/api/control');$('dlgCtl').showModal();ctab(id)}
 async function loadList(t,fresh){if(MLC[t]){renderList();return}
   try{const r=await api('/api/models/list?ws='+WS+'&target='+encodeURIComponent(t)+(fresh?'&fresh=1':''));MLC[t]=r.error?{err:r.error}:{ms:r.models}}catch(e){MLC[t]={err:String(e)}}
   if(MPV==t)renderList()}
@@ -882,7 +882,7 @@ function ctab(id){if(!CTM[id])id='h';ctabId=id;document.querySelectorAll('#ctlna
   const u=CT&&CT.unread;$('ctlUnread').hidden=!u;$('ctlUnread').textContent=u||'';renderCtl()}
 const T=t=>new Date(t*1000).toLocaleString();
 async function renderCtl(){
-  const c=CT,el=$('ctl');
+  const c=CT,my=ctabId,el={set innerHTML(v){if(ctabId==my)$('ctl').innerHTML=v},get innerHTML(){return $('ctl').innerHTML}};   // a slow tab never overwrites the one you switched to
   if(ctabId=='h'){const [oa,wt,tg]=await Promise.all([api('/api/oauth/status?ws='+WS).catch(()=>null),api('/api/runs/waiting').catch(()=>[]),api('/api/telegram').catch(()=>null)]);
     const pv=Object.values(S.providers),on=pv.filter(p=>p.connected),st=oa?oa.status:{},apps=Object.keys(st).filter(k=>st[k]&&st[k].connected);
     const I=c.integrations||{},ints=['woo_url','meta_token','ntfy_topic'].filter(k=>I[k]).length;
@@ -969,9 +969,9 @@ async function renderCtl(){
       return `<div class="card fs"><h4>${esc(p.label)} ${have?'<span class="pill set">✓ connected</span>':''}</h4><p>${esc(p.good||'')}</p><div style="margin:4px 0 6px">${priv}</div>
       ${have?`<div class="row"><span><b>${esc(have.model)}</b><br><small style="color:var(--mut)">${lim(have)}${have.cooldown_s?` · ⏳ ${have.cooldown_s}s bishram`:''}</small></span><span><button class="btn" onclick="slotTest('${esc(have.name)}',this)">Test</button></span></div>`
       :`${p.needs_account?`<input id="fs_${n}_a" placeholder="Account ID (dash.cloudflare.com, dan pashe)">`:''}<input id="fs_${n}_k" type="password" placeholder="API key / token paste koro" autocomplete="off">
-        <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button class="btn go" onclick="fsAdd('${n}')">Add</button><a href="${p.signup}" target="_blank" rel="noopener">Free key nao ↗</a><small id="fs_${n}_o" style="color:var(--mut)"></small></div>`}</div>`};
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button class="btn go" onclick="fsAdd('${n}')">Add</button><a href="${p.signup}" target="_blank" rel="noopener">${n=='muse'?'Key nao ↗':'Free key nao ↗'}</a><small id="fs_${n}_o" style="color:var(--mut)"></small></div>`}</div>`};
     el.innerHTML=`<h3>Free AI stack — kom khoroche, ekta busy hole arekta</h3>
-      <p style="color:var(--mut);margin-bottom:10px">Gemini main thake. Ei gulo add korle DreamOS kaj bujhe nijei bechhe ney: <b>code → Z.ai</b>, <b>druto chat / Gemini busy → Groq</b>, baki backup <b>Cloudflare → OpenRouter</b>. Ajker free limit shesh hole oi slot pore-r din porjonto bad. ${k.groq_stt?'Mic-er kotha lekhay: <b style="color:var(--ok)">Groq Whisper ✓</b>':'Groq add korle mic-er kotha-o druto lekhay hobe (Whisper, din-e 8 ghonta free).'}</p>
+      <p style="color:var(--mut);margin-bottom:10px">Gemini main thake. Ei gulo add korle DreamOS kaj bujhe nijei bechhe ney: <b>code → Muse Wonder (thakle) / Z.ai</b>, <b>druto chat / Gemini busy → Groq</b>, baki backup <b>Cloudflare → OpenRouter</b>. Ajker free limit shesh hole oi slot pore-r din porjonto bad. ${k.groq_stt?'Mic-er kotha lekhay: <b style="color:var(--ok)">Groq Whisper ✓</b>':'Groq add korle mic-er kotha-o druto lekhay hobe (Whisper, din-e 8 ghonta free).'}</p>
       <div class="fsgrid">${(k.free||[]).map(card).join('')}</div>
       <label style="margin-top:10px"><input type="checkbox" ${k.auto_order?'checked':''} onchange="api('/api/settings',{cloud_auto_order:this.checked?'1':'0'})"> Kaj onujayi slot nijei bechhe nao (bondho korle niche-r order-e try kore)</label>
       <h3>Shob slot (upor theke niche try kore)</h3>`+(k.slots.length?k.slots.map((s,i)=>`<div class="row"><span><b>${i+1}. ${esc(s.name)}</b> ${esc(s.label||'')} · ${esc(s.model)}${s.vision?' · 👁':''}${s.cooldown_s?` · ⏳ ${s.cooldown_s}s rest`:''}<br><small style="color:var(--mut)">${lim(s)||esc(s.base)}</small></span><span style="white-space:nowrap"><button class="btn" title="${s.trusted?'Gopon kaj-o ekhane jete pare (safe / tomar paid account)':'Gopon kaj ekhane jabe na — tomar nijer paid account hole chapo'}" onclick="slotTrust('${esc(s.name)}',${s.trusted?0:1},${CK.presets[s.preset]&&CK.presets[s.preset].trains===false?1:0})">${s.trusted?'🔒 safe':'🔓'}</button> <button class="btn" onclick="slotTest('${esc(s.name)}',this)">Test</button> ${i?`<button class="btn" onclick="slotUp(${i})">↑</button>`:''} ${s.name!='main'?`<button class="btn no" onclick="slotDel('${esc(s.name)}')">✕</button>`:''}</span></div>`).join(''):'<div style="color:var(--mut)">Kono slot nai — upor theke ekta free slot add koro.</div>')+

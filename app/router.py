@@ -82,7 +82,8 @@ def choose(task_type, ws_id, need_vision=False):
         # (Z.ai GLM) is connected: then the free coder works first and Gemini's free quota is kept for chat
         try:
             from . import cloudslots
-            free = cloudslots.free_only(ws_id)
+            ss = cloudslots.slots(ws_id)       # only DreamOS-known presets (free stack, Muse …): their roles decide; your own custom model keeps its place
+            free = bool(ss) and all("roles" in cloudslots.PRESETS.get(x.get("preset") or "", {}) and cloudslots.PRESETS[x["preset"]]["roles"] for x in ss)
             coder = task_type == "code" and any(cloudslots.role(s, "code") <= 1 for s in cloudslots.slots(ws_id))
         except Exception:
             free, coder = False, False

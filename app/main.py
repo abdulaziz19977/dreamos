@@ -1018,7 +1018,7 @@ def cloud_slots():
     pub = cloudslots.public()
     for x in pub:
         x["trusted"] = guard.slot_trusted(x)
-    return {"slots": pub, "presets": cloudslots.PRESETS, "free": list(cloudslots.FREE), "guard": guard.on(), "gemini_paid": db.get_setting("gemini_paid", "0") == "1", "usage": cloudslots.public_usage(),
+    return {"slots": pub, "presets": cloudslots.PRESETS, "free": list(cloudslots.FEATURED), "guard": guard.on(), "gemini_paid": db.get_setting("gemini_paid", "0") == "1", "usage": cloudslots.public_usage(),
             "auto_order": db.get_setting("cloud_auto_order", "1") == "1", "groq_stt": bool(cloudslots.key_for("groq")),
             "busy": {p: providers.is_busy(p) for p in providers.PROVIDERS}}
 
