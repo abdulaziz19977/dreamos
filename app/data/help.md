@@ -67,6 +67,10 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - Banano shesh hole test, chokhe-dekha check (desktop + mobile screenshot, broken link, console error), ar puro folder zip download
 - `site check <folder ba https://...>` — je kono site check
 - `site update <folder>: <ki bodlabo>` — DreamOS Site Kit-e banano site-er lekha / rong / section bodlao (design thik thake), jemon `site update ~/DreamLance-Projects/x/shop: phone 01XXXXXXXXX, green color`
+- `build: <system / SaaS / app / plugin-er brief>` — Noman-er process mene: 1 plan → 2 PRD → 3 TRD (stack bachai) → 4 UX flow → 5 schema → 6 logic → 7 build plan with prompts (docs/ folder-e). Tumi `ha` bolle step-by-step TDD build, proti feature-er por security agent bhangar cheshta kore, sheshe compression/cache/performance review. Stack: React, Next.js, Angular, Vue, TypeScript, React Native, Swift, Kotlin, Node.js, .NET, Go, Java, Python, PostgreSQL, MSSQL, InfluxDB, TimescaleDB, Supabase — brief-e naam likhlei sheta use kore
+- `build plan run <folder>` — agee rakha plan (docs/ + build-plan.json) dhore build shuru koro
+- `guideline` — build guideline dekho | `guideline add: <rule>` — nijer rule jog koro (Control center → Build guideline-eo pare)
+- `stacks` — kon language/framework-er tool ei PC-te ache, kon gulo install korte hobe
 - DreamOS je file banay (launch pack, report, screenshot, project) shob-er pashe ⬇ download button
 
 ## 1e. Apps: Google, Canva ar onnanno (Control center > Apps)

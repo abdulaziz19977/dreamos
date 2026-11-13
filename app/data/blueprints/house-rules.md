@@ -10,6 +10,7 @@ tags: conventions, house rules, dreamlance, noman, branding, coding style, relea
 - WordPress work: PHP (8.1+ declared, run on 8.3), vanilla JS, CSS, WordPress + Elementor (Free must stay sufficient for editing) + WooCommerce. Theme = visuals/templates; companion Core plugin = data, widgets, WooCommerce logic, languages, SEO, security. Keep that split.
 - SaaS: Laravel 12 / PHP 8.3, MySQL/MariaDB or PostgreSQL, Redis + queues/Horizon on a VPS; Blade + Alpine. Node/TypeScript only when Laravel can't be built/tested in the environment.
 - Mobile: Flutter (native) or a thin web-view when speed matters; Android first.
+- Any other stack Noman's process allows (TRD step): React / Angular / Vue / Next.js / TypeScript, React Native / Swift / Kotlin, Node.js / .NET (C#) / Go / Java / Python, PostgreSQL / MSSQL / InfluxDB / TimescaleDB / Supabase — follow the matching stack pack (app/data/stacks) and the DreamLance build standard.
 - Languages: Bangla, English, Arabic (RTL) with human-written saved copy; BDT from WooCommerce prices, USD manually editable (no live exchange-rate dependency).
 
 ## Preserve, don't rebuild

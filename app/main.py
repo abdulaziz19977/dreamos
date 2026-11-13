@@ -984,6 +984,22 @@ async def profile_save(req: Request):
         raise HTTPException(400, str(e))
 
 
+@app.get("/api/guideline")
+def guideline_get():
+    from . import guideline, stacks
+    have = stacks.toolchains()
+    return {"custom": guideline.custom(), "stacks": [{"name": i["name"], "title": i["title"], "ok": all(have.get(t, False) for t in i["tools"])}
+                                                     for i in stacks.load()], "tools": have}
+
+
+@app.post("/api/guideline")
+async def guideline_set(req: Request):
+    from . import guideline
+    d = await req.json()
+    guideline.set_custom(str(d.get("custom") or "")[:20000])
+    return {"ok": True}
+
+
 @app.get("/api/cloud/slots")
 def cloud_slots():
     from . import cloudslots

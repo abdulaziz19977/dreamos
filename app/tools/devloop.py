@@ -41,6 +41,14 @@ def _safe(folder, rel):
     return p, ""
 
 
+def _stack_block(instruction, folder):
+    try:
+        from .. import stacks
+        return stacks.render(stacks.detect(instruction, folder), budget=5000)
+    except Exception:
+        return ""
+
+
 def detect_test_cmd(folder):
     f = Path(folder)
     if (f / "artisan").exists():
@@ -55,7 +63,11 @@ def detect_test_cmd(folder):
         return "python3 -m pytest -q -x"
     if (f / "phpunit.xml").exists() or (f / "phpunit.xml.dist").exists():
         return "vendor/bin/phpunit"
-    return ""
+    try:                                     # Go / .NET / Java / Kotlin / Swift / Rust … from the stack packs
+        from .. import stacks
+        return stacks.verify_cmd(f) or ""
+    except Exception:
+        return ""
 
 
 def _project_view(folder):
@@ -148,7 +160,7 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
         ctx.log(f"🧠 {len(used)} ta ager lesson kaje lagachhi")
     from .. import profile
     hist = (profile.prompt_block(600) + f"Task: {instruction}\nTest command: {test_cmd or '(none found — tell the user to give one)'}\n{_project_view(p)}\n"
-            + lessons.render(used) + blueprints.render(instruction) + skills.render(instruction, k=2, budget=3500) + _api_hint(instruction))
+            + lessons.render(used) + blueprints.render(instruction) + _stack_block(instruction, p) + skills.render(instruction, k=2, budget=3500) + _api_hint(instruction))
     base_llm = llm
     tests_run, last_test, passed, summary = 0, "", False, ""
     pending, first_fail, fail_streak, teaching, learned = {}, None, 0, False, 0

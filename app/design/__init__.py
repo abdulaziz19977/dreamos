@@ -392,4 +392,100 @@ def render_site(spec, target):
         written.append(f)
     (target / "docs").mkdir(exist_ok=True)
     (target / "docs" / "site.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_server_files(target)
     return written
+
+
+HTACCESS = """# DreamLance build standard: compression zstd -> Brotli -> Gzip -> normal, chosen by what the browser accepts (Accept-Encoding)
+<IfModule mod_headers.c>
+  Header append Vary Accept-Encoding
+  <FilesMatch "\\.(css|js|svg|woff2|png|jpg|jpeg|webp|avif)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\\.html$">
+    Header set Cache-Control "public, max-age=300, must-revalidate"
+  </FilesMatch>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+# serve the pre-compressed files next to the originals (best first)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP:Accept-Encoding} zstd
+  RewriteCond %{REQUEST_FILENAME}.zst -f
+  RewriteRule ^(.+)\\.(css|js|svg|html)$ $1.$2.zst [L]
+  RewriteCond %{HTTP:Accept-Encoding} br
+  RewriteCond %{REQUEST_FILENAME}.br -f
+  RewriteRule ^(.+)\\.(css|js|svg|html)$ $1.$2.br [L]
+  RewriteCond %{HTTP:Accept-Encoding} gzip
+  RewriteCond %{REQUEST_FILENAME}.gz -f
+  RewriteRule ^(.+)\\.(css|js|svg|html)$ $1.$2.gz [L]
+</IfModule>
+<FilesMatch "\\.(css|js|svg|html)\\.zst$">
+  <IfModule mod_headers.c>Header set Content-Encoding zstd</IfModule>
+</FilesMatch>
+<FilesMatch "\\.(css|js|svg|html)\\.br$">
+  <IfModule mod_headers.c>Header set Content-Encoding br</IfModule>
+</FilesMatch>
+<FilesMatch "\\.(css|js|svg|html)\\.gz$">
+  <IfModule mod_headers.c>Header set Content-Encoding gzip</IfModule>
+</FilesMatch>
+AddType text/css .css.zst .css.br .css.gz
+AddType application/javascript .js.zst .js.br .js.gz
+AddType image/svg+xml .svg.zst .svg.br .svg.gz
+AddType text/html .html.zst .html.br .html.gz
+# no pre-compressed file? compress on the fly
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/html text/css application/javascript image/svg+xml
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript image/svg+xml
+</IfModule>
+"""
+HEADERS = """# Cloudflare Pages / Netlify: they pick zstd / Brotli / Gzip by Accept-Encoding themselves
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/*.html
+  Cache-Control: public, max-age=300, must-revalidate
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+"""
+
+
+def write_server_files(target, precompress=None):
+    """.htaccess + _headers (the server negotiates zstd / Brotli / Gzip by Accept-Encoding).
+    precompress=True also writes .zst/.br/.gz copies of html/css/js (setting site_precompress=1). Off by default: a copy left
+    behind after a later edit would be served stale, so it is only for a final export right before deploy. Old copies are always removed."""
+    import gzip
+    target = Path(target)
+    (target / ".htaccess").write_text(HTACCESS, encoding="utf-8")
+    (target / "_headers").write_text(HEADERS, encoding="utf-8")
+    for ext in ("*.gz", "*.br", "*.zst"):
+        for old in list(target.glob(ext)) + list((target / "assets").rglob(ext)):
+            old.unlink()
+    if precompress is None:
+        try:
+            from .. import db
+            precompress = db.get_setting("site_precompress", "0") == "1"
+        except Exception:
+            precompress = False
+    if not precompress:
+        return
+    try:
+        import brotli
+    except Exception:
+        brotli = None
+    try:
+        import zstandard
+    except Exception:
+        zstandard = None
+    for f in list(target.glob("*.html")) + list((target / "assets").rglob("*.css")) + list((target / "assets").rglob("*.js")):
+        raw = f.read_bytes()
+        if len(raw) < 1024:
+            continue
+        (f.parent / (f.name + ".gz")).write_bytes(gzip.compress(raw, 9, mtime=0))
+        if brotli:
+            (f.parent / (f.name + ".br")).write_bytes(brotli.compress(raw, quality=11))
+        if zstandard:
+            (f.parent / (f.name + ".zst")).write_bytes(zstandard.ZstdCompressor(level=19).compress(raw))

@@ -34,7 +34,17 @@ def code_task(ctx, folder, instruction):
                 + ", ".join(str(blueprints.DIR / f"{h['name']}.md") for h in hits)) if hits else ""
         hint += ("\n\nRelevant expert skills (read and follow their method; do not run their scripts): "
                  + ", ".join(str(skills.DIR / h["source"] / h["name"] / "SKILL.md") for h in sk)) if sk else ""
+        from .. import stacks
+        st = [str(stacks.DIR / f"{n}.md") for n in stacks.detect(instruction, p)]
+        hint += ("\n\nNoman's build guideline: follow GUIDELINES.md in this folder if it exists, and "
+                 + str(blueprints.DIR / "dreamlance-build-standard.md") + " + " + str(blueprints.DIR / "uiux-standard.md")
+                 + (", stack packs: " + ", ".join(st) if st else "") + ".")
+        from .. import guideline as _gl
+        if _gl.custom():
+            hint += "\nNoman's own extra rules (must follow):\n" + _gl.custom()[:2000]
+        hits = hits or [{"name": "house-rules"}]
         extra = (["--add-dir", str(blueprints.DIR)] if hits else []) + (["--add-dir", str(skills.DIR)] if sk else [])
+        extra += ["--add-dir", str(stacks.DIR)] if st else []
         r = subprocess.run([exe, "-p", instruction + hint] + extra if hint else [exe, "-p", instruction],
                            cwd=p, capture_output=True, text=True, timeout=1500)
     except subprocess.TimeoutExpired:

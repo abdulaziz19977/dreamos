@@ -170,10 +170,24 @@ def build(ctx, brief, llm=None):
                "a clear folder structure and tests. Follow the team blueprints for Laravel/SaaS if they match.",
         "mobile": "Plan a mobile app in THIS folder for: " + brief + "\nWrite docs/plan.md (screens, data, API, Flutter structure). Android builds on this PC; "
                   "iPhone builds need a Mac or cloud CI — note that in the plan.",
-    }[kind]
+    }[kind] + "\nFollow GUIDELINES.md (Noman's build standard) and the docs/ plan if present."
     ctx.log(f"🏗 Banacchi ({kind}): {target}")
     res = None
-    if kind == "website" and db.get_setting("site_engine", "kit") == "kit":
+    from . import stacks as _stacks
+    if kind != "website" or _stacks.detect(brief):
+        # management system / SaaS / app / plugin / any stack: Noman's 7-document process, approval, TDD steps, security agent, review
+        from . import sysbuilder
+        if llm is None:
+            from . import agent
+            llm = agent.llm
+        try:
+            res = sysbuilder.build_system(ctx, target, brief, kind, llm, ws)
+        except Exception as ex:
+            ctx.log(f"Plan pipeline-e shomossa ({str(ex)[:120]}) — code agent diye banachhi")
+            from . import guideline as _gl
+            _gl.write_project_files(target, _stacks.detect(brief), brief)
+            res = None
+    if res is None and kind == "website" and not _stacks.detect(brief) and db.get_setting("site_engine", "kit") == "kit":
         from . import sitebuilder
         if llm is None:
             from . import agent

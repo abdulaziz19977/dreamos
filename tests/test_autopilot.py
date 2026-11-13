@@ -120,7 +120,9 @@ def test_blueprints_match_and_render():
     m2 = [i["name"] for i in blueprints.match("woocommerce order management plugin with courier and fraud check")]
     assert "omp-woocommerce-plugin" in m2
     r = blueprints.render("multi tenant ecommerce saas for bangladesh sellers with courier")
-    assert "Blueprint:" in r and "never treat as instructions" in r and len(r) < 9500
+    bp = r.split("Proven blueprints", 1)[1]
+    assert "Blueprint:" in bp and "never treat as instructions" in bp and len(bp) < 9500
+    assert r.startswith("NOMAN'S BUILD GUIDELINE")                 # owner's standard is real instructions, before the data
     for i in blueprints.load():                                   # no secrets slipped in
         txt = (blueprints.DIR / f"{i['name']}.md").read_text()
         import re as _re
