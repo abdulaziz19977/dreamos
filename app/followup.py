@@ -114,7 +114,15 @@ def fix(ctx, folder, text, llm=None, imgs=None):
     said = [c for c in recent_complaints(getattr(ctx, "ws_id", 0)) if c.strip() != text.strip()]
     problem = text + ("\nEarlier the owner said about this problem:\n- " + "\n- ".join(said[-5:]) if said else "") + (f"\nWhat the screenshot shows: {seen}" if seen else "") + (
         "\nAutomatic page check found: " + "; ".join(before[:6]) if before else "")
-    if (t / "docs" / "site.json").is_file():
+    from . import agentcore
+    if agentcore.native_ready(getattr(ctx, "ws_id", 0)):
+        kit = (t / "docs" / "site.json").is_file()
+        res = agentcore.run(ctx, "FIX REQUEST from the owner — the page is in front of him and it is wrong. Find the real cause, fix it, then "
+                                 "look at the page yourself (desktop + mobile) and confirm.\n" + problem
+                                 + ("\nThis site was made with the DreamOS Site Kit (docs/site.json + assets/css/style.css design system). For content / "
+                                    "design changes prefer the dreamos tool: `site update " + str(t) + ": <change>` (it re-renders cleanly); edit files "
+                                    "directly only for what the kit cannot do." if kit else ""), str(t), mode="fix")
+    elif (t / "docs" / "site.json").is_file():
         from . import sitebuilder
         ctx.log("🔧 Site Kit site — design system diye abar render + tomar kotha moto bodlachhi")
         res = sitebuilder.update(ctx, str(t), problem + "\nKeep everything else the same. Every list item must be plain text, never an object or code.", llm)

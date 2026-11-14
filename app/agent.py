@@ -169,9 +169,32 @@ class Run:
 
 
 # ---------------- intent detection (no AI key needed) ----------------
+def run_agent(run, goal):
+    """General agent job (agentcore). The project folder comes from a path in the goal, or the last project when the goal is about it."""
+    from . import agentcore, followup
+    folder = None
+    for m in re.finditer(r"([A-Za-z]:\\[^\n:*?\"<>|]+|~?/[^\s:]+)", goal):
+        p = Path(m.group(1).strip().rstrip(".,")).expanduser()
+        if p.is_dir():
+            folder = str(p)
+            break
+    if not folder:
+        lp = followup.last(run.ws_id)
+        if lp and (followup.ABOUT_RX.search(goal) or followup.REF_RX.search(goal) or followup.FIX_RX.search(goal)):
+            folder = lp["path"]
+    mode = "fix" if folder and followup.FIX_RX.search(goal) else ("code" if folder else "general")
+    res = agentcore.run(run, goal, folder, mode=mode)
+    if folder:
+        followup.remember(run.ws_id, folder, "website" if any(Path(folder).glob("*.html")) else "app", goal)
+    return res
+
+
 def detect(text):
     t = text.lower()
     u = URL.search(text)
+    mk = re.match(r"^\s*(?:kaj|task|cowork|korte hobe)\s*[:\-]\s*(.+)$", text, re.I | re.S)
+    if mk:
+        return ("agent", mk.group(1).strip())
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if m:
         return ("code", m.group(2), m.group(3))
@@ -840,6 +863,8 @@ def dispatch(run, intent):
         elif k == "stacks":
             from . import stacks
             res = stacks.report()
+        elif k == "agent":
+            res = run_agent(run, intent[1])
         elif k == "fix_last":
             from . import followup
             res = followup.fix(run, intent[1], intent[2], llm, intent[3] if len(intent) > 3 else None)

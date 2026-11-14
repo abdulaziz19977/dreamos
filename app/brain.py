@@ -35,6 +35,8 @@ image {prompt}                        generate an image
 hvideo {prompt, format?, seconds?}    make a short promo video (format: portrait|landscape|square)
 desktop {goal}                        operate a desktop (non-web) app on the screen
 freedev {need}                        find free-tier developer services
+agent {task}                          any multi-step job done with tools: research → report / document / Excel / PDF, analyse data or files,
+                                      write or change files, fix or improve a project, compare options — DreamOS works and checks it itself
 plan {task}                           anything else that needs browsing websites, reading files, shell, connectors
 goal {objective}                      a recurring / long-term objective to schedule over time
 chat {}                               just answer, explain or talk — no action needed"""
@@ -144,7 +146,15 @@ def to_intent(action, a, text=""):
         return ("freedev", g("need", text))
     if action == "goal":
         return ("goal", g("objective", text))
+    if action == "agent" and g("task", text):
+        return ("agent", g("task", text))
     if action == "plan":
+        try:
+            from . import agentcore
+            if agentcore.native_ready():
+                return ("agent", text)
+        except Exception:
+            pass
         return ("plan",)
     return None
 

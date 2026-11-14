@@ -244,6 +244,7 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
     import shutil
     if not shutil.which("git"):
         return "git install nai — safety snapshot nite parchhi na, tai dev loop chalacchi na."
+    use_core = llm is None
     if llm is None:
         from .. import agent
         llm = lambda s, u: agent.llm(ctx.ws_id, s, u, "code")
@@ -256,6 +257,13 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
     ctx.log("📸 git snapshot niyechi (rollback: git reset --hard HEAD~1)")
     _ev(ctx, "project", path=str(p))
     test_cmd = (test_cmd or detect_test_cmd(p) or lessons.project_test_cmd(p) or "").strip()
+    if use_core:
+        try:                                  # the native tool-calling agent (Claude / GPT / Gemini / Muse …) does the job when available
+            from .. import agentcore
+            if agentcore.native_ready(ctx.ws_id):
+                return agentcore.run(ctx, instruction, str(p), test_cmd or None, mode="code")
+        except Exception as ex:
+            ctx.log(f"Agent core chalate parlam na ({str(ex)[:80]}) — purono dev loop diye korchhi")
     try:
         lessons.scan_basic(ctx.ws_id, p)
     except Exception:
