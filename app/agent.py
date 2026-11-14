@@ -1017,6 +1017,13 @@ def _queued(run, intent):
     finally:
         with _qcv:
             _qcv.notify_all()
+        try:                                       # keep the run's timeline for the workspace view after DreamOS restarts
+            d = db.DATA / "runs"
+            d.mkdir(exist_ok=True)
+            (d / f"{run.id}.json").write_text(json.dumps({**run.public(), "ws_id": run.ws_id, "user": run.user}, ensure_ascii=False, default=str),
+                                              encoding="utf-8")
+        except Exception:
+            pass
 
 
 def start(ws_id, text, intent, unattended=False, user=None):

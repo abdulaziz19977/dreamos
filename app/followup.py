@@ -105,6 +105,8 @@ def fix(ctx, folder, text, llm=None, imgs=None):
         from . import agent
         llm = agent.llm
     t = Path(folder)
+    if hasattr(ctx, "event"):
+        ctx.event("project", path=str(t))
     seen = _describe_images(getattr(ctx, "ws_id", 0), imgs, llm)
     if seen:
         ctx.log("👁 Screenshot dekhe bujhlam: " + seen[:160])

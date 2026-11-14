@@ -172,6 +172,8 @@ def build(ctx, brief, llm=None):
                   "iPhone builds need a Mac or cloud CI — note that in the plan.",
     }[kind] + "\nFollow GUIDELINES.md (Noman's build standard) and the docs/ plan if present."
     ctx.log(f"🏗 Banacchi ({kind}): {target}")
+    if hasattr(ctx, "event"):
+        ctx.event("project", path=str(target))
     res = None
     from . import stacks as _stacks
     if kind != "website" or _stacks.detect(brief):

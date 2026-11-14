@@ -172,6 +172,31 @@ select.lang{background:var(--glass);color:var(--mut);border:1px solid var(--line
 .badge{position:relative}.badge i{position:absolute;top:-4px;right:-4px;background:var(--bad);color:#fff;border-radius:9px;font-size:10px;padding:0 5px;font-style:normal}
 dialog.ctlbig{width:min(1040px,96vw);height:min(780px,92vh)}
 .ctlnav{overflow-y:auto;min-width:210px}
+#wsv{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;color:var(--tx)}#wsv[hidden]{display:none}
+.wsh{position:relative;flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);gap:10px}.wsbrand{display:flex;gap:8px;align-items:center;min-width:0}
+.wsbrand span{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wshr{display:flex;gap:8px;align-items:center}
+.wsg{flex:1;display:grid;grid-template-columns:250px minmax(0,1fr) minmax(0,42%);min-height:0}
+.wsl{border-right:1px solid var(--line);overflow:auto;padding:10px}.wslh{font-size:11px;letter-spacing:.12em;color:var(--mut);text-transform:uppercase;margin:4px 6px 8px}
+.wsr{padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:flex-start}.wsr:hover{background:var(--inp)}.wsr.on{background:var(--inp);outline:1px solid var(--line)}
+.wsr small{display:block;color:var(--mut);font-size:11px;margin-top:2px}.wsr .d{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none;background:var(--mut)}
+.wsr .d.running,.wsr .d.queued{background:var(--c1);animation:pulse 1.2s infinite}.wsr .d.done{background:var(--ok)}.wsr .d.error{background:var(--bad)}.wsr .d.needs_permission,.wsr .d.needs_input{background:var(--warn)}
+@keyframes pulse{50%{opacity:.35}}
+.wsc{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--line)}.wst{padding:12px 16px 4px;font-weight:600;font-size:15px}
+.wstl{flex:1;overflow:auto;padding:6px 16px 16px;display:flex;flex-direction:column;gap:6px}.wstl>*{flex:none}
+.ev{font-size:12.5px;line-height:1.45}.ev.step{color:var(--tx2,var(--tx))}.ev.step::before{content:"›";color:var(--c1);margin-right:6px}
+.evc{border:1px solid var(--line);border-radius:10px;background:var(--inp);overflow:hidden}.evc>summary{cursor:pointer;padding:7px 10px;display:flex;gap:8px;align-items:center;font-size:12.5px;list-style:none}
+.evc>summary::-webkit-details-marker{display:none}.evc pre{margin:0;padding:8px 10px;max-height:320px;overflow:auto;font:11.5px/1.45 ui-monospace,Consolas,monospace;border-top:1px solid var(--line);white-space:pre-wrap;word-break:break-word}
+.evc .tag{font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}.evc .ok{color:var(--ok);border-color:var(--ok)}.evc .bad{color:var(--bad);border-color:var(--bad)}
+.dl-a{color:var(--ok)}.dl-d{color:var(--bad)}.dl-h{color:var(--c1)}.evshot{max-width:100%;border-radius:8px;border:1px solid var(--line);display:block;margin:6px 10px 10px;max-height:260px;object-fit:contain}
+.wsres{border:1px solid var(--line);border-radius:12px;padding:10px 12px;white-space:pre-wrap;font-size:12.5px;background:var(--inp)}
+.wscomp{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}.wscomp input{flex:1;min-width:0;background:var(--inp);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+.wsp{display:flex;flex-direction:column;min-width:0;min-height:0}.wsph{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}.wsph b{margin-right:auto;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.seg button{background:none;border:0;color:var(--mut);padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}.seg button.on{background:var(--inp);color:var(--tx)}
+.pvwrap{flex:1;position:relative;background:var(--inp);display:flex;justify-content:center;overflow:auto}.pvwrap iframe{border:0;width:100%;height:100%;background:#fff;transition:width .2s}
+.pvwrap.mob iframe{width:390px;max-width:100%;box-shadow:0 0 0 1px var(--line)}.pvempty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:13px;padding:20px;text-align:center}
+#wsAct .perm{margin:8px 16px 0}
+@media(max-width:1100px){.wsg{grid-template-columns:200px minmax(0,1fr)}.wsp{grid-column:1/-1;height:55vh;border-top:1px solid var(--line)}.wsg{overflow:auto}}
+@media(max-width:700px){.wsg{display:flex;flex-direction:column}.wsl{max-height:22vh;border-right:0;border-bottom:1px solid var(--line)}.wsc{min-height:60vh}}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .sggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}.sgc{background:var(--inp);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
 .sgh{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.sgh b{font-size:14px}.sgh small{display:block;color:var(--mut);font-size:11.5px}.pill.bad{color:var(--bad);border-color:var(--bad)}
@@ -256,7 +281,7 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
   <div class="tabs"><button class="icon" title="Panel" onclick="tog('left')"><svg class="ic "><use href="#i-panel"/></svg></button><button class="icon" title="Mission log" onclick="tog('right')"><svg class="ic "><use href="#i-chat"/></svg></button></div>
   <div class="hgroup">
     <button class="icon" title="Ei project-er settings" onclick="openWs()"><svg class="ic "><use href="#i-folder"/></svg></button>
-    <button class="icon thbtn" title="Din / rat theme" onclick="toggleTheme()"><svg class="ic moon"><use href="#i-moon"/></svg><svg class="ic sun"><use href="#i-sun"/></svg></button><button class="icon" title="Help: ami ki ki korte pari" onclick="send('help')"><svg class="ic "><use href="#i-help"/></svg></button>
+    <button class="icon" title="Workspace — kaj live dekho (file, command, preview)" onclick="openWS()"><svg class="ic "><use href="#i-panel"/></svg></button><button class="icon thbtn" title="Din / rat theme" onclick="toggleTheme()"><svg class="ic moon"><use href="#i-moon"/></svg><svg class="ic sun"><use href="#i-sun"/></svg></button><button class="icon" title="Help: ami ki ki korte pari" onclick="send('help')"><svg class="ic "><use href="#i-help"/></svg></button>
     <button class="icon badge" id="ctlBtn" title="Control center: apps, permissions, workflows, models" onclick="openCtl()"><svg class="ic "><use href="#i-shield"/></svg><i id="unread" style="display:none">0</i></button>
     <button class="icon" id="setBtn" title="Settings" onclick="openSettings()"><svg class="ic "><use href="#i-sliders"/></svg></button>
   </div>
@@ -275,7 +300,7 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
 
 <aside id="right">
   <div class="panel" id="apprBox" style="display:none"><h3>Approvals</h3><div id="appr"></div><div id="wait"></div></div>
-  <div class="panel" id="runBox" style="display:none"><h3>Live run <span id="runSt" style="color:var(--mut)"></span></h3><div id="runSteps" class="scroll" style="max-height:22vh"></div><div id="runAct"></div></div>
+  <div class="panel" id="runBox" style="display:none"><h3>Live run <span id="runSt" style="color:var(--mut)"></span><a class="plink" style="float:right;margin:0;font-size:11px" onclick="openWS(RUN)">Workspace-e dekho ↗</a></h3><div id="runSteps" class="scroll" style="max-height:22vh"></div><div id="runAct"></div></div>
   <div class="panel grow"><h3><span class="ht"><svg class="ic "><use href="#i-log"/></svg>Mission log</span></h3><div class="scroll" id="log"></div></div>
 </aside>
 
@@ -789,6 +814,7 @@ requestAnimationFrame(frame);
 let RUN=null, runTimer=null, permRec=null, lastPermKey='';
 const RISKTXT={low:'LOW',med:'MEDIUM',high:'HIGH'};
 function trackRun(id,suggest,text){
+  if(!$('wsv').hidden){setTimeout(()=>{wsList();wsSelect(id)},300)}
   RUN=id;lastPermKey='';$('runBox').style.display='block';$('caption').textContent='Kaj cholche… (right panel e dekho)';setMode('thinking');
   clearInterval(runTimer);runTimer=setInterval(()=>pollRun(suggest,text),1000);pollRun(suggest,text);
   if(innerWidth<=980)$('right').classList.add('show');
@@ -890,6 +916,48 @@ async function slotDel(n){if(!await uiConfirm('Delete '+n+'?'))return;await fetc
 async function slotUp(i){const n=CK.slots.map(s=>s.name);[n[i-1],n[i]]=[n[i],n[i-1]];await api('/api/cloud/slots',{order:n});renderCtl()}
 async function addDep(){try{const r=await fetch('/api/deploy/targets',{method:'POST',headers:{'Content-Type':'application/json','x-token':TOKEN},body:JSON.stringify({name:$('dp_n').value,env:$('dp_e').value,host:$('dp_h').value,port:$('dp_p').value||22,user:$('dp_u').value,key_path:$('dp_k').value,remote_path:$('dp_r').value,local_path:$('dp_l').value,branch:$('dp_b').value||'main',post_cmd:$('dp_c').value,health_url:$('dp_hu').value,pair:$('dp_pr').value})});const j=await r.json();if(!r.ok){$('dp_out').textContent=j.detail||'error';return}renderCtl()}catch(e){$('dp_out').textContent=String(e)}}
 async function delDep(n){if(!await uiConfirm('Delete '+n+'?'))return;await fetch('/api/deploy/targets/'+encodeURIComponent(n),{method:'DELETE',headers:{'x-token':TOKEN}});renderCtl()}
+// ---------- Workspace (Codex-style): tasks · live timeline · preview ----------
+var WSRUNS=[];let WSR=null,wsTimer=null,wsDevM=0,wsPvPath='',wsSeen=0;
+async function openWS(id){$('wsv').hidden=false;document.body.style.overflow='hidden';await wsList();wsSelect(id||RUN||(window.WSRUNS&&WSRUNS[0]&&WSRUNS[0].id));wsPreview()}
+function closeWS(){$('wsv').hidden=true;document.body.style.overflow='';clearInterval(wsTimer)}
+function wsNew(){WSR=null;$('wsTitle').textContent='Notun kaj';$('wsTl').innerHTML='<div class="ev" style="color:var(--mut)">Niche likho ki korte hobe. DreamOS file khule, bodlay, test chalay, browser-e dekhe — shob ekhane live dekhabe.</div>';$('wsAct').innerHTML='';$('wsSt').textContent='';$('wsIn').focus();wsList()}
+async function wsList(){try{WSRUNS=await api('/api/runs?ws='+WS)}catch(e){WSRUNS=[]}
+  const ic={done:'done',error:'error',running:'running',queued:'queued',needs_permission:'needs_permission',needs_input:'needs_input'};
+  $('wsRuns').innerHTML=WSRUNS.slice(0,60).map(r=>`<div class="wsr ${r.id==WSR?'on':''}" onclick="wsSelect('${r.id}')"><span class="d ${ic[r.status]||''}"></span><span>${esc(r.text.slice(0,70))}<small>${T(r.ts)} · ${esc(r.status)}</small></span></div>`).join('')||'<div class="ev" style="color:var(--mut);padding:6px">Ekhono kono kaj nai</div>'}
+function wsSelect(id){if(!id){wsNew();return}WSR=id;wsSeen=0;clearInterval(wsTimer);wsPoll();wsTimer=setInterval(wsPoll,1200);document.querySelectorAll('.wsr').forEach(x=>x.classList.toggle('on',x.getAttribute('onclick').includes(id)))}
+function wsDiff(t){return esc(t).split('\n').map(l=>l.startsWith('+')&&!l.startsWith('+++')?`<span class="dl-a">${l}</span>`:l.startsWith('-')&&!l.startsWith('---')?`<span class="dl-d">${l}</span>`:l.startsWith('@@')?`<span class="dl-h">${l}</span>`:l).join('\n')}
+const WSSHOT={};
+async function wsShot(n){if(WSSHOT[n])return WSSHOT[n];try{const r=await fetch('/api/shot/'+n,{headers:{'x-token':TOKEN}});if(!r.ok)return '';WSSHOT[n]=URL.createObjectURL(await r.blob())}catch(e){return ''}return WSSHOT[n]}
+function wsEv(e){
+  if(e.t=='step')return `<div class="ev step">${esc(e.text)}</div>`;
+  if(e.t=='file')return `<details class="evc"><summary>📝 <b>${esc(e.path)}</b><span class="tag">${e.new?'notun':'bodlano'}</span></summary><pre>${wsDiff(e.diff||'')}</pre></details>`;
+  if(e.t=='cmd')return `<details class="evc"${e.code?' open':''}><summary>⌨️ <code>${esc(e.cmd)}</code><span class="tag ${e.code?'bad':'ok'}">${e.code?'fail '+e.code:'pass'}</span></summary><pre>${esc(e.out||'')}</pre></details>`;
+  if(e.t=='check')return `<details class="evc" open><summary>🔎 DreamOS check<span class="tag ${e.ok?'ok':'bad'}">${e.ok?'clean':(e.problems||[]).length+' ta shomossa'}</span></summary>${(e.problems||[]).length?'<pre>'+esc(e.problems.join('\n'))+'</pre>':''}</details>`;
+  if(e.t=='look')return `<details class="evc" open><summary>👁 Browser-e dekhlam: <b>${esc(e.target||'')}</b></summary><img class="evshot" data-shot="${esc(e.shot)}" alt="screenshot"></details>`;
+  if(e.t=='project')return '';
+  return ''}
+async function wsPoll(){if(!WSR)return;let r;try{r=await api('/api/run/'+WSR+'/full')}catch(e){clearInterval(wsTimer);return}
+  $('wsTitle').textContent=r.text||'';$('wsSt').textContent=(r.status||'').toUpperCase();$('wsSt').className='pill '+(r.status=='done'?'set':r.status=='error'?'bad':'');
+  const evs=r.events&&r.events.length?r.events:(r.steps||[]).map(x=>({t:'step',text:x}));
+  const proj=evs.filter(e=>e.t=='project').pop();if(proj&&proj.path!=wsPvPath)wsPreview(proj.path);
+  const tl=$('wsTl'),atEnd=tl.scrollHeight-tl.scrollTop-tl.clientHeight<60;
+  if(evs.length!=wsSeen||r.result){tl.innerHTML=evs.map(wsEv).join('')+(r.result&&r.status!='running'?`<div class="wsres">${esc(r.result)}</div>`:'');wsSeen=evs.length;
+    tl.querySelectorAll('img[data-shot]').forEach(async im=>{im.src=await wsShot(im.dataset.shot)});if(atEnd)tl.scrollTop=1e9}
+  let act='';
+  if(r.status=='needs_permission'&&r.pending){const p=r.pending;act=`<div class="perm"><b>Permission lagbe</b> <span class="risk ${p.risk}">${RISKTXT[p.risk]}</span><div style="margin:4px 0">${esc(p.label)}</div><div style="color:var(--mut);white-space:pre-wrap;max-height:30vh;overflow:auto">${esc(p.why)}</div>
+    <div class="btns"><button class="btn go" onclick="wsDecide(true,'once')">Allow once</button>${p.once_only?'':`<button class="btn go" onclick="wsDecide(true,'session')">Allow 12h</button><button class="btn" onclick="wsDecide(true,'always')">Always</button>`}<button class="btn no" onclick="wsDecide(false,'once')">Deny</button></div></div>`}
+  else if(r.status=='needs_input'&&r.pending_input){act=`<div class="perm"><b>❓ ${esc(r.pending_input.q)}</b><div class="krow" style="margin-top:6px"><input id="wsAns" placeholder="${esc(r.pending_input.example||'')}" onkeydown="if(event.key=='Enter')wsAnswer()"><button class="btn go" onclick="wsAnswer()">Pathao</button></div></div>`}
+  if($('wsAct').dataset.k!=act){$('wsAct').innerHTML=act;$('wsAct').dataset.k=act}
+  if(!['running','queued','needs_permission','needs_input'].includes(r.status)){clearInterval(wsTimer);wsList();if(proj)wsReload()}}
+async function wsDecide(allow,level){await api('/api/run/'+WSR+'/decide',{allow,level,via:'tap'});wsPoll()}
+async function wsAnswer(){const v=$('wsAns').value;await api('/api/run/'+WSR+'/answer',{text:v});wsPoll()}
+async function wsSend(){const v=$('wsIn').value.trim();if(!v)return;$('wsIn').value='';WS_AWAIT=true;await send(v);WS_AWAIT=false;await wsList();if(RUN&&RUN!=WSR)wsSelect(RUN)}
+let WS_AWAIT=false;
+async function wsPreview(path){let r;try{r=await api('/api/preview?ws='+WS+(path?'&path='+encodeURIComponent(path):''))}catch(e){return}
+  wsPvPath=r.path||'';$('wsProj').textContent=r.path?'· '+r.path:'';
+  if(r.url&&r.has_index){$('pvF').src=r.url;$('pvOpen').href=r.url;$('pvEmpty').style.display='none'}else{$('pvF').removeAttribute('src');$('pvEmpty').style.display='grid'}}
+function wsReload(){const f=$('pvF');if(f.src){const u=f.src.split('?')[0];f.src=u+'?t='+Date.now()}}
+function wsDev(m){wsDevM=m;$('pvD').classList.toggle('on',!m);$('pvM').classList.toggle('on',!!m);document.querySelector('.pvwrap').classList.toggle('mob',!!m)}
 function sgRun(cmd){$('dlgCtl').close();send(cmd)}
 async function sgAdd(){const r=await api('/api/siteguard/site',{name:$('sg_n').value.trim(),target:$('sg_t').value.trim(),url:$('sg_u').value.trim(),roots:$('sg_r').value.trim()});
   $('sg_o').textContent=r.msg.split('\n')[0];if(r.ok)setTimeout(()=>ctab('y'),900)}
@@ -1143,5 +1211,17 @@ async function decideOther(id,a){await api('/api/run/'+id+'/decide',{allow:a,lev
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 refresh().catch(e=>{$('caption').textContent=e.message});
 </script>
+<div id="wsv" hidden>
+  <div class="wsh"><div class="wsbrand"><svg class="ic"><use href="#i-panel"/></svg><b>Workspace</b><span id="wsProj"></span></div>
+    <div class="wshr"><span id="wsSt" class="pill"></span><button class="btn" onclick="wsNew()">+ Notun kaj</button><button class="icon" title="Bondho" onclick="closeWS()"><svg class="ic"><use href="#i-x"/></svg></button></div></div>
+  <div class="wsg">
+    <aside class="wsl"><div class="wslh">Kaj</div><div id="wsRuns"></div></aside>
+    <main class="wsc"><div id="wsTitle" class="wst"></div><div id="wsAct"></div><div id="wsTl" class="wstl"></div>
+      <div class="wscomp"><input id="wsIn" placeholder="Ki korbo? jemon: hero-r lekha boro koro / fix koro: menu mobile-e bhanga" onkeydown="if(event.key=='Enter')wsSend()"><button class="btn go" onclick="wsSend()">Pathao</button></div></main>
+    <section class="wsp"><div class="wsph"><b>Preview</b><span class="seg"><button id="pvD" class="on" onclick="wsDev(0)">Desktop</button><button id="pvM" onclick="wsDev(1)">Mobile</button></span>
+      <button class="icon" title="Reload" onclick="wsReload()"><svg class="ic sm"><use href="#i-history"/></svg></button><a id="pvOpen" class="icon" title="Notun tab-e kholo" target="_blank" rel="noopener"><svg class="ic sm"><use href="#i-send"/></svg></a></div>
+      <div class="pvwrap"><iframe id="pvF" title="preview" sandbox="allow-scripts allow-same-origin allow-forms"></iframe><div id="pvEmpty" class="pvempty">Ekhono kono project nai — kaj shuru korle ekhane live dekhabe.</div></div></section>
+  </div>
+</div>
 </body>
 </html>

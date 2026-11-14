@@ -1,5 +1,5 @@
 """DreamOS — personal multi-model AI operations system (Phase 1)."""
-import re, secrets, time
+import json, re, secrets, time
 from pathlib import Path
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -718,6 +718,76 @@ async def settings(req: Request):
 @app.get("/api/run/{rid}")
 def run_status(rid: str, request: Request):
     return own_run(request, rid).public()
+
+
+@app.get("/api/run/{rid}/full")
+def run_full(rid: str, request: Request):
+    """Workspace view: a live run from memory, or a finished one from its saved timeline."""
+    r = agent.RUNS.get(rid)
+    if r:
+        return own_run(request, rid).public()
+    f = db.DATA / "runs" / f"{rid}.json"
+    if not re.match(r"^[0-9a-f]{6,32}$", rid) or not f.is_file():
+        row = db.q("SELECT id,ws_id,user,text,status,result FROM runs WHERE id=?", (rid,), one=True)
+        if not row:
+            raise HTTPException(404)
+        d = {**row, "steps": [], "events": []}
+    else:
+        d = json.loads(f.read_text(encoding="utf-8"))
+    u = request.state.user
+    if u["role"] != "admin" and (d.get("user") != u["name"] or not ws_allowed(u, int(d.get("ws_id") or 0))):
+        raise HTTPException(403)
+    return d
+
+
+@app.get("/api/shot/{name}")
+def shot(name: str):
+    if not re.match(r"^look-\d+\.jpg$", name):
+        raise HTTPException(404)
+    f = db.DATA / "shots" / name
+    if not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f, media_type="image/jpeg")
+
+
+PREVIEWS = {}
+
+
+def _pkey(path):
+    import hmac, hashlib
+    return hmac.new(TOKEN.encode(), str(path).encode(), hashlib.sha256).hexdigest()[:24]
+
+
+@app.get("/api/preview")
+def preview_url(ws: int = 1, path: str = ""):
+    """A live, read-only preview link for a project folder (the key is unguessable and tied to this PC's secret)."""
+    from . import followup
+    p = Path(path).expanduser() if path else None
+    if not p:
+        lp = followup.last(ws)
+        p = Path(lp["path"]) if lp else None
+    if not p or not p.is_dir():
+        return {"url": "", "path": ""}
+    k = _pkey(p.resolve())
+    PREVIEWS[k] = p.resolve()
+    start = "index.html" if (p / "index.html").is_file() else ""
+    return {"url": f"/preview/{k}/{start}", "path": str(p), "has_index": bool(start)}
+
+
+@app.get("/preview/{key}/{rest:path}")
+def preview_file(key: str, rest: str = ""):
+    root = PREVIEWS.get(key)
+    if not root:
+        raise HTTPException(404, "preview link purono — Workspace abar kholo")
+    rest = rest or "index.html"
+    f = (root / rest).resolve()
+    try:
+        rel = f.relative_to(root)
+    except ValueError:
+        raise HTTPException(404)
+    if any(x.startswith(".") for x in rel.parts) or re.search(r"\.(env|pem|key|sqlite|db|py|php|sh)$", f.name, re.I) or not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/run/{rid}/decide")

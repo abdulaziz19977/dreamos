@@ -254,6 +254,7 @@ def dev_task(ctx, folder, instruction, test_cmd=None, llm=None, max_steps=30, ma
     code._git(["add", "-A"], p)
     code._git(["-c", "user.name=DreamOS", "-c", "user.email=dreamos@local", "commit", "-m", "DreamOS snapshot before dev loop", "--allow-empty"], p)
     ctx.log("📸 git snapshot niyechi (rollback: git reset --hard HEAD~1)")
+    _ev(ctx, "project", path=str(p))
     test_cmd = (test_cmd or detect_test_cmd(p) or lessons.project_test_cmd(p) or "").strip()
     try:
         lessons.scan_basic(ctx.ws_id, p)
