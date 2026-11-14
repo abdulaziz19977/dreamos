@@ -14,7 +14,8 @@ from pathlib import Path
 from . import db
 
 FIX_RX = re.compile(r"\b(fix|fixed|thik|thiik|update|bodla|bodlao|change|kro|koro|korо|hoi\s?nai|hoy\s?ni|hoyni|hoini|hoi\s?ne|hoy\s?na|"
-                    r"akono|ekhono|ekhon[oо]|problem|bug|bhul|vul|kaj kore na|dekha\s?ja(?:cche|sse|y)|dekhacche|dekhasse|ashe na|ase na|nai)\b", re.I)
+                    r"akono|ekhono|ekhon[oо]|problem|bug|bhul|vul|kaj kore na|dekha\s?ja(?:cche|sse|y)|dekhacche|dekhasse|ashe na|ase na|nai|"
+                    r"jog\s?koro|add\s?(?:koro|kro|kore dao)|bosao|lagao|sorao|muchho|baro\s?koro|boro\s?koro|choto\s?koro|rong|replace)\b", re.I)
 ABOUT_RX = re.compile(r"\b(site|website|page|button|section|hero|menu|code|design|layout|color|colour|text|lekha|image|chobi|logo|footer|header|"
                       r"form|eita|oita|eta|ota|ei ta|oi ta|portfolio|feature|card|mobile|font|spacing)\b", re.I)
 REF_RX = re.compile(r"\b(jeita|jeta|je ta|oita|oitai|shesh|last|tomar|tmi|tumi)\b.{0,25}\b(baniye\w*|banai\w*|banale|banali|baniyecho|baniyeso|built|made)\b", re.I)

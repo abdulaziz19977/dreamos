@@ -74,9 +74,19 @@ class Run:
 
     def log(self, m):
         self.steps.append(m)
+        self.event("step", text=str(m)[:500])
+
+    def event(self, kind, **data):
+        """Structured progress for the workspace view: step | file (diff) | cmd (output) | look (screenshot) | check."""
+        ev = getattr(self, "events", None)
+        if ev is None:
+            ev = self.events = []
+        ev.append({"t": kind, "ts": round(time.time(), 1), **data})
+        if len(ev) > 400:
+            del ev[:len(ev) - 400]
 
     def public(self):
-        return {"id": self.id, "status": self.status, "steps": self.steps[-30:], "pending": self.pending,
+        return {"id": self.id, "status": self.status, "steps": self.steps[-30:], "pending": self.pending, "events": getattr(self, "events", [])[-200:],
                 "result": self.result, "login_msg": self.needs_login_msg, "text": self.text,
                 "btn_label": self.btn_label, "pending_input": self.pending_input}
 

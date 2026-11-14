@@ -274,3 +274,41 @@ def test_learn_folder_built_by_someone_else(tmp_path):
     assert agent.detect("lessons") == ("lessons",) and agent.detect("forget lesson 7") == ("forget_lesson", 7)
     note = lessons.note_build(0, "/p", "add login", "ok\n\n--- Changed files ---\n?? app/Login.php\n M routes/web.php\n(Live deploy tumi korba)")
     assert note and "app/Login.php" in db.q("SELECT fix FROM lessons WHERE id=?", (note,), one=True)["fix"]
+
+
+def test_devloop_edit_grep_look_and_done_gate(tmp_path):
+    """The agent can't say 'done' while the page still shows raw code: DreamOS checks and sends it back."""
+    from app.tools import devloop
+    from app import lessons
+    lessons.ensure()
+    (tmp_path / "index.html").write_text("<html><head><title>P</title><meta name=viewport content=x></head><body><h1>Noman</h1>"
+                                         "<ul id=f></ul><script src=main.js></script></body></html>")
+    (tmp_path / "main.js").write_text("const items=[{icon:'check',text:'5 years'}];\n"
+                                      "document.getElementById('f').innerHTML = items.map(i => '<li>' + JSON.stringify(i) + '</li>').join('');\n")
+    (tmp_path / "about.html").write_text("<html><head><title>A</title><meta name=viewport content=x></head><body><h1>A</h1>{'icon': 'x'}</body></html>")
+    replies = iter([
+        '{"final":"fixed it"}',                                                     # claims done too early -> gate rejects (about.html)
+        '{"tool":"grep","text":"icon"}',
+        '{"tool":"edit","path":"about.html","find":"{\'icon\': \'x\'}","replace":"About me"}',
+        '{"final":"about fixed"}',                                                  # gate: browser still sees JSON on index.html
+        '{"tool":"edit","path":"main.js","find":"JSON.stringify(i)","replace":"i.text"}',
+        '{"tool":"look","target":"index.html"}',
+        '{"final":"badges show text now"}',
+    ])
+    seen = []
+    def llm(system, user):
+        seen.append(user)
+        return next(replies)
+    ctx = _mk_ctx()
+    evs = []
+    ctx.event = lambda kind, **d: evs.append((kind, d))
+    out = devloop.dev_task(ctx, str(tmp_path), "badges show code", llm=llm)
+    assert "badges show text now" in out and "DreamOS nije check" in out
+    assert seen[-1].count("NOT DONE") == 2 and "browser-e khule" in seen[-1]
+    assert any("about.html:1" in u for u in seen)                                    # grep result reached the model
+    assert "i.text" in (tmp_path / "main.js").read_text()
+    lk = [u for u in seen if "RAW CODE / OBJECT TEXT ON PAGE" in u]
+    if lk:                                                                            # browser available here
+        assert "RAW CODE / OBJECT TEXT ON PAGE: no" in lk[-1] and "5 years" in lk[-1]
+    kinds = [k for k, _ in evs]
+    assert "file" in kinds and "check" in kinds and any(d.get("diff", "").startswith("--- a/") for k, d in evs if k == "file")
