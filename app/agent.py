@@ -998,12 +998,18 @@ def _execute(run, intent):
     except Exception as e:
         log.exception("run %s failed: %s", run.id, run.text[:80])
         run.result, run.status = f"Error: {e}", "error"
+    try:                                     # short head first, everything else folded (replies.py)
+        from . import replies
+        run.result = replies.shape(run.result, intent[0] if intent else "")
+    except Exception:
+        pass
     db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
          (run.ws_id, "assistant", run.result, "agent", "run", time.time()))
     db.x("UPDATE runs SET status=?, result=? WHERE id=?", (run.status, run.result[:4000], run.id))
     log.info("run %s (%s) %s", run.id, run.user, run.status)
     if run.unattended:
-        notify("DreamOS: " + run.text[:50], run.result)
+        from . import replies as _rp
+        notify("DreamOS: " + run.text[:50], _rp.short_part(run.result))
     try:
         import os
         c = db.DATA / "cookies.txt"

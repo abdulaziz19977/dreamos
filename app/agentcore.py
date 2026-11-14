@@ -95,7 +95,12 @@ def to_gemini(msgs):
         elif m["role"] == "assistant":
             parts = m.get("_gemini_parts")                       # replay Gemini's own parts (thought signatures must come back)
             if not parts:
-                parts = ([{"text": m["content"]}] if m.get("content") else []) + [{"functionCall": {"name": c["name"], "args": c["args"]}} for c in m.get("tool_calls", [])]
+                parts = ([{"text": m["content"]}] if m.get("content") else [])
+                for i, c in enumerate(m.get("tool_calls", [])):
+                    fc = {"functionCall": {"name": c["name"], "args": c["args"]}}
+                    if i == 0:                               # turn made by another AI (failover): Gemini 3 needs a signature on the first call;
+                        fc["thoughtSignature"] = "skip_thought_signature_validator"   # this documented value skips the check
+                    parts.append(fc)
             out.append({"role": "model", "parts": parts or [{"text": "…"}]})
         elif m["role"] == "tool":
             part = {"functionResponse": {"name": m["name"], "response": {"result": m["content"]}}}
@@ -405,11 +410,10 @@ def run(ctx, goal, folder=None, test_cmd=None, mode="general", provider=None, st
                 if nxt and nxt != p:
                     job.log(f"↪️ {providers.PROVIDERS[nxt]['label']} diye chaliye jachhi")
                     p, native = nxt, True
-                    for m in msgs:
-                        m.pop("_gemini_parts", None)
                     continue
             if fails >= 3:
-                final = f"AI bar bar fail korchhe ({str(ex)[:150]}). Kaj ordhek holo — Workspace-e dekho ki hoyeche."
+                job.outcome, job.issue = "fail", "AI uttor dicchhe na (" + re.sub(r"\s+", " ", str(ex))[:90] + ")"
+                final = f"AI bar bar fail korchhe ({str(ex)[:300]}). Kaj ordhek holo — Workspace-e dekho ki hoyeche."
                 break
             time.sleep(4)
             continue
@@ -429,6 +433,10 @@ def run(ctx, goal, folder=None, test_cmd=None, mode="general", provider=None, st
                                                         + "\n- ".join(problems[:8])})
                 continue
             final = (text or "").strip() or "(agent kichu likhlo na)"
+            if problems:
+                job.outcome, job.issue = "partial", problems[0]
+            else:
+                job.outcome = "ok" if (job.changed or job.created) else "answer"
             if problems:
                 final += "\n\n⚠️ DreamOS-er nijer check-e ekhono baki:\n" + "\n".join(f"  • {x[:200]}" for x in problems[:6])
             elif job.changed or job.created or job.test_cmd:
@@ -455,6 +463,7 @@ def run(ctx, goal, folder=None, test_cmd=None, mode="general", provider=None, st
             out = job.hide(out)[:TOOL_OUT]
             msgs.append({"role": "tool", "id": c["id"], "name": c["name"], "content": out})
     else:
+        job.outcome, job.issue = "fail", "onek step lege gelo, kaj shesh hoy ni"
         final = "Step limit-e pouchalam, kaj puro shesh hoy ni. Workspace-e ki holo dekho, ba 'aro koro' bolo."
     return report(job, final, model_label)
 
@@ -485,10 +494,26 @@ def done_check(job):
     return probs
 
 
+def headline(job, final):
+    """The ONE line Noman sees first (and hears): done → look at it; problem → the important part only; failed → why + next step."""
+    o = getattr(job, "outcome", "answer")
+    issue = re.sub(r"\s+", " ", str(getattr(job, "issue", "") or ""))[:140]
+    if o == "fail":
+        return f"❌ Kaj shesh hoy ni: {issue}. Abar bolo 'aro koro', ba Workspace-e dekho."
+    if o == "partial":
+        return f"⚠️ Korechi, kintu ekta jinish baki: {issue}"
+    if o == "ok":
+        return "✅ Thik korechi — ekbar dekhe nao." if job.project else "✅ Hoye geche — file niche."
+    first = next((ln.strip() for ln in final.splitlines() if ln.strip()), "")
+    return first[:400]
+
+
 def report(job, final, model_label):
-    lines = [final]
-    if job.created:
-        lines.append("\n📎 Banano file:\n" + "\n".join(f"[[path:{f}]]" for f in job.created[:20]))
+    head = headline(job, final)
+    lines = [head] + ([f"[[open:{job.project}]]"] if job.project and getattr(job, "outcome", "") in ("ok", "partial") else [])
+    lines += ["[[details]]", final]
+    if job.created:                                  # downloads stay visible above the details
+        lines.insert(1, " ".join(f"[[path:{f}]]" for f in job.created[:6]))
     if job.changed:
         lines.append("\n📝 Bodlano file: " + ", ".join(sorted(job.changed)[:20]))
     if job.test_cmd and getattr(job, "test_passed", None):

@@ -373,7 +373,7 @@ def models_targets(ws: int = 1):
 VIEW_KEYS = ("gemini_paid", "privacy_guard", "assistant_name", "tts_voice_bn", "tts_bn_convert", "tts_engine_bn", "tts_rate_bn", "local_enabled", "model_local", "model_claude", "model_openai", "model_gemini", "cloud_base", "model_cloud",
              "cloud_first", "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id",
              "gads_max_daily", "plan_mode", "auto_understand", "brief_time", "max_parallel", "git_mode", "main_provider", "don_auto_hello", "tts_banglish",
-             "quality_mode", "strong_budget", "strong_model")
+             "quality_mode", "strong_budget", "strong_model", "reply_style")
 
 
 @app.get("/api/settings/view")
@@ -553,7 +553,10 @@ def _prepare(d, user):
     system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}.\n" + persona.prompt_block() + projects.prompt_block(ws) + profile.prompt_block(2500) +
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
               "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use. "
-              "Short question -> short direct answer.\n" + followup.chat_rule(ws_id))
+              "Short question -> short direct answer.\n"
+              + ("LENGTH: default 1-3 short sentences. Give long answers, lists or step-by-step ONLY when the user asks for detail, an explanation, "
+                 "a document, code or a list. After doing / checking something, say the result in one line.\n" if db.get_setting("reply_style", "short") != "full" else "")
+              + followup.chat_rule(ws_id))
     if mems:
         system += "Relevant memory:\n" + "\n".join("- " + r["text"] for r in mems)
     voice_note = ""
@@ -707,7 +710,7 @@ async def settings(req: Request):
     if "local_enabled" in d and str(d["local_enabled"]).strip() != "":
         d["local_enabled"] = "1" if str(d["local_enabled"]).strip().lower() in ("1", "on", "true", "yes", "hae", "ha") else "0"
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "cloud_auto_order", "gemini_paid", "privacy_guard", "groq_stt_model", "tts_engine", "tts_rate", "whisper_model", "main_provider", "don_auto_hello", "assistant_name", "tts_voice_bn", "tts_bn_convert", "tts_engine_bn", "tts_rate_bn", "tts_gemini_voice", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "cloud_auto_order", "gemini_paid", "privacy_guard", "groq_stt_model", "tts_engine", "tts_rate", "whisper_model", "main_provider", "don_auto_hello", "assistant_name", "tts_voice_bn", "tts_bn_convert", "tts_engine_bn", "tts_rate_bn", "tts_gemini_voice", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine", "reply_style"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:

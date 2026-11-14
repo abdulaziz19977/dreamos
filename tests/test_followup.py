@@ -54,7 +54,7 @@ def test_fix_rerenders_old_buggy_site_and_checks_it(tmp_path, monkeypatch):
             return "Under the hero buttons raw objects like {'icon': 'check'} are shown."
         return json.dumps(spec)
     out = followup.fix(Ctx(), str(tmp_path), "button er niche code dekha jacche", llm, imgs=[{"mime": "image/png", "b64": "AA=="}])
-    assert out.startswith("✅") and "nije check" in out
+    assert out.startswith("✅ Thik korechi") and "[[open:" in out and "[[details]]" in out
     assert any("raw objects" in u for t, u in seen if t == "strategy")                       # the screenshot description reached the fix
     assert any("code / object" in u for t, u in seen if t == "strategy")                     # so did the automatic page check
     assert "{&#x27;icon" not in (tmp_path / "index.html").read_text(encoding="utf-8")
@@ -92,3 +92,13 @@ def test_finds_project_built_before_tracking_and_uses_earlier_complaints(tmp_pat
         ws_id = 8
     followup.fix(C8(), str(site), "fix koro", lambda *a, **k: "")
     assert "button er niche code dekha jacche" in seen[0]
+
+
+def test_fix_never_says_done_when_the_agent_failed(tmp_path, monkeypatch):
+    (tmp_path / "index.html").write_text("<html><head><title>x</title><meta name=viewport></head><body><h1>a</h1>ok</body></html>")
+    from app import agentcore
+    monkeypatch.setattr(agentcore, "native_ready", lambda ws=0: True)
+    monkeypatch.setattr(agentcore, "run", lambda *a, **k: "❌ Kaj shesh hoy ni: AI uttor dicchhe na (Gemini HTTP 400).\n[[details]]\nlong log")
+    monkeypatch.setattr(sitebuilder, "screenshots", lambda t: [])
+    out = followup.fix(Ctx(), str(tmp_path), "fix koro", lambda *a, **k: "")
+    assert out.startswith("❌ Kaj shesh hoy ni") and "Thik korechi" not in out.split("[[details]]")[0]

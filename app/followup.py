@@ -150,13 +150,15 @@ def fix(ctx, folder, text, llm=None, imgs=None):
     except Exception as ex:
         eyes = f"\n(Browser check hoy ni: {str(ex)[:100]})"
     raw_left = [i for i in after if "code / object" in i]
+    agent_head = res.split("[[details]]", 1)[0].strip().splitlines()[0] if res.strip() else ""
+    detail = res.split("[[details]]", 1)[1].strip() if "[[details]]" in res else res
     if raw_left:
-        head = "❌ Ekhono thik hoy ni — ami nije check kore dekhlam page-e ekhono code dekhachhe:"
-    elif after:
-        head = "⚠️ Bodlechi, kintu check-e ekhono kichu shomossa:"
+        head = "❌ Ekhono thik hoy ni — page-e ekhono code dekhachhe (ami nije check korechi)."
+    elif agent_head.startswith("❌"):
+        head = agent_head                          # the agent could not finish: say so, never "thik korechi"
+    elif agent_head.startswith("⚠️") or after:
+        head = agent_head if agent_head.startswith("⚠️") else f"⚠️ Bodlechi, kintu ekta jinish baki: {after[0][:140]}"
     else:
-        head = "✅ Thik korechi — nije check kore dekhechi, page-e ar code / object dekhachhe na."
-    lines = [head] + [f"  • {i}" for i in after[:6]] + [eyes, "", res[-1200:]]
-    if (t / "index.html").is_file():
-        lines.append(f"\nKholo: {(t / 'index.html').resolve().as_uri()}")
+        head = "✅ Thik korechi — ekbar dekhe nao."
+    lines = [head, f"[[open:{t}]]", "[[details]]"] + [f"• {i}" for i in after[:6]] + [eyes.strip(), "", detail[-3000:]]
     return "\n".join(x for x in lines if x is not None)
