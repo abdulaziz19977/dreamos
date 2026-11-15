@@ -207,3 +207,59 @@ def test_knowledge_tool_available_to_agents(tmp_path):
     assert "knowledge" in T
     assert "OWASP" in T["knowledge"]["fn"]({"topic": "security"})
     assert "pack nai" in T["knowledge"]["fn"]({"topic": "zzz"})
+
+
+@pytest.fixture
+def mem_db(monkeypatch):
+    from app import db
+    store = {}
+    monkeypatch.setattr(db, "get_setting", lambda k, d=None: store.get(k, d))
+    monkeypatch.setattr(db, "set_setting", lambda k, v: store.__setitem__(k, v))
+    return store
+
+
+def test_agent_rules_add_list_forget(mem_db):
+    assert S.rules(1, "seo") == []
+    S.add_rule(1, "seo", "meta te Bangla rakho")
+    S.add_rule(1, "seo", "internal link beshi dao")
+    S.add_rule(1, "seo", "meta te Bangla rakho")           # dedup
+    assert S.rules(1, "seo") == ["internal link beshi dao", "meta te Bangla rakho"] or set(S.rules(1, "seo")) == {"meta te Bangla rakho", "internal link beshi dao"}
+    assert len(S.rules(1, "seo")) == 2
+    S.forget_rule(1, "seo", 1)
+    assert len(S.rules(1, "seo")) == 1
+    assert S.rules(1, "marketing") == []                   # per-agent, not shared
+
+
+def test_rules_and_recall_injected_into_persona(mem_db, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(agentcore, "native_ready", lambda *a: True)
+    monkeypatch.setattr(agentcore, "run", lambda ctx, goal, folder=None, mode="general", persona=None, **k: seen.update(persona=persona) or "✅ did the seo audit")
+    monkeypatch.setattr(S, "_find_folder", lambda *a: None)
+    S.add_rule(1, "seo", "always include a Bangla meta description")
+    S.run(Ctx(), "seo", "shopnowbd.net", "")
+    assert "NOMAN'S RULES FOR YOU" in seen["persona"] and "Bangla meta" in seen["persona"]
+    # the run was remembered; a second run recalls it
+    S.run(Ctx(), "seo", "shopnowbd.net", "")
+    assert "WHAT YOU DID BEFORE" in seen["persona"] and "seo audit" in seen["persona"]
+
+
+def test_rules_cmd(mem_db):
+    assert "shekhao ni" in S.rules_cmd(Ctx(), "seo", "list", "")
+    assert S.rules_cmd(Ctx(), "seo", "add", "keep titles under 60 chars").startswith("✅")
+    assert "keep titles" in S.rules_cmd(Ctx(), "seo", "list", "")
+    assert S.rules_cmd(Ctx(), "seo", "forget", "1").startswith("✅")
+
+
+@pytest.mark.parametrize("text,want", [
+    ("seo rules", ("spec_rules", "seo", "list", "")),
+    ("seo rule: meta te bangla", ("spec_rules", "seo", "add", "meta te bangla")),
+    ("security rule: check CVE always", ("spec_rules", "security", "add", "check CVE always")),
+    ("marketing forget rule 3", ("spec_rules", "marketing", "forget", "3")),
+])
+def test_rule_routing(text, want):
+    assert S.detect(text) == want
+
+
+def test_rule_rx_does_not_eat_normal_commands():
+    assert S.detect("security rules are important for us") is None
+    assert S.detect("seo: audit my rules page")[0] == "spec"

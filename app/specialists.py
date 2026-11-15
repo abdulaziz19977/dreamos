@@ -16,6 +16,73 @@ from pathlib import Path
 KNOWLEDGE_DIR = Path(__file__).parent / "data" / "agent_knowledge"
 
 
+# ---- per-agent memory: recall of past runs, and rules the owner teaches (both grow the agent over time) ----
+def _mem(ws_id, key):
+    import json
+    from . import db
+    try:
+        return json.loads(db.get_setting(f"spec_mem_{ws_id}_{key}") or "{}")
+    except Exception:
+        return {}
+
+
+def _save_mem(ws_id, key, m):
+    import json
+    from . import db
+    db.set_setting(f"spec_mem_{ws_id}_{key}", json.dumps(m, ensure_ascii=False))
+
+
+def remember_run(ws_id, key, target, head):
+    m = _mem(ws_id, key)
+    runs = (m.get("runs") or [])
+    runs.append({"ts": int(__import__("time").time()), "target": (target or "")[:80], "head": (head or "")[:200]})
+    m["runs"] = runs[-8:]
+    _save_mem(ws_id, key, m)
+
+
+def rules(ws_id, key):
+    return (_mem(ws_id, key).get("rules") or [])
+
+
+def add_rule(ws_id, key, text):
+    text = (text or "").strip()[:300]
+    if not text:
+        return rules(ws_id, key)
+    m = _mem(ws_id, key)
+    rl = [r for r in (m.get("rules") or []) if r.lower() != text.lower()]
+    rl.append(text)
+    m["rules"] = rl[-25:]
+    _save_mem(ws_id, key, m)
+    return m["rules"]
+
+
+def forget_rule(ws_id, key, n):
+    m = _mem(ws_id, key)
+    rl = m.get("rules") or []
+    if 1 <= n <= len(rl):
+        rl.pop(n - 1)
+        m["rules"] = rl
+        _save_mem(ws_id, key, m)
+        return True
+    return False
+
+
+def _memory_block(ws_id, key, target):
+    """What to put in front of the agent: the owner's taught rules + a short recall of past runs (same target first)."""
+    parts = []
+    rl = rules(ws_id, key)
+    if rl:
+        parts.append("=== NOMAN'S RULES FOR YOU (always follow — he taught these) ===\n" + "\n".join(f"- {r}" for r in rl))
+    runs = _mem(ws_id, key).get("runs") or []
+    if runs:
+        same = [r for r in runs if target and r.get("target") and r["target"].lower() in (target.lower(), *(target.lower().split()))]
+        show = (same or runs)[-3:]
+        import time as _t
+        parts.append("=== WHAT YOU DID BEFORE (continue, don't repeat) ===\n" + "\n".join(
+            f"- {_t.strftime('%d %b', _t.localtime(r['ts']))} {('['+r['target']+'] ') if r.get('target') else ''}{r['head']}" for r in show))
+    return ("\n\n".join(parts) + "\n") if parts else ""
+
+
 def knowledge(key):
     """The expert playbook / checklist for one agent (seo, marketing, social, code, bugfix, security, uiux). '' if none."""
     f = KNOWLEDGE_DIR / f"{re.sub(r'[^a-z]', '', (key or '').lower())}.md"
@@ -160,8 +227,22 @@ _PIPE_RX = re.compile(r"^\s*(?:build team|team build|pipeline|agent team|super ?
                       r"\s*[:\-]\s*(.+)$", re.I | re.S)
 
 
+_NAMES_RX = "|".join(sorted((re.escape(k) for k in _ALIASES), key=len, reverse=True))
+_RULE_RX = re.compile(rf"^\s*({_NAMES_RX})\s+(rule|rules|niyom|forget rule|rule off|rule del)\s*(?:[:\-]\s*(.+)|\s+(\d+))?\s*$", re.I | re.S)
+
+
 def detect(text):
-    """-> ("spec", key, goal, target) for one named agent, or ("spec_pipe", stages, goal, target) for a team pipeline."""
+    """-> ("spec", key, goal, target) for one named agent, a team pipeline, or an agent-rule command."""
+    mr = _RULE_RX.match(text or "")
+    if mr:
+        key = _ALIASES.get(re.sub(r"\s+", " ", mr.group(1).lower()))
+        act = mr.group(2).lower()
+        if key and act in ("rules", "niyom") and not mr.group(3):
+            return ("spec_rules", key, "list", "")
+        if key and act.startswith(("forget", "rule off", "rule del")) and mr.group(4):
+            return ("spec_rules", key, "forget", mr.group(4))
+        if key and mr.group(3):
+            return ("spec_rules", key, "add", mr.group(3).strip())
     mp = _PIPE_RX.match(text or "")
     if mp:
         stages = [s for s in (_ALIASES.get(re.sub(r"\s+", " ", x.strip().lower())) for x in (mp.group(1) or "").split(",")) if s]
@@ -189,6 +270,24 @@ def listing():
     out.append("🔗 Team pipeline (agent-ra ekshathe): `build team: <ki banabo>` (code → UI/UX → security), ba `pipeline <folder>: <kaj>` "
                "(security → bugfix). Stage nije bachhte: `pipeline(code,security): ...`")
     return "\n".join(out)
+
+
+def rules_cmd(ctx, key, action, arg):
+    ws_id = getattr(ctx, "ws_id", 0)
+    a = AGENTS.get(key)
+    title = a["title"] if a else key
+    if action == "list":
+        rl = rules(ws_id, key)
+        if not rl:
+            return f"{title}-er jonno tumi kono rule shekhao ni. Shekhate: `{key} rule: <ja mene cholbe>` (jemon `{key} rule: meta-te Bangla rakho`)."
+        return f"📒 {title}-er jonno tomar rule ({len(rl)}):\n" + "\n".join(f"{i+1}. {r}" for i, r in enumerate(rl)) + f"\n\nBad dite: `{key} forget rule <number>`"
+    if action == "add":
+        rl = add_rule(ws_id, key, arg)
+        return f"✅ {title} ekhon theke eta mene cholbe: \"{arg}\" ({len(rl)} ta rule). Protibar {key}: … chalale eigula mene korbe."
+    if action == "forget":
+        ok = forget_rule(ws_id, key, int(arg))
+        return "✅ Rule ta bad dilam." if ok else "Oi number-er rule nai."
+    return ""
 
 
 def _find_folder(goal, target, ws_id):
@@ -260,10 +359,18 @@ def run(ctx, key, goal, target, llm=None):
     pack = knowledge(key)                                       # the domain checklist is always in front of the agent (reliable), full detail also via the knowledge tool
     if pack:
         persona += "\n\n=== EXPERT CHECKLIST — follow it, it is your standard ===\n" + pack
+    mem = _memory_block(ws_id, key, target or goal)             # the owner's taught rules + recall of past runs
+    if mem:
+        persona += "\n\n" + mem
     try:
         res = agentcore.run(ctx, full_goal, folder, mode=mode, persona=persona)
     except Exception as ex:
         return f"{a['title']} chalate problem: {str(ex)[:200]}"
+    try:
+        head = next((l for l in (res or "").split("[[details]]")[0].strip().splitlines() if l.strip()), "")
+        remember_run(ws_id, key, target or goal, head)
+    except Exception:
+        pass
     if folder:
         try:
             from . import followup
