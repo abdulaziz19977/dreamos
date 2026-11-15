@@ -115,6 +115,8 @@ AGENTS = {
         "desc": "Top-tier UI/UX: turns an idea or rough design into a clean, modern, responsive, accessible interface (built in code)",
         "prompt": _COMMON + "\n\nYOU ARE A WORLD-CLASS UI/UX DESIGNER + front-end engineer. Turn the idea (or rough design) into a beautiful, "
         "usable interface and BUILD it:\n"
+        "0. REFERENCES: call ui_templates (optionally a category like 'dashboard', 'landing', 'email', 'icons') to pull the curated template / "
+        "component / icon / illustration library, and pick the right starting patterns and sources before you design.\n"
         "1. UNDERSTAND: the users, their goal on this screen, the brand feel, and the key flow. If a reference/design is given, respect it.\n"
         "2. UX: information architecture, the flow, and the states every screen needs — loading, empty, error, success; mobile and desktop.\n"
         "3. UI SYSTEM: a clean design system — type scale, spacing, a coherent colour palette (good contrast), components, consistent radius/"
@@ -139,9 +141,19 @@ _NAME_RX = re.compile(r"^\s*(seo|marketing|marketer|social media ad|social ad|so
                       r"\s*[:\-]\s*(.+)$", re.I | re.S)
 
 
+# team pipeline: several agents in a row, each handing its work to the next
+_PIPE_RX = re.compile(r"^\s*(?:build team|team build|pipeline|agent team|super ?build)"
+                      r"(?:\s*\(([a-z, /]+)\))?"                                         # optional explicit stages: (code,security)
+                      r"(?:\s+(~?[/][\w./\- ]+|[A-Za-z]:\\[^\n:]+))?"                     # optional folder
+                      r"\s*[:\-]\s*(.+)$", re.I | re.S)
+
+
 def detect(text):
-    """-> ("spec", key, goal, target) when a message calls a specialist by name. target is an optional folder/site given in
-    parens or right before the colon (e.g. `bugfix ~/myapp: login broken`, `security shopnowbd.net: full check`)."""
+    """-> ("spec", key, goal, target) for one named agent, or ("spec_pipe", stages, goal, target) for a team pipeline."""
+    mp = _PIPE_RX.match(text or "")
+    if mp:
+        stages = [s for s in (_ALIASES.get(re.sub(r"\s+", " ", x.strip().lower())) for x in (mp.group(1) or "").split(",")) if s]
+        return ("spec_pipe", stages, mp.group(3).strip(), (mp.group(2) or "").strip())
     m = _NAME_RX.match(text or "")
     if not m:
         return None
@@ -162,6 +174,8 @@ def listing():
         out.append(f"• `{k}: …` — {a['title']}: {a['desc']}")
     out.append("\nJemon: `seo: shopnowbd.net`, `marketing: notun Arabic course launch`, `social ad: DreamOS app`, "
                "`bugfix ~/myapp: login kaj kore na`, `security ~/myapp: full check`, `uiux: dashboard screen`.")
+    out.append("🔗 Team pipeline (agent-ra ekshathe): `build team: <ki banabo>` (code → UI/UX → security), ba `pipeline <folder>: <kaj>` "
+               "(security → bugfix). Stage nije bachhte: `pipeline(code,security): ...`")
     return "\n".join(out)
 
 
@@ -241,3 +255,50 @@ def run(ctx, key, goal, target, llm=None):
         except Exception:
             pass
     return res
+
+
+# default chains: a fresh build goes through code → UI/UX polish → security review; an existing folder gets a security → bugfix pass
+_BUILD_CHAIN = ["code", "uiux", "security"]
+_REVIEW_CHAIN = ["security", "bugfix"]
+
+
+def pipeline(ctx, stages, goal, target, llm=None):
+    """Run several specialist agents in a row as a team — each stage sees a short summary of the ones before it. Same tools,
+    same permission gate, still draft-only. A fresh build defaults to code→uiux→security; an existing folder to security→bugfix."""
+    from . import agentcore
+    if not agentcore.native_ready(getattr(ctx, "ws_id", 0)):
+        return "Pipeline chalate ekta AI model lage — Control center → Models / Cloud AI theke ekta key dao."
+    ws_id = getattr(ctx, "ws_id", 0)
+    folder = _find_folder(goal, target, ws_id)
+    if not stages:
+        stages = _REVIEW_CHAIN if folder else _BUILD_CHAIN
+    stages = [s for s in stages if s in AGENTS][:5]
+    log = getattr(ctx, "log", lambda *a, **k: None)
+    heads, n = [], len(stages)
+    for i, key in enumerate(stages, 1):
+        a = AGENTS[key]
+        log(f"🔗 Team pipeline {i}/{n}: {a['title']}")
+        stage_goal = goal
+        if heads:
+            stage_goal += "\n\n=== EARLIER STAGES (handoff) ===\n" + "\n".join(heads) + (
+                f"\nThe project is at: {folder}" if folder else "") + "\nContinue the work from here; do not redo what is done."
+        try:
+            out = run(ctx, key, stage_goal, folder or target, llm)
+        except Exception as ex:
+            out = f"❌ {a['title']} stage e problem: {str(ex)[:200]}"
+        head = next((l for l in (out or "").split("[[details]]")[0].strip().splitlines() if l.strip()), "")
+        heads.append(f"{i}. [{a['title']}] {head[:180]}")
+        if out.strip() == "DENIED" or out.lower().startswith(("denied", "pipeline chalate", "specialist agent chalate")):
+            heads.append("   ⛔ (thheme gelo — permission / setup lage)")
+            break
+        if not folder:                                # the first build stage created the project; later stages review it
+            try:
+                from . import followup
+                lp = followup.last(ws_id)
+                folder = lp["path"] if lp else None
+            except Exception:
+                pass
+    names = " → ".join(AGENTS[s]["title"] for s in stages)
+    return f"🔗 Team pipeline shesh ({names}):\n\n" + "\n".join(heads) + (
+        f"\n\n📁 Project: {folder}" if folder else "") + "\n\n[[details]]\nProti stage-er puro report upor-er alada run-e ache. " \
+        "Kichu publish / deploy / send hoy ni — oita tomar click."

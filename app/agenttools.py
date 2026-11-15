@@ -285,6 +285,23 @@ def registry(job):
         res = agent.dispatch(job.ctx, intent)
         return str(res)[:10000]
 
+    # ------------------------------------------------------------ UI/UX template & resource library
+    @tool("ui_templates", "Get the curated UI/UX template & resource library (component libraries, admin/landing/email templates, icons, "
+                          "illustrations, inspiration galleries, colour/type tools) to pick references before designing. Optional 'category' "
+                          "to filter (e.g. 'dashboard', 'landing', 'email', 'icons', 'illustration').",
+          _s({"category": {"type": "string"}}, []), show=lambda a: a.get("category", "all"))
+    def _ui_templates(a):
+        try:
+            txt = (Path(__file__).parent / "data" / "uiux_templates.md").read_text(encoding="utf-8")
+        except Exception:
+            return "template library pelam na"
+        cat = str(a.get("category") or "").strip().lower()
+        if not cat:
+            return txt[:6000]
+        blocks = re.split(r"^## ", txt, flags=re.M)
+        hit = [b for b in blocks if cat in b.lower()]
+        return ("## " + "\n## ".join(hit))[:6000] if hit else txt[:6000]
+
     # ------------------------------------------------------------ this PC: apps, settings, folders
     @tool("open_on_pc", "Open something on the user's computer: a Settings page (e.g. 'settings', 'wifi', 'bluetooth', 'display', 'sound', 'windows update', "
                         "'apps', 'storage', 'battery', 'privacy', 'mouse', 'keyboard', 'language', 'date time', 'notifications', 'default apps', 'printers'), "

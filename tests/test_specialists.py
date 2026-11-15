@@ -107,3 +107,66 @@ def test_bugfix_needs_a_folder(monkeypatch):
     monkeypatch.setattr(S, "_find_folder", lambda *a: None)
     out = S.run(Ctx(), "bugfix", "login broken", "")
     assert "folder" in out.lower()
+
+
+def test_ui_templates_tool_reads_library(tmp_path):
+    from app import agentcore, agenttools
+
+    class C:
+        ws_id = 1
+        def need(self, *a): return True
+    T = agenttools.registry(agentcore.Job(C(), "x", str(tmp_path)))
+    assert "ui_templates" in T
+    allt = T["ui_templates"]["fn"]({})
+    assert "Tabler" in allt and "Lucide" in allt
+    dash = T["ui_templates"]["fn"]({"category": "email"})
+    assert "Cerberus" in dash or "MJML" in dash
+
+
+def test_uiux_prompt_mentions_template_tool():
+    assert "ui_templates" in S.AGENTS["uiux"]["prompt"]
+
+
+@pytest.mark.parametrize("text,stages,target", [
+    ("build team: clothing shop site", [], ""),
+    ("pipeline ~/app: review it", [], "~/app"),
+    ("pipeline(code,security): todo app", ["code", "security"], ""),
+    ("super build: dashboard", [], ""),
+    ("agent team: landing", [], ""),
+])
+def test_pipeline_routing(text, stages, target):
+    d = S.detect(text)
+    assert d[0] == "spec_pipe" and d[1] == stages and d[3] == target
+
+
+def test_pipeline_default_chains(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(agentcore, "native_ready", lambda *a: True)
+    monkeypatch.setattr(S, "run", lambda ctx, key, goal, tgt, llm=None: calls.append(key) or f"✅ {key} done")
+    # fresh build (no folder) → code → uiux → security
+    monkeypatch.setattr(S, "_find_folder", lambda *a: None)
+    out = S.pipeline(Ctx(), [], "build a shop site", "")
+    assert calls == ["code", "uiux", "security"] and "Team pipeline shesh" in out
+    # existing folder → security → bugfix
+    calls.clear()
+    monkeypatch.setattr(S, "_find_folder", lambda *a: str(tmp_path))
+    S.pipeline(Ctx(), [], "review", str(tmp_path))
+    assert calls == ["security", "bugfix"]
+    # explicit stages honoured
+    calls.clear()
+    S.pipeline(Ctx(), ["code", "security"], "x", "")
+    assert calls == ["code", "security"]
+
+
+def test_pipeline_stops_on_denied(monkeypatch):
+    monkeypatch.setattr(agentcore, "native_ready", lambda *a: True)
+    monkeypatch.setattr(S, "_find_folder", lambda *a: None)
+    seq = iter(["✅ code done", "DENIED"])
+    monkeypatch.setattr(S, "run", lambda *a, **k: next(seq))
+    out = S.pipeline(Ctx(), ["code", "uiux", "security"], "x", "")
+    assert "thheme gelo" in out                                 # stopped at the denied stage, did not run security
+
+
+def test_pipeline_needs_ai(monkeypatch):
+    monkeypatch.setattr(agentcore, "native_ready", lambda *a: False)
+    assert "AI model" in S.pipeline(Ctx(), [], "x", "")
