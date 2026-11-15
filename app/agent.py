@@ -173,7 +173,11 @@ DO_IT = re.compile(r"(setting|সেটিং|control panel|task manager|file ex
                    r"ব্রাউজার|ফোল্ডার).{0,40}(khol|khul|open|chalu|খোল|খুল|চালু)|(khol|khul|open|খোল|খুল)\w*\s.{0,30}(setting|সেটিং|browser|ব্রাউজার|folder|app)|"
                    r"(best|sobcheye|শস্তা|সস্তা|kom dam|কম দাম|sosta|valo|bhalo).{0,30}(deal|offer|dam|price|ডিল|দাম|অফার)|"
                    r"(deal|dam|price|দাম|ডিল).{0,30}(khuj|khoj|ber kor|bair kor|খুঁজ|খুজ|বের কর|compare|tulona)|"
-                   r"\b(browse|browsing|ব্রাউজ).{0,30}(koro|kore dao|করো|করে দাও)|(\bsearch|সার্চ).{0,30}(kore dao|koro|করে দাও|করো)", re.I)
+                   r"\b(browse|browsing|ব্রাউজ).{0,30}(koro|kore dao|করো|করে দাও)|(\bsearch|সার্চ).{0,30}(kore dao|koro|করে দাও|করো)|"
+                   r"(computer|pc|laptop|কম্পিউটার|ল্যাপটপ|windows|uindoz).{0,40}(slow|hang|problem|shomossa|somossa|thik|fix|virus|গরম|সমস্যা|ঠিক|স্লো|হ্যাং)|"
+                   r"\b(virus|malware|ভাইরাস|driver|drive|ড্রাইভার|ড্রাইভ|bsod|blue screen)\b.{0,40}(ache|ase|hoise|hoyeche|dhorse|thik|fix|scan|update|problem|দেখ|ঠিক|আছে)|"
+                   r"(awaz|sound|audio|আওয়াজ|সাউন্ড|internet|net|wifi|ইন্টারনেট|printer|প্রিন্টার|mouse|keyboard|camera|mic).{0,25}(ashe na|ase na|cholche na|kaj kore na|asche na|আসে না|চলছে না|কাজ করে না|nai)|"
+                   r"(install|uninstall|ইনস্টল)\w*\s.{0,30}(kore dao|koro|দাও|করো)|(software|app|windows|driver|ড্রাইভার).{0,15}(update|আপডেট).{0,10}(kore dao|koro|দাও|করো)", re.I)
 
 
 def run_agent(run, goal):
@@ -207,6 +211,10 @@ def detect(text):
     mk = re.match(r"^\s*(?:kaj|task|cowork|korte hobe)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mk:
         return ("agent", mk.group(1).strip())
+    from . import pcdoctor as _pd
+    pdi = _pd.detect(text)                  # "pc check", "pc fix flush_dns", "install: vlc", "chrome install kore dao"
+    if pdi:
+        return pdi
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if m:
         return ("code", m.group(2), m.group(3))
@@ -887,6 +895,9 @@ def dispatch(run, intent):
             res = stacks.report()
         elif k == "agent":
             res = run_agent(run, intent[1])
+        elif k.startswith("pc_"):
+            from . import pcdoctor
+            res = pcdoctor.dispatch(run, intent)
         elif k == "fix_last":
             from . import followup
             res = followup.fix(run, intent[1], intent[2], llm, intent[3] if len(intent) > 3 else None)

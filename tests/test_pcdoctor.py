@@ -1,0 +1,173 @@
+"""PC Doctor: checks find real problems, every fix asks first, admin fixes go through UAC, security is never turned off,
+software comes only from official sources, and computer complaints are not mistaken for website fixes."""
+import pytest
+from app import pcdoctor as P, agent, followup, agentcore, agenttools
+
+WINGET = """Name                       Id                         Version     Match           Source
+--------------------------------------------------------------------------------------------
+VLC media player           VideoLAN.VLC               3.0.21                      winget
+VLC                        XPDM1ZW6815MQM             Unknown                     msstore
+VLC Plus Player            ImplexSoft.VLCPlusPlayer   1.2.0       Tag: vlc        winget
+"""
+
+
+class Ctx:
+    def __init__(self, allow=True):
+        self.allow, self.asked = allow, []
+
+    def need(self, scope, target, why):
+        self.asked.append((scope, target, why))
+        return self.allow
+
+    def ask_input(self, q, d=""):
+        return "VideoLAN.VLC"
+
+
+def test_parse_winget_table():
+    rows = P.parse_winget_table(WINGET)
+    assert [r["id"] for r in rows] == ["VideoLAN.VLC", "XPDM1ZW6815MQM", "ImplexSoft.VLCPlusPlayer"]
+    assert rows[0]["name"] == "VLC media player" and rows[1]["source"] == "msstore"
+    assert P.parse_winget_table("No package found matching input criteria.") == []
+
+
+def test_parse_json_with_warnings():
+    assert P.parse_json('WARNING: x\n{"a": 1}\nmore') == {"a": 1}
+    assert P.parse_json("") is None
+
+
+@pytest.mark.parametrize("text,want", [
+    ("pc check", ("pc_check", "all")),
+    ("computer check virus", ("pc_check", "virus")),
+    ("pc fix flush_dns", ("pc_fix", "flush_dns")),
+    ("install: vlc", ("pc_install", "vlc")),
+    ("chrome install kore dao", ("pc_install", "chrome")),
+    ("software update koro", ("pc_upgrade",)),
+    ("npm install", None),
+    ("plugin install kore dao", None),
+])
+def test_detect(text, want):
+    assert P.detect(text) == want
+
+
+def test_findings_map_to_fixes():
+    r = {"system": {"info": {"ram_free_gb": 0.4, "cpu": 20, "uptime_h": 300}},
+         "disk": [{"DeviceID": "C:", "free_gb": 3.0, "size_gb": 237.0}],
+         "devices": [{"FriendlyName": "Realtek Audio", "Class": "MEDIA", "Status": "Error"}],
+         "defender": {"RealTimeProtectionEnabled": False, "AntivirusEnabled": True, "AntivirusSignatureAge": 9, "QuickScanAge": 2},
+         "threats": [{"threat": "Trojan:Win32/X", "ActionSuccess": False, "file": "C:\\x.exe"}],
+         "firewall": [{"Name": "Public", "Enabled": "False"}],
+         "network": {"ping": True, "dns": False},
+         "sound": [{"Name": "Audiosrv", "Status": "Stopped"}]}
+    found = P.problems(r)
+    fixes = [f for _, _, f in found]
+    assert found[0][0] == "critical"
+    for f in ("clean_temp", "drivers", "defender_on", "defender_update", "defender_remove", "firewall_on", "flush_dns", "restart_audio"):
+        assert f in fixes, f
+    txt = P.render(r)
+    assert txt.startswith("🔴") and "[[details]]" in txt and "pc fix" in txt
+    assert P.render({}).startswith("✅")
+
+
+def test_fixes_never_weaken_security():
+    bad = ("DisableRealtimeMonitoring $true", "-Enabled False", "Clear-RecycleBin", "reg delete", "Remove-Item C:\\", "bcdedit",
+           "Set-ExecutionPolicy Unrestricted", "format ", "del /s", "rm -rf /")
+    for k, f in P.FIXES.items():
+        for cmd in (f.get("win") or "", f.get("linux") or ""):
+            for b in bad:
+                assert b.lower() not in cmd.lower(), (k, b)
+        assert f["what"]
+
+
+def test_fix_asks_first_and_uses_uac_for_admin(monkeypatch):
+    calls = []
+    monkeypatch.setattr(P, "WIN", True)
+    monkeypatch.setattr(P, "ps", lambda s, t=120: calls.append(("ps", s)) or (0, "ok"))
+    monkeypatch.setattr(P, "elevated_ps", lambda s, t=1800: calls.append(("uac", s)) or (0, "Windows Resource Protection did not find any integrity violations."))
+    assert P.fix(Ctx(allow=False), "sfc") == "DENIED" and not calls
+    c = Ctx()
+    out = P.fix(c, "sfc")
+    assert out.startswith("✅") and calls == [("uac", "sfc /scannow")]
+    assert c.asked[0][0] == "pc.fix" and "UAC" in c.asked[0][2]
+    calls.clear()
+    P.fix(Ctx(), "flush_dns")
+    assert calls == [("ps", "ipconfig /flushdns")]                 # no admin needed → no UAC prompt
+    assert "nai" in P.fix(Ctx(), "format_c")
+
+
+def test_fix_reports_failure_honestly(monkeypatch):
+    monkeypatch.setattr(P, "WIN", True)
+    monkeypatch.setattr(P, "ps", lambda s, t=120: (1, "Access is denied."))
+    assert P.fix(Ctx(), "defender_update").startswith("⚠️")
+
+
+def test_install_official_only(monkeypatch):
+    runs = []
+    monkeypatch.setattr(P, "WIN", True)
+    monkeypatch.setattr(P.shutil, "which", lambda n: "C:/winget.exe" if n == "winget" else None)
+
+    def fake(argv, timeout=120, shell=False):
+        runs.append(argv)
+        if argv[1] == "search":
+            return 0, WINGET
+        return 0, "Successfully installed"
+    monkeypatch.setattr(P, "_run", fake)
+    r = P.install_software(Ctx(), "vlc")
+    assert r.startswith("CHOOSE:") and "VideoLAN.VLC" in r                   # several matches → the user picks
+    c = Ctx()
+    r = P.install_software(c, "VLC media player")
+    assert r.startswith("✅")
+    inst = runs[-1]
+    assert inst[:4] == ["winget", "install", "--id", "VideoLAN.VLC"] and "--exact" in inst and "--silent" in inst
+    assert c.asked[0][0] == "pc.install"
+    assert P.install_software(Ctx(), "x", "bad id; rm -rf") == "package id thik na"
+    assert P.install_software(Ctx(allow=False), "vlc", "VideoLAN.VLC") == "DENIED"
+
+
+def test_install_dispatch_asks_which(monkeypatch):
+    monkeypatch.setattr(P, "WIN", True)
+    monkeypatch.setattr(P.shutil, "which", lambda n: "winget")
+    monkeypatch.setattr(P, "_run", lambda argv, timeout=120, shell=False: (0, WINGET) if argv[1] == "search" else (0, "Successfully installed"))
+    assert P.dispatch(Ctx(), ("pc_install", "vlc")).startswith("✅")
+
+
+def test_search_shortens_long_names(monkeypatch):
+    seen = []
+    monkeypatch.setattr(P, "_search_once", lambda n: seen.append(n) or ([{"name": "Zoom", "id": "Zoom.Zoom", "version": "", "source": "winget"}] if n == "zoom" else []))
+    assert P.search_software("zoom installer niye")[0]["id"] == "Zoom.Zoom"
+    assert seen == ["zoom installer niye", "zoom installer", "zoom"]
+
+
+def test_linux_check_runs_here():
+    r = P.check("disk")
+    assert "disk" in r
+    assert isinstance(P.render(r), str)
+
+
+def test_routing(monkeypatch):
+    for t in ("amar computer onek slow hoye geche", "awaz ashe na", "virus ache kina dekho", "driver problem hoise", "internet cholche na"):
+        assert agent.detect(t)[0] == "agent", t
+    assert agent.detect("pc check")[0] == "pc_check"
+    assert agent.detect("install: vlc")[0] == "pc_install"
+    monkeypatch.setattr(followup, "last", lambda ws, *a: {"path": "/tmp", "kind": "website"})
+    assert followup.detect("awaz ashe na", 1) is None                         # the computer, not the last website
+    assert followup.detect("button ashe na", 1) is not None
+
+
+def test_agent_has_pc_tools(tmp_path, monkeypatch):
+    c = Ctx()
+    c.ws_id, c.log, c.event = 1, (lambda *a, **k: None), (lambda *a, **k: None)
+    T = agenttools.registry(agentcore.Job(c, "x", str(tmp_path)))
+    for n in ("pc_check", "pc_fix", "install_software", "uninstall_software"):
+        assert n in T, n
+    assert "sfc" in T["pc_fix"]["spec"]["description"] if "spec" in T["pc_fix"] else True
+    monkeypatch.setattr(P, "fix", lambda ctx, f: "✅ " + f)
+    assert T["pc_fix"]["fn"]({"fix_id": "flush_dns"}) == "✅ flush_dns"
+
+
+def test_short_command_after_greeting_is_not_a_mood_reply():
+    from app import persona
+    import time
+    persona.STATE[7] = {"ts": time.time()}
+    assert persona.followup(7, "pc check") is None
+    persona.STATE[7] = {"ts": time.time()}
+    assert persona.followup(7, "bhalo achi") is not None

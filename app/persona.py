@@ -76,8 +76,16 @@ def followup(ws_id, text):
     if not s or time.time() - s["ts"] > WINDOW or len(text) > 160:
         return None
     low = text.lower()
-    if not (re.search(POS, low) or re.search(NEG, low) or re.search(ASK_BACK, low) or len(text.split()) <= 4):
+    mood_words = re.search(POS, low) or re.search(NEG, low) or re.search(ASK_BACK, low)
+    if not (mood_words or len(text.split()) <= 4):
         return None
+    if not mood_words:                          # a short COMMAND ("pc check", "install: vlc") is not a reply to "kemon acho"
+        try:
+            from . import agent
+            if agent.detect(text):
+                return None
+        except Exception:
+            pass
     STATE.pop(ws_id, None)
     n = owner()
     if re.search(NEG, low):

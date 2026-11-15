@@ -69,6 +69,9 @@ def detect(text, ws_id, has_image=False):
     t = (text or "").strip()
     if not t or NOT_FIX.search(t) or t.startswith(("build", "code ", "site ", "ship ", "deploy", "verify ", "siteguard")):
         return None
+    from . import pcdoctor
+    if pcdoctor.PC_RX.search(t) and not REF_RX.search(t):     # "awaz ashe na", "virus ache" = the computer, not the website
+        return None
     t = re.sub(r"^\s*fix\s+koro\s*:\s*", "fix koro: ", t, flags=re.I)
     lp = last(ws_id)
     if not lp or not (FIX_RX.search(t) or REF_RX.search(t)):

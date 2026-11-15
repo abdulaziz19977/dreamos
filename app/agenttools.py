@@ -374,6 +374,37 @@ def registry(job):
                          "buttons, popups / captcha / login walls, errors. 3-6 sentences.", "Describe.", "vision",
                          images=[{"mime": "image/jpeg", "b64": base64.b64encode(jpg).decode()}]) or "(vision AI nai)"
 
+    # ------------------------------------------------------------ PC Doctor: check + fix this computer, install software
+    from . import pcdoctor as _pd
+    @tool("pc_check", "Check this computer for problems and return findings + suggested fix ids. area: all | performance | disk | drivers | "
+                      "virus | network | errors | sound | printer | startup. Read-only.",
+          _s({"area": {"type": "string"}}, []), show=lambda a: a.get("area", "all"))
+    def _pc_check(a):
+        from . import pcdoctor
+        return pcdoctor.render(pcdoctor.check(str(a.get("area") or "all")))[:8000]
+
+    @tool("pc_fix", "Run ONE known fix on this computer (asks the user's permission; admin fixes show the Windows UAC prompt the user must "
+                    "accept). fix_id: " + ", ".join(_pd.FIXES) + ". Run pc_check first, then "
+                    "pc_check again after the fix to confirm.",
+          _s({"fix_id": {"type": "string"}}, ["fix_id"]), show=lambda a: a.get("fix_id", ""))
+    def _pc_fix(a):
+        from . import pcdoctor
+        return pcdoctor.fix(job.ctx, str(a.get("fix_id", "")))[:6000]
+
+    @tool("install_software", "Install software from official sources (winget community repo / Microsoft Store on Windows, Flathub on Linux). "
+                              "Give the name; give package_id when you know it (from a CHOOSE list). If it is not found there, find the "
+                              "OFFICIAL website with web_search and open its download page with browser_open — the user clicks download.",
+          _s({"name": {"type": "string"}, "package_id": {"type": "string"}}, ["name"]), show=lambda a: a.get("package_id") or a.get("name", ""))
+    def _install(a):
+        from . import pcdoctor
+        return pcdoctor.install_software(job.ctx, str(a.get("name", "")), (a.get("package_id") or None))[:5000]
+
+    @tool("uninstall_software", "Uninstall software by its winget / flatpak id (asks the user first).",
+          _s({"package_id": {"type": "string"}}, ["package_id"]), show=lambda a: a.get("package_id", ""))
+    def _uninstall(a):
+        from . import pcdoctor
+        return pcdoctor.uninstall_software(job.ctx, str(a.get("package_id", "")))[:3000]
+
     @tool("control_screen", "Operate a NON-browser desktop app by looking at the screen and moving mouse / keyboard (slow; needs the user's "
                             "approval). Use only when open_on_pc and the browser tools cannot do it.",
           _s({"goal": {"type": "string"}}, ["goal"]), show=lambda a: a.get("goal", "")[:80])

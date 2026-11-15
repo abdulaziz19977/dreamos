@@ -153,6 +153,13 @@ Draft ami likhi; pathano ba publish tumi koro.
 - Desktop app e screen dekhe mouse/keyboard chalai (permission dile)
 - File pora/lekha, command chalano — protibar permission chai
 
+## 7a. PC Doctor — computer thik kora + software install (Control center → PC Doctor)
+- `pc check` — puro computer check (speed, RAM, disk jayga, disk health, driver / device, Windows Defender + virus, firewall, internet / DNS, crash / blue screen, sound, printer). Kichu bodlay na. Area dhore: `pc check virus`, `pc check drivers`, `pc check network`, `pc check disk`, `pc check sound`, `pc check printer`, `pc check errors`
+- `pc fix <naam>` — ekta fix chalay, protibar tomar permission niye: `clean_temp`, `flush_dns`, `network_reset`, `restart_audio`, `restart_spooler`, `restart_explorer`, `sfc`, `dism`, `check_disk`, `drivers`, `windows_update`, `defender_update`, `defender_quick`, `defender_full`, `defender_offline`, `defender_remove`, `defender_on`, `firewall_on`, `show_top`
+- Admin kaj (sfc, network reset, driver, virus remove …) Windows-er nijer **Yes (UAC)** chaibe — oita tumi chapbe; DreamOS UAC bypass kore na, Defender / firewall kokhono bondho kore na, registry ar tomar file chhoy na
+- Normal bhasha-o hoy: "computer slow hoye geche", "awaz ashe na", "virus ache kina dekho", "driver problem", "internet cholche na" → agent nije check → karon → fix → abar check kore bole
+- `install: vlc`, `chrome install kore dao`, `zoom install koro` — winget / Microsoft Store (official) theke install; onek mil thakle kon ta jiggesh kore; na pele official website-er download page browser-e khule dey (download tumi chapo). `software update koro` — shob app update. Linux-e Flathub (flatpak)
+
 ## 8. Business management
 - `client add: ...`, `project add: ...`, `invoice add: ...`
 - `clients`, `projects`, `invoices`, `project done #2`, `invoice paid #3`
