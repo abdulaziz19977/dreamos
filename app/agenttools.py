@@ -294,6 +294,43 @@ def registry(job):
         from . import specialists
         return specialists.knowledge(str(a.get("topic", ""))) or "ei topic-er knowledge pack nai (seo/marketing/social/code/bugfix/security/uiux)"
 
+    # ------------------------------------------------------------ deeper real-world tools (security / seo / code)
+    @tool("dep_scan", "Security: scan a project folder's dependencies (requirements.txt / package.json / composer.json) for known "
+                      "vulnerabilities (CVE) via the OSV database. Read-only. Give the folder path.",
+          _s({"folder": {"type": "string"}}, ["folder"]), show=lambda a: a.get("folder", ""))
+    def _dep_scan(a):
+        from . import agentskills
+        pth, err = job.resolve(a.get("folder", "."))
+        return err or agentskills.dep_scan(str(pth))
+
+    @tool("security_headers", "Security: check a live URL's HTTP security headers (CSP, HSTS, X-Frame-Options, etc.) and report what is "
+                             "missing. Read-only. For the owner's own sites.",
+          _s({"url": {"type": "string"}}, ["url"]), show=lambda a: a.get("url", ""))
+    def _sec_headers(a):
+        from . import agentskills
+        u = str(a.get("url", ""))
+        if not _public(u if re.match(r"^https?://", u) else "https://" + u):
+            return "shudhu public website check kora jay"
+        return agentskills.security_headers(u)
+
+    @tool("pagespeed", "SEO/performance: run Google PageSpeed Insights on a URL and get the performance score + Core Web Vitals (LCP, CLS, "
+                       "TBT) + fix opportunities. strategy: 'mobile' (default) or 'desktop'.",
+          _s({"url": {"type": "string"}, "strategy": {"type": "string"}}, ["url"]), show=lambda a: a.get("url", ""))
+    def _pagespeed(a):
+        from . import agentskills, db
+        u = str(a.get("url", ""))
+        if not _public(u if re.match(r"^https?://", u) else "https://" + u):
+            return "shudhu public website check kora jay"
+        return agentskills.pagespeed(u, db.get_setting("key_pagespeed"), (a.get("strategy") or "mobile"))
+
+    @tool("lint", "Code: detect the project type and run the installed linter / type-checker (ruff/flake8, tsc, eslint, php -l) on a folder "
+                  "and report problems. Read-only.",
+          _s({"folder": {"type": "string"}}, ["folder"]), show=lambda a: a.get("folder", ""))
+    def _lint(a):
+        from . import agentskills
+        pth, err = job.resolve(a.get("folder", "."))
+        return err or agentskills.lint(str(pth))
+
     # ------------------------------------------------------------ UI/UX template & resource library
     @tool("ui_templates", "Get the curated UI/UX template & resource library (component libraries, admin/landing/email templates, icons, "
                           "illustrations, inspiration galleries, colour/type tools) to pick references before designing. Optional 'category' "
