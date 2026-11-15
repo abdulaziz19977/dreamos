@@ -285,6 +285,102 @@ def registry(job):
         res = agent.dispatch(job.ctx, intent)
         return str(res)[:10000]
 
+    # ------------------------------------------------------------ this PC: apps, settings, folders
+    @tool("open_on_pc", "Open something on the user's computer: a Settings page (e.g. 'settings', 'wifi', 'bluetooth', 'display', 'sound', 'windows update', "
+                        "'apps', 'storage', 'battery', 'privacy', 'mouse', 'keyboard', 'language', 'date time', 'notifications', 'default apps', 'printers'), "
+                        "an app ('notepad', 'calculator', 'file explorer', 'task manager', 'control panel', 'chrome', 'edge', 'paint', 'word', 'excel', 'vs code'), "
+                        "a folder or document path, or a website URL in the normal browser.",
+          _s({"target": {"type": "string"}}, ["target"]), show=lambda a: a.get("target", ""))
+    def _open(a):
+        from . import pcopen
+        return pcopen.open_target(job.ctx, str(a.get("target", "")))
+
+    # ------------------------------------------------------------ the user's browser (visible window, their logins)
+    def _bro(fn, *args):
+        from .tools import browser as B
+        return B._run(fn, *args, timeout=120)
+
+    def _el_list(d):
+        lines = [f"URL: {d['url']}", f"Title: {d['title']}", "Elements (use the number):"]
+        for e in d["elements"]:
+            kind = e["tag"] + (f":{e['type']}" if e["type"] else "")
+            lines.append(f"[{e['ref']}] {kind} {e['text']}" + (f" → {e['href']}" if e["href"] else ""))
+        lines.append("Visible text:\n" + re.sub(r"\n{3,}", "\n\n", d["text"])[:5000])
+        return "\n".join(lines)
+
+    @tool("browser_open", "Open a website in the user's own visible browser window (keeps their logins). Then use browser_read.",
+          _s({"url": {"type": "string"}}, ["url"]), show=lambda a: a.get("url", ""))
+    def _bopen(a):
+        from .tools import browser as B
+        u = str(a.get("url", "")).strip()
+        if not re.match(r"^https?://", u):
+            u = "https://" + u
+        if not _public(u):
+            return "shudhu public website"
+        if not job.ctx.need("browser.read", u.split("/")[2], f"Browser-e kholbe: {u}"):
+            return "DENIED"
+        return "opened " + str(_bro(B._goto, u))
+
+    @tool("browser_read", "Read the page in the browser: URL, title, numbered clickable elements / inputs, and visible text.", _s({}),
+          show=lambda a: "")
+    def _bread(a):
+        from .tools import browser as B
+        return _el_list(_bro(B._elements))
+
+    @tool("browser_click", "Click element [ref] from browser_read. Buy / pay / place order / publish / send / delete buttons are NOT clicked — "
+                           "the user is asked to click those themselves.",
+          _s({"ref": {"type": "integer"}}, ["ref"]), show=lambda a: f"[{a.get('ref')}]")
+    def _bclick(a):
+        from .tools import browser as B
+        from .tools import gate
+        if not job.ctx.need("browser.interact", "agent", "Agent browser-e click / type korbe (kena / pay / publish / send kokhono na)"):
+            return "DENIED"
+        r = str(_bro(B._click_ref, int(a.get("ref", 0))))
+        if r.startswith("GATE:"):
+            return gate.hold(job.ctx, r[5:], "browser") + " Do NOT try to click it another way."
+        return r
+
+    @tool("browser_type", "Type text into input [ref] (search boxes, forms). submit=true presses Enter. Passwords, card numbers, OTP and PIN "
+                          "fields are refused — the user types those.",
+          _s({"ref": {"type": "integer"}, "text": {"type": "string"}, "submit": {"type": "boolean"}}, ["ref", "text"]),
+          show=lambda a: f"[{a.get('ref')}] {str(a.get('text', ''))[:40]}")
+    def _btype(a):
+        from .tools import browser as B
+        if not job.ctx.need("browser.interact", "agent", "Agent browser-e click / type korbe (kena / pay / publish / send kokhono na)"):
+            return "DENIED"
+        r = str(_bro(B._type_ref, int(a.get("ref", 0)), str(a.get("text", "")), bool(a.get("submit"))))
+        if r == "SECRET_FIELD":
+            return "REFUSED — eta password / card / OTP field. User nije likhbe; tumi ask_user diye bolo login / payment nije korte."
+        return r
+
+    @tool("browser_back", "Go back one page in the browser.", _s({}), show=lambda a: "")
+    def _bback(a):
+        from .tools import browser as B
+        return "back → " + str(_bro(B._back))
+
+    @tool("browser_look", "Screenshot of the browser page + a description (when the layout matters, e.g. product images, captcha, errors).",
+          _s({}), show=lambda a: "", event=False)
+    def _blook(a):
+        from .tools import browser as B
+        import base64, time as _t
+        jpg = _bro(B._jpeg)
+        d = db.DATA / "shots"
+        d.mkdir(exist_ok=True)
+        fn = d / f"look-{int(_t.time() * 1000)}.jpg"
+        fn.write_bytes(jpg)
+        job.ev("look", target="browser", shot=fn.name)
+        from . import agent
+        return agent.llm(job.ws_id, "Describe this browser screenshot for an agent that is operating the page: what page it is, key content, "
+                         "buttons, popups / captcha / login walls, errors. 3-6 sentences.", "Describe.", "vision",
+                         images=[{"mime": "image/jpeg", "b64": base64.b64encode(jpg).decode()}]) or "(vision AI nai)"
+
+    @tool("control_screen", "Operate a NON-browser desktop app by looking at the screen and moving mouse / keyboard (slow; needs the user's "
+                            "approval). Use only when open_on_pc and the browser tools cannot do it.",
+          _s({"goal": {"type": "string"}}, ["goal"]), show=lambda a: a.get("goal", "")[:80])
+    def _screen(a):
+        from .tools import desktop
+        return str(desktop.run_goal(job.ctx, str(a.get("goal", ""))))[:4000]
+
     # ------------------------------------------------------------ the user
     @tool("ask_user", "Ask the user ONE short question and wait for the answer (only when you truly need a decision or missing info).",
           _s({"question": {"type": "string"}}, ["question"]), show=lambda a: a.get("question", "")[:100])

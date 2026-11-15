@@ -527,6 +527,13 @@ def _prepare(d, user):
         if u.get("question"):
             return {"done": _say(ws_id, u["question"], "brain", "clarify", "kaj bujhte ekta tottho lagbe")}
         intent = u.get("intent")
+        if not intent:                              # a request to DO something must not end as a chat reply that says "I can't"
+            try:
+                from . import agentcore
+                if agentcore.native_ready(ws_id) and not brain.is_question(text):
+                    intent = ("agent", text)
+            except Exception:
+                pass
     if intent and not (intent[0] == "plan" and router.choose("research", ws_id)[0] is None):
         run = agent.start(ws_id, text, intent, user=user)
         return {"done": {"run_id": run.id, "reply": "Kaj shuru korlam…", "model": "agent", "task_type": "run", "why": intent[0], "cost": 0,

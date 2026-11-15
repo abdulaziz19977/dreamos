@@ -169,9 +169,21 @@ class Run:
 
 
 # ---------------- intent detection (no AI key needed) ----------------
+DO_IT = re.compile(r"(setting|সেটিং|control panel|task manager|file explorer|bluetooth|wi-?fi|display|notepad|calculator|folder|browser|chrome|edge|"
+                   r"ব্রাউজার|ফোল্ডার).{0,40}(khol|khul|open|chalu|খোল|খুল|চালু)|(khol|khul|open|খোল|খুল)\w*\s.{0,30}(setting|সেটিং|browser|ব্রাউজার|folder|app)|"
+                   r"(best|sobcheye|শস্তা|সস্তা|kom dam|কম দাম|sosta|valo|bhalo).{0,30}(deal|offer|dam|price|ডিল|দাম|অফার)|"
+                   r"(deal|dam|price|দাম|ডিল).{0,30}(khuj|khoj|ber kor|bair kor|খুঁজ|খুজ|বের কর|compare|tulona)|"
+                   r"\b(browse|browsing|ব্রাউজ).{0,30}(koro|kore dao|করো|করে দাও)|(\bsearch|সার্চ).{0,30}(kore dao|koro|করে দাও|করো)", re.I)
+
+
 def run_agent(run, goal):
     """General agent job (agentcore). The project folder comes from a path in the goal, or the last project when the goal is about it."""
-    from . import agentcore, followup
+    from . import agentcore, followup, pcopen
+    if re.search(r"(khol|khul|open|চালু|খোল|খুল|chalu)", goal, re.I) and not re.search(r"(deal|dam|price|search|browse|khuj|দাম|ডিল|খুঁজ|সার্চ|website|site|\.com|http)", goal, re.I):
+        kind, value, label = pcopen.resolve(goal)          # "settings khule dao" → open it now, no AI needed
+        if kind in ("settings", "app"):
+            r = pcopen.open_target(run, goal)
+            return f"✅ {label} khulechi." if r.startswith("opened") else r
     folder = None
     for m in re.finditer(r"([A-Za-z]:\\[^\n:*?\"<>|]+|~?/[^\s:]+)", goal):
         p = Path(m.group(1).strip().rstrip(".,")).expanduser()
@@ -434,8 +446,18 @@ def detect(text):
     tki = _tk.detect(text)          # scheduled jobs ("aj ki holo") and the planner can use task commands too
     if tki:
         return tki
+    if DO_IT.search(text) and len(text) < 400:              # PC / browser / best-deal requests go to the tool agent, not the old planner
+        return ("agent", text.strip())
     if re.search(r"\b(shell|terminal|command chalao|run command|browse|research|khuje|website e giye|login kore)\b", t):
+        try:
+            from . import agentcore
+            if agentcore.native_ready():
+                return ("agent", text.strip())
+        except Exception:
+            pass
         return ("plan",)
+    if DO_IT.search(text) and len(text) < 400:              # "settings khule dao", "best deal khuje dao", "browser-e … search koro" (after every named command)
+        return ("agent", text.strip())
     return None
 
 

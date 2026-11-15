@@ -35,8 +35,9 @@ image {prompt}                        generate an image
 hvideo {prompt, format?, seconds?}    make a short promo video (format: portrait|landscape|square)
 desktop {goal}                        operate a desktop (non-web) app on the screen
 freedev {need}                        find free-tier developer services
-agent {task}                          any multi-step job done with tools: research → report / document / Excel / PDF, analyse data or files,
-                                      write or change files, fix or improve a project, compare options — DreamOS works and checks it itself
+agent {task}                          any job done with tools: open Settings / apps / folders on this PC, browse websites in the user's browser,
+                                      find the best deal / compare prices, research → report / document / Excel / PDF, analyse files, write or change
+                                      files, fix or improve a project — DreamOS works and checks it itself
 plan {task}                           anything else that needs browsing websites, reading files, shell, connectors
 goal {objective}                      a recurring / long-term objective to schedule over time
 chat {}                               just answer, explain or talk — no action needed"""
@@ -69,7 +70,8 @@ SCHED = re.compile(r"^(daily \d{1,2}:\d{2}|weekly (mon|tue|wed|thu|fri|sat|sun) 
 PLAN_FOR = {"dev", "ship", "code", "seo_auto", "gads", "desktop", "plan", "goal", "newclient", "hvideo"}
 TASKY = re.compile(r"\b(koro|korо|kore dao|banao|banai|baniye|fix|build|bug|deploy|seo|ad\b|ads|campaign|review|check|dekho|audit|likho|post|report|"
                    r"analy|research|khujo|khuje|setup|install|update|make|create|write|design|plan|schedule|protidin|protimash|weekly|daily|"
-                   r"website|site|saas|plugin|theme|app\b|video|image|chobi|banner|reel)\b|করো|বানাও|লিখ|দেখ", re.I)
+                   r"website|site|saas|plugin|theme|app\b|video|image|chobi|banner|reel|kholo|khulo|khule|open|chalu|bondho|search|khujo|khuje|kine|kinte|"
+                   r"deal|offer|dam|price|compare|tulona|browse|download|book|order kor)\b|করো|বানাও|লিখ|দেখ|খোল|খুল|খুঁজ|খুজ|কিন|দাম|চালু|বন্ধ|সার্চ|ডিল", re.I)
 
 
 def _json(out):

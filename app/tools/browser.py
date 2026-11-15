@@ -151,6 +151,77 @@ def _scroll_shots(n, step):
     return out
 
 
+# ---- numbered elements: the agent reads the page as a list and acts on [n] (like a person pointing) ----
+_ELEMS_JS = """() => {
+  const vis = e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
+    return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none' && r.bottom > -50 && r.top < innerHeight * 3; };
+  const els = [...document.querySelectorAll('a[href],button,input,select,textarea,[role=button],[role=link],[role=tab],[role=menuitem],[onclick],summary,label[for]')]
+    .filter(vis).slice(0, 160);
+  return els.map((e, i) => { e.setAttribute('data-dos-ref', String(i + 1));
+    const t = (e.innerText || e.value || e.getAttribute('aria-label') || e.getAttribute('placeholder') || e.getAttribute('title') || e.getAttribute('name') || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+    return {ref: i + 1, tag: e.tagName.toLowerCase(), type: (e.getAttribute('type') || '').toLowerCase(), text: t,
+            href: e.tagName === 'A' ? (e.getAttribute('href') || '').slice(0, 120) : '',
+            ac: (e.getAttribute('autocomplete') || '').toLowerCase(), name: (e.getAttribute('name') || e.id || '').toLowerCase()}; });
+}"""
+SECRET_FIELD = ("password", "cc-", "card", "cvv", "cvc", "otp", "pin", "iban", "account-number", "nid", "passport", "ssn")
+
+
+def _elements():
+    pg = _page()
+    els = pg.evaluate(_ELEMS_JS)
+    txt = pg.inner_text("body")[:6000]
+    return {"url": pg.url, "title": pg.title(), "text": txt, "elements": els}
+
+
+def _ref(ref):
+    return _page().locator(f'[data-dos-ref="{int(ref)}"]').first
+
+
+def _click_ref(ref, force=False):
+    from . import gate
+    loc = _ref(ref)
+    lab = _label(loc)
+    if not force and gate.is_go_live(lab):
+        return "GATE:" + lab[:80]
+    try:
+        loc.click(timeout=6000)
+    except Exception:
+        loc.evaluate("e => e.click()")
+    pg = _page()
+    try:
+        pg.wait_for_load_state("domcontentloaded", timeout=8000)
+    except Exception:
+        pass
+    pg.wait_for_timeout(1200)
+    return f"clicked [{ref}] {lab[:60]} → {pg.url}"
+
+
+def _type_ref(ref, text, submit=False):
+    loc = _ref(ref)
+    info = loc.evaluate("e => [(e.getAttribute('type')||'').toLowerCase(), (e.getAttribute('autocomplete')||'').toLowerCase(), (e.getAttribute('name')||e.id||'').toLowerCase()].join(' ')")
+    if any(k in info for k in SECRET_FIELD):
+        return "SECRET_FIELD"
+    loc.fill(text, timeout=6000)
+    if submit:
+        loc.press("Enter")
+        try:
+            _page().wait_for_load_state("domcontentloaded", timeout=10000)
+        except Exception:
+            pass
+        _page().wait_for_timeout(1500)
+    return f"typed into [{ref}]" + (" + Enter" if submit else "")
+
+
+def _back():
+    _page().go_back(timeout=20000)
+    _page().wait_for_timeout(1000)
+    return _page().url
+
+
+def _jpeg():
+    return _page().screenshot(type="jpeg", quality=60)
+
+
 # ---- public tools (permission-checked) ----
 def open_url(ctx, url):
     if not ctx.need("browser.read", url, f"Browser e page kholte: {url}"):

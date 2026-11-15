@@ -83,7 +83,8 @@ def chat_rule(ws_id):
     lp = last(ws_id)
     where = f" The project DreamOS last built/changed is: {lp['path']} ({lp['kind']})." if lp else ""
     return ("\nHONESTY RULE: in this chat reply you can NOT edit files, run code, open a browser or deploy. Never say you fixed, updated, changed, "
-            "checked or opened anything. If the user wants a change in a project, say DreamOS will do it for real and give the exact command: "
+            "checked or opened anything — and never say DreamOS CAN'T do it: DreamOS can open Settings / apps / folders on this PC, browse websites "
+            "and compare prices with `kaj: <request>`. If the user wants a change in a project, say DreamOS will do it for real and give the exact command: "
             "`fix koro: <what is wrong>` for the last project, `site update <folder>: <change>` for a Site Kit site, or `code <folder>: <change>`. "
             "Never suggest `build:` to fix an existing project (build makes a NEW project)." + where + "\n")
 
