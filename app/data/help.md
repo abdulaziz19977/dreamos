@@ -60,6 +60,7 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - 🔧 **Agent-der gobhir tool:** Security agent dependency-te **CVE** (OSV database) ar security header check kore; SEO agent **PageSpeed / Core Web Vitals** maape; Coding agent **lint / type-check** (ruff/eslint/tsc/php) chalay — shob nijei, tomar PC-r internet diye
 - ✅ **Nijeke jachai (quality gate):** kaj shesh-e agent nijer kaj tar checklist diye grade kore (🔎 Self-check: X/10 + ki baki) — report-er age. Bondho korte Settings → `agent_selfcheck` off
 - 🧭 **Lead agent:** `lead: <boro lokkho>` — ekjon lead agent nijei thik kore kon kon specialist, kon order-e lagbe, tarpor team pipeline chalay (jemon code → UI/UX → security)
+- 💡 **Saver brain (kom khoroche beshi quality):** ekta strong model (Claude Opus/Fable …) connect thakle agent-der jonno **blueprint (plan)** ar **grade** strong model kore, asol kaj cheaper model kore — Control center → Models-e strong model + budget set koro (`quality_mode`, `strong_budget`)
 
 ## 0b. Kaj (task) — tarikh ar din onujayi
 - `task: kal bikal 4tay Rahim-er sathe meeting` ba "15 tarikh invoice pathate hobe, save kore rakho" — aj, kal, porshu, shombar…robibar, "agami shukrobar", "15 tarikh", "20 Nov", "3 din por", sokal/dupur/bikal/sondha/rat bujhe

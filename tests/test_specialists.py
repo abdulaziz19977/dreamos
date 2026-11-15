@@ -313,3 +313,34 @@ def test_lead_routing():
     assert S.detect("lead: build and secure a saas")[:2] == ("spec_pipe", [])
     assert S.detect("lead: build and secure a saas")[4] is True
     assert S.detect("build team: x")[4] is False
+
+
+def test_blueprint_uses_strong_model_when_ready(mem_db, monkeypatch):
+    from app import quality
+    monkeypatch.setattr(quality, "strong_ready", lambda ws=0: ("claude", "claude-opus-5-5"))
+    seen = {}
+    monkeypatch.setattr(quality, "ask_strong", lambda ws, sysp, usr, task="strategy": seen.update(usr=usr) or "- step 1\n- step 2")
+    bp = S._blueprint(1, "seo", "optimize shopnowbd.net")
+    assert "step 1" in bp and "CHECKLIST" in seen["usr"]
+    # no strong model → no blueprint, no error
+    monkeypatch.setattr(quality, "strong_ready", lambda ws=0: None)
+    assert S._blueprint(1, "seo", "x") == ""
+
+
+def test_blueprint_injected_into_run(mem_db, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(agentcore, "native_ready", lambda *a: True)
+    monkeypatch.setattr(agentcore, "run", lambda ctx, goal, folder=None, mode="general", persona=None, **k: seen.update(persona=persona) or "ok")
+    monkeypatch.setattr(S, "_find_folder", lambda *a: None)
+    monkeypatch.setattr(S, "_blueprint", lambda ws, key, goal: "- do X first")
+    monkeypatch.setattr(S, "review", lambda *a, **k: "")
+    S.run(Ctx(), "marketing", "launch course", "", llm=lambda *a, **k: "")
+    assert "SENIOR EXPERT'S PLAN" in seen["persona"] and "do X first" in seen["persona"]
+
+
+def test_review_prefers_strong_model(mem_db, monkeypatch):
+    from app import quality
+    monkeypatch.setattr(quality, "ask_strong", lambda ws, sysp, usr, task="strategy": '{"score": 9, "gaps": []}')
+    # even if the cheap llm would error, the strong grade is used
+    out = S.review(1, "seo", "x", "some result", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("cheap down")))
+    assert "9/10" in out

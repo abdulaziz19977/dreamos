@@ -294,6 +294,23 @@ def rules_cmd(ctx, key, action, arg):
     return ""
 
 
+# ---- saver brain: a strong model plans + grades, the normal (cheaper) model does the tool work ----
+_PLAN_SYS = ("You are the SENIOR LEAD of this field. Do NOT do the task. Write a compact BLUEPRINT (max 200 words, bullets) that a capable "
+             "junior agent with tools will follow to do it excellently: the steps in order, what to check with which tool, the key decisions, "
+             "and 3 mistakes to avoid. Specific to THIS goal, not generic.")
+
+
+def _blueprint(ws_id, key, goal):
+    try:
+        from . import quality
+        if quality.strong_ready(ws_id) is None:
+            return ""
+        brief = f"FIELD: {key} ({AGENTS[key]['title']})\nCHECKLIST:\n{knowledge(key)[:1800]}\n\nGOAL:\n{goal[:1500]}"
+        return quality.ask_strong(ws_id, _PLAN_SYS, brief, "strategy") or ""
+    except Exception:
+        return ""
+
+
 # ---- quality gate: the agent grades its own work against its checklist before Noman sees it ----
 def _selfcheck_on():
     from . import db
@@ -309,8 +326,15 @@ def review(ws_id, key, goal, result, llm):
             "Reply with ONE JSON object only: {\"score\": 0-10, \"gaps\": [\"short missing/weak item\", ...]}. "
             "gaps = at most 3 real things it skipped or did weakly (empty if solid). No praise, no prose.")
     usr = f"FIELD: {key}\n\nCHECKLIST:\n{pack[:2500]}\n\nTHE TASK: {goal[:400]}\n\nTHE AGENT'S RESULT:\n{(result or '')[:4000]}"
+    raw = ""
+    try:                                                        # prefer a STRONG model to grade (saver budget); fall back to the normal model
+        from . import quality
+        raw = quality.ask_strong(ws_id, sys_, usr, "strategy") or ""
+    except Exception:
+        raw = ""
     try:
-        raw = llm(ws_id, sys_, usr, "strategy") or ""
+        if not raw:
+            raw = llm(ws_id, sys_, usr, "strategy") or ""
         m = re.search(r"\{.*\}", raw, re.S)
         d = json.loads(m.group(0)) if m else {}
     except Exception:
@@ -416,6 +440,10 @@ def run(ctx, key, goal, target, llm=None):
     mem = _memory_block(ws_id, key, target or goal)             # the owner's taught rules + recall of past runs
     if mem:
         persona += "\n\n" + mem
+    bp = _blueprint(ws_id, key, full_goal)                       # saver brain: a STRONG model plans, the normal model executes
+    if bp:
+        persona += "\n\n=== SENIOR EXPERT'S PLAN (a top model made this — follow it) ===\n" + bp
+        getattr(ctx, "log", lambda *a, **k: None)("🧠 Strong model-e blueprint toiri holo")
     try:
         res = agentcore.run(ctx, full_goal, folder, mode=mode, persona=persona)
     except Exception as ex:
