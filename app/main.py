@@ -32,7 +32,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth", "/api/guideline", "/api/siteguard")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth", "/api/guideline", "/api/siteguard", "/api/pcdoctor")
 
 
 def hash_tok(t):
@@ -1114,6 +1114,25 @@ async def siteguard_add(req: Request):
 def siteguard_del(name: str):
     from . import siteguard
     siteguard.remove_site(name)
+    return {"ok": True}
+
+
+@app.get("/api/pcdoctor")
+def pcdoctor_get():
+    from . import pcdoctor
+    test = None
+    try:
+        f = db.DATA / "pcdoctor_selftest.json"
+        test = json.loads(f.read_text()) if f.is_file() else None
+    except Exception:
+        pass
+    return {"history": pcdoctor.history()[-30:], "watch": pcdoctor.health_watch_on(), "selftest": test, "platform": pcdoctor.plat()}
+
+
+@app.post("/api/pcdoctor/watch")
+async def pcdoctor_watch(req: Request):
+    d = await req.json()
+    db.set_setting("pc_watch", "on" if d.get("on") else "off")
     return {"ok": True}
 
 

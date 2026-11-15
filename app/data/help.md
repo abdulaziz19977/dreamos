@@ -158,6 +158,9 @@ Draft ami likhi; pathano ba publish tumi koro.
 - `pc fix <naam>` — ekta fix chalay, protibar tomar permission niye: `clean_temp`, `flush_dns`, `network_reset`, `restart_audio`, `restart_spooler`, `restart_explorer`, `sfc`, `dism`, `check_disk`, `drivers`, `windows_update`, `defender_update`, `defender_quick`, `defender_full`, `defender_offline`, `defender_remove`, `defender_on`, `firewall_on`, `show_top`
 - Admin kaj (sfc, network reset, driver, virus remove …) Windows-er nijer **Yes (UAC)** chaibe — oita tumi chapbe; DreamOS UAC bypass kore na, Defender / firewall kokhono bondho kore na, registry ar tomar file chhoy na
 - Normal bhasha-o hoy: "computer slow hoye geche", "awaz ashe na", "virus ache kina dekho", "driver problem", "internet cholche na" → agent nije check → karon → fix → abar check kore bole
+- `pc doctor test` — ei computer-e kon check kaj korchhe dekhe (kichu bodlay na); report `data/pcdoctor_selftest.json`
+- `pc health` — Health score (0-100) ar trend. Proti 6 ghontay DreamOS nijei check kore (`pc watch on/off`); notun boro shomossa, score hothat kome gele ba kono program nijei startup-e boshle phone / Telegram-e alert
+- Boro fix-er age (network reset, sfc, DISM, driver, virus remove) DreamOS Windows **restore point** banay, driver update-er age purono driver backup rakhe. Gondogol hole `pc undo` → System Restore khule, "DreamOS before …" point bachhai koro. System Restore bondho thakle `pc fix restore_on`
 - `install: vlc`, `chrome install kore dao`, `zoom install koro` — winget / Microsoft Store (official) theke install; onek mil thakle kon ta jiggesh kore; na pele official website-er download page browser-e khule dey (download tumi chapo). `software update koro` — shob app update. Linux-e Flathub (flatpak)
 
 ## 8. Business management

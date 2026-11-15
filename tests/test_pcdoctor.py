@@ -86,7 +86,8 @@ def test_fix_asks_first_and_uses_uac_for_admin(monkeypatch):
     assert P.fix(Ctx(allow=False), "sfc") == "DENIED" and not calls
     c = Ctx()
     out = P.fix(c, "sfc")
-    assert out.startswith("✅") and calls == [("uac", "sfc /scannow")]
+    assert out.startswith("✅") and len(calls) == 1 and calls[0][0] == "uac" and calls[0][1].endswith("sfc /scannow")
+    assert "Checkpoint-Computer" in calls[0][1]                                 # restore point first
     assert c.asked[0][0] == "pc.fix" and "UAC" in c.asked[0][2]
     calls.clear()
     P.fix(Ctx(), "flush_dns")
@@ -171,3 +172,85 @@ def test_short_command_after_greeting_is_not_a_mood_reply():
     assert persona.followup(7, "pc check") is None
     persona.STATE[7] = {"ts": time.time()}
     assert persona.followup(7, "bhalo achi") is not None
+
+
+@pytest.fixture
+def mem_db(monkeypatch, tmp_path):
+    from app import db
+    store = {}
+    monkeypatch.setattr(db, "get_setting", lambda k, d=None: store.get(k, d))
+    monkeypatch.setattr(db, "set_setting", lambda k, v: store.__setitem__(k, v))
+    monkeypatch.setattr(db, "DATA", tmp_path)
+    return store
+
+
+def test_score_and_record_skip_empty(mem_db):
+    assert P.score([]) == 100 and P.score([("critical", "x", ""), ("high", "y", "")]) == 55
+    assert P.record({"system": {"info": None}, "disk": None}) is None          # nothing read → no fake 100
+    pt = P.record({"disk": [{"DeviceID": "C:", "free_gb": 3.0, "size_gb": 237.0}]})
+    assert pt["score"] == 85 and P.history()[-1]["score"] == 85
+
+
+def test_watch_alerts_only_on_new(mem_db, monkeypatch):
+    sent = []
+    base = {"system": {"info": {"ram_free_gb": 6, "cpu": 10, "uptime_h": 5}}, "startup": [{"Name": "OneDrive"}]}
+    monkeypatch.setattr(P, "check", lambda a="all": dict(base))
+    P.watch(lambda t, b: sent.append((t, b)))
+    assert not sent                                                              # first scan: healthy, startup list remembered
+    base["defender"] = {"RealTimeProtectionEnabled": False, "AntivirusEnabled": True}
+    base["startup"] = [{"Name": "OneDrive"}, {"Name": "WeirdMiner"}]
+    P.watch(lambda t, b: sent.append((t, b)))
+    assert len(sent) == 1 and "Defender" in sent[0][1] and "WeirdMiner" in sent[0][1] and "Health" in sent[0][0]
+    P.watch(lambda t, b: sent.append((t, b)))
+    assert len(sent) == 1                                                        # same problem again → no repeat alert
+
+
+def test_tick_interval_and_off(mem_db, monkeypatch):
+    ran = []
+    monkeypatch.setattr(P, "watch", lambda n=None: ran.append(1))
+    assert P.tick(None, now=100_000) is True
+    import time as _t
+    for _ in range(50):
+        if ran:
+            break
+        _t.sleep(0.02)
+    assert P.tick(None, now=100_000 + 3600) is False                            # within 6 h
+    mem_db["pc_watch"] = "off"
+    assert P.tick(None, now=100_000 + 7 * 3600) is False
+
+
+def test_restore_point_before_risky_admin_fix(monkeypatch):
+    sent = []
+    monkeypatch.setattr(P, "WIN", True)
+    monkeypatch.setattr(P, "elevated_ps", lambda s, t=1800: sent.append(s) or (0, "RP_OK: 2026-11-15 20:40\nDRV_BACKUP: C:\\Users\\n\\DreamOS-driver-backup\\x\nok"))
+    out = P.fix(Ctx(), "drivers")
+    assert "Checkpoint-Computer" in sent[0] and "Export-WindowsDriver" in sent[0] and sent[0].rstrip().endswith("Status")
+    assert "pc undo" in out and "driver-er backup" in out
+    sent.clear()
+    monkeypatch.setattr(P, "elevated_ps", lambda s, t=1800: sent.append(s) or (0, "RP_NONE\nok"))
+    assert "restore_on" in P.fix(Ctx(), "sfc")
+    sent.clear()
+    P.fix(Ctx(), "restart_audio")
+    assert "Checkpoint-Computer" not in sent[0]                                  # small fixes don't wait for a restore point
+
+
+def test_selftest_reports_each_check(mem_db, monkeypatch):
+    monkeypatch.setattr(P, "WIN", True)
+    monkeypatch.setattr(P, "ps", lambda c, t=120: (1, "Get-MpComputerStatus : not recognized") if "MpComputer" in c else (0, "5"))
+    monkeypatch.setattr(P, "_run", lambda a, timeout=120, shell=False: (0, "v1.9"))
+    monkeypatch.setattr(P, "check", lambda a="all": {"disk": [{"DeviceID": "C:", "free_gb": 100, "size_gb": 200}]})
+    out = P.selftest()
+    assert out.startswith("⚠️") and "Windows Defender" in out.split("[[details]]")[0] and "Health 100/100" in out
+    assert (mem_db and (P.history()[-1]["score"] == 100))
+    import json as _j
+    from app import db
+    assert len(_j.loads((db.DATA / "pcdoctor_selftest.json").read_text())["rows"]) == len(P.WIN_PROBES) + 1
+
+
+def test_new_commands(mem_db):
+    assert P.detect("pc doctor test") == ("pc_selftest",)
+    assert P.detect("pc health") == ("pc_health",)
+    assert P.detect("pc watch off") == ("pc_watch", False)
+    assert P.detect("pc undo") == ("pc_undo",)
+    assert "nai" in P.dispatch(Ctx(), ("pc_health",)) or "Ekhono" in P.dispatch(Ctx(), ("pc_health",))
+    assert "bondho" in P.dispatch(Ctx(), ("pc_watch", False)) and mem_db["pc_watch"] == "off"

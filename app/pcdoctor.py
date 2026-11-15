@@ -236,7 +236,7 @@ FIXES = {
                    "linux": "rm -rf ~/.cache/thumbnails/* /tmp/$USER-* 2>/dev/null; du -sh ~/.cache 2>/dev/null"},
     "flush_dns": {"what": "DNS cache muche (website khule na kintu internet ache)", "admin": False, "win": "ipconfig /flushdns",
                   "linux": "resolvectl flush-caches 2>/dev/null || echo 'systemd-resolved nai'"},
-    "network_reset": {"what": "Network setting reset (Winsock + IP) — restart lagbe", "admin": True,
+    "network_reset": {"rp": True, "what": "Network setting reset (Winsock + IP) — restart lagbe", "admin": True,
                       "win": "netsh winsock reset; netsh int ip reset; ipconfig /release; ipconfig /renew; ipconfig /flushdns; 'Restart korle network thik hobe'",
                       "linux": "nmcli networking off && sleep 2 && nmcli networking on"},
     "restart_audio": {"what": "Sound service abar chalu (awaz ashe na)", "admin": True,
@@ -248,11 +248,11 @@ FIXES = {
     "restart_explorer": {"what": "Taskbar / Start menu atke gele Explorer abar chalu", "admin": False,
                          "win": "Stop-Process -Name explorer -Force; Start-Sleep 2; if(-not (Get-Process explorer -EA SilentlyContinue)){Start-Process explorer}; 'explorer restarted'",
                          "linux": None},
-    "sfc": {"what": "Windows-er nosto system file thik kore (sfc /scannow, 10-20 min)", "admin": True, "win": "sfc /scannow", "linux": None},
-    "dism": {"what": "Windows image repair (DISM RestoreHealth, 15-30 min, internet lage)", "admin": True,
+    "sfc": {"rp": True, "what": "Windows-er nosto system file thik kore (sfc /scannow, 10-20 min)", "admin": True, "win": "sfc /scannow", "linux": None},
+    "dism": {"rp": True, "what": "Windows image repair (DISM RestoreHealth, 15-30 min, internet lage)", "admin": True,
              "win": "DISM /Online /Cleanup-Image /RestoreHealth", "linux": None},
     "check_disk": {"what": "Disk-e error khoje (chkdsk online scan, data muche na)", "admin": True, "win": "chkdsk C: /scan", "linux": None},
-    "drivers": {"what": "Hardware abar scan kore driver lagay + Windows Update-er driver page khole", "admin": True,
+    "drivers": {"rp": True, "what": "Hardware abar scan kore driver lagay + Windows Update-er driver page khole", "admin": True,
                 "win": "pnputil /scan-devices; Start-Process 'ms-settings:windowsupdate-optionalupdates'; Get-PnpDevice -PresentOnly | Where-Object { $_.Status -ne 'OK' -and $_.Status -ne 'Unknown' } | Select-Object FriendlyName,Status",
                 "linux": None},
     "windows_update": {"what": "Windows Update check shuru (security + driver update)", "admin": False,
@@ -266,12 +266,14 @@ FIXES = {
                       "linux": None},
     "defender_offline": {"what": "Defender Offline scan (restart kore boot-er age scan — lukano virus-er jonno)", "admin": True,
                          "win": "Start-MpWDOScan", "linux": None},
-    "defender_remove": {"what": "Pawa virus gulo Defender diye shoray / quarantine kore", "admin": True,
+    "defender_remove": {"rp": True, "what": "Pawa virus gulo Defender diye shoray / quarantine kore", "admin": True,
                         "win": "Remove-MpThreat; Get-MpThreatDetection | Select-Object -First 5 ThreatID,ActionSuccess", "linux": None},
     "defender_on": {"what": "Windows Defender real-time protection abar chalu", "admin": True,
                     "win": "Set-MpPreference -DisableRealtimeMonitoring $false; (Get-MpComputerStatus).RealTimeProtectionEnabled", "linux": None},
     "firewall_on": {"what": "Windows Firewall abar chalu", "admin": True,
                     "win": "Set-NetFirewallProfile -Profile Domain,Public,Private -Enabled True; Get-NetFirewallProfile | Select-Object Name,Enabled", "linux": None},
+    "restore_on": {"what": "System Restore (restore point) chalu kore — jate DreamOS fix-er age undo point rakhte pare", "admin": True,
+                   "win": "Enable-ComputerRestore -Drive ($env:SystemDrive + '\\'); 'System Restore chalu'", "linux": None},
     "show_top": {"what": "Kon program beshi RAM / CPU khacche dekhay (bondho kore na)", "admin": False,
                  "win": "Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 Name,@{n='CPU_s';e={[math]::Round($_.CPU)}},@{n='RAM_MB';e={[math]::Round($_.WorkingSet64/1MB)}} | Format-Table -AutoSize | Out-String",
                  "linux": "ps -eo comm,%cpu,%mem --sort=-%cpu | head -11"},
@@ -288,11 +290,228 @@ def fix(ctx, fix_id):
     if not ctx.need("pc.fix", fix_id, f"Computer thik korar kaj: {f['what']}" + (" — Windows admin 'Yes' chaibe (UAC)" if f["admin"] and WIN else "")):
         return "DENIED"
     if WIN:
-        code, out = elevated_ps(cmd) if f["admin"] else ps(cmd, 3600)
+        code, out = elevated_ps(safety_prefix(fix_id) + cmd) if f["admin"] else ps(cmd, 3600)
     else:
         code, out = _run(["bash", "-c", cmd], 3600)
     ok = code == 0 and not re.search(r"(access is denied|requires elevation|not recognized)", out, re.I)
-    return (f"✅ {f['what']} — hoye geche." if ok else f"⚠️ {f['what']} — puro hoy ni.") + "\n[[details]]\n" + out[-4000:]
+    note = safety_note(out) if (WIN and f.get("rp")) else ""
+    return (f"✅ {f['what']} — hoye geche." if ok else f"⚠️ {f['what']} — puro hoy ni.") + (f"\n{note}" if note else "") + "\n[[details]]\n" + out[-4000:]
+
+
+RP_PS = ("try { Checkpoint-Computer -Description 'DreamOS before FIXID' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningAction SilentlyContinue } "
+         "catch { 'RP_ERR: ' + $_.Exception.Message }\n"
+         "$rp = Get-ComputerRestorePoint -ErrorAction SilentlyContinue | Sort-Object SequenceNumber -Descending | Select-Object -First 1\n"
+         "if ($rp) { $t = [Management.ManagementDateTimeConverter]::ToDateTime($rp.CreationTime); "
+         "if ($t -gt (Get-Date).AddDays(-1)) { 'RP_OK: ' + $t.ToString('yyyy-MM-dd HH:mm') } else { 'RP_NONE' } } else { 'RP_NONE' }\n")
+DRIVER_BACKUP_PS = ("$db = Join-Path $env:USERPROFILE ('DreamOS-driver-backup\\' + (Get-Date -Format 'yyyyMMdd-HHmm')); "
+                    "New-Item -ItemType Directory -Force -Path $db | Out-Null; "
+                    "try { Export-WindowsDriver -Online -Destination $db -ErrorAction Stop | Out-Null; 'DRV_BACKUP: ' + $db } catch { 'DRV_BACKUP_ERR: ' + $_.Exception.Message }\n")
+
+
+def safety_prefix(fix_id):
+    """Before a risky admin fix: a Windows restore point (undo with `pc undo`), and a driver backup before driver changes."""
+    f = FIXES.get(fix_id) or {}
+    pre = RP_PS.replace("FIXID", re.sub(r"[^\w]", "", fix_id)) if f.get("rp") else ""
+    if fix_id == "drivers":
+        pre += DRIVER_BACKUP_PS
+    return pre
+
+
+def safety_note(out):
+    m = re.search(r"RP_OK: ([\d\- :]+)", out or "")
+    lines = [f"↩️ Restore point ache ({m.group(1).strip()}) — kichu gondogol hole `pc undo`." if m else
+             "⚠️ Restore point banano gelo na (System Restore bondho thakte pare) — chalu korte `pc fix restore_on`."]
+    d = re.search(r"DRV_BACKUP: (.+)", out or "")
+    if d:
+        lines.append(f"💾 Purono driver-er backup: {d.group(1).strip()}")
+    return "\n".join(lines)
+
+
+# ====================================================================== health score, history, watch
+WEIGHT = {"critical": 30, "high": 15, "medium": 6, "low": 2}
+MAIN_AREAS = ("system", "disk", "defender", "network")
+
+
+def score(probs):
+    return max(0, 100 - sum(WEIGHT[p[0]] for p in probs))
+
+
+def has_data(r):
+    """A check that could not read anything (PowerShell blocked, etc.) must not count as a healthy 100."""
+    def full(v):
+        if isinstance(v, dict):
+            return any(full(x) for x in v.values())
+        return v not in (None, "", [], {})
+    return any(full(r.get(k)) for k in MAIN_AREAS)
+
+
+def _key(text):
+    return re.sub(r"[\d.,%]+", "#", text)[:70]
+
+
+def history():
+    from . import db
+    try:
+        return json.loads(db.get_setting("pc_health") or "[]")
+    except Exception:
+        return []
+
+
+def record(r, probs=None):
+    """Save one health point (only for full checks that really read the PC)."""
+    from . import db
+    if not has_data(r):
+        return None
+    probs = problems(r) if probs is None else probs
+    pt = {"ts": int(time.time()), "score": score(probs), "keys": [_key(p[1]) for p in probs if p[0] in ("critical", "high")],
+          "top": probs[0][1] if probs else ""}
+    h = (history() + [pt])[-120:]
+    db.set_setting("pc_health", json.dumps(h, ensure_ascii=False))
+    return pt
+
+
+def startup_names(r):
+    st = r.get("startup")
+    rows = st if isinstance(st, list) else ([st] if isinstance(st, dict) else [])
+    return sorted({str(x.get("Name")) for x in rows if x and x.get("Name")})
+
+
+def watch(notify=None):
+    """Background health scan (read-only). Alerts only on what is NEW: a new serious problem, a big score drop, or a program
+    that added itself to startup since the last scan."""
+    from . import db
+    r = check("all")
+    if not has_data(r):
+        return "PC Doctor watch: computer theke kichu pora gelo na"
+    probs = problems(r)
+    prev = (history() or [None])[-1]
+    pt = record(r, probs)
+    alerts = []
+    sev = {_key(t): (s, t) for s, t, _ in probs if s in ("critical", "high")}
+    for k, (s, t) in sev.items():
+        if not prev or k not in prev.get("keys", []):
+            alerts.append(("🔴 " if s == "critical" else "🟠 ") + t)
+    if prev and prev["score"] - pt["score"] >= 15:
+        alerts.append(f"📉 Health {prev['score']} → {pt['score']}")
+    names = startup_names(r)
+    seen = db.get_setting("pc_startup_seen")
+    if names:
+        if seen is not None:
+            new = [n for n in names if n not in json.loads(seen or "[]")]
+            if new:
+                alerts.append("🆕 Notun program nijei startup-e boshechhe: " + ", ".join(new[:5]) + " — chena na hole bolo, check kori")
+        db.set_setting("pc_startup_seen", json.dumps(names))
+    if alerts and notify:
+        notify(f"🩺 PC Doctor: Health {pt['score']}/100", "\n".join(alerts[:6]) + "\nDreamOS-e `pc check` likho.")
+    return f"Health {pt['score']}/100" + ("" if not alerts else " — " + "; ".join(alerts))
+
+
+_watch_busy = [False]
+
+
+def tick(notify, now=None):
+    """Called by the scheduler every 30 s: runs watch() every N hours (default 6) while 'pc watch' is on (default on)."""
+    from . import db
+    import threading
+    if (db.get_setting("pc_watch") or "on") != "on" or _watch_busy[0]:
+        return False
+    try:
+        hours = max(1, int(db.get_setting("pc_watch_hours") or 6))
+    except ValueError:
+        hours = 6
+    t = time.time() if now is None else now
+    if t - float(db.get_setting("pc_watch_last") or 0) < hours * 3600:
+        return False
+    db.set_setting("pc_watch_last", str(int(t)))
+    _watch_busy[0] = True
+
+    def go():
+        try:
+            watch(notify)
+        except Exception:
+            pass
+        finally:
+            _watch_busy[0] = False
+    threading.Thread(target=go, daemon=True).start()
+    return True
+
+
+def health_text():
+    h = history()
+    if not h:
+        return "Ekhono health score nai. `pc check` chalao (proti 6 ghontay DreamOS nijeo dekhe)."
+    last = h[-1]
+    trend = " → ".join(str(p["score"]) for p in h[-8:])
+    when = time.strftime("%d %b %H:%M", time.localtime(last["ts"]))
+    return (f"🩺 Health {last['score']}/100 ({when})" + (f" — {last['top']}" if last.get("top") else "") +
+            f"\n[[details]]\nShesh {min(8, len(h))} bar: {trend}\nPahara: {'chalu' if health_watch_on() else 'bondho'} (`pc watch on/off`)")
+
+
+def health_watch_on():
+    from . import db
+    return (db.get_setting("pc_watch") or "on") == "on"
+
+
+# ====================================================================== self-test (is PC Doctor really working on THIS computer?)
+WIN_PROBES = [
+    ("PowerShell", "$PSVersionTable.PSVersion.ToString()"),
+    ("Windows info", "(Get-CimInstance Win32_OperatingSystem).Caption"),
+    ("Disk", "(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Measure-Object).Count"),
+    ("Disk health", "(Get-PhysicalDisk | Measure-Object).Count"),
+    ("Device / driver list", "(Get-PnpDevice -PresentOnly | Measure-Object).Count"),
+    ("Windows Defender", "(Get-MpComputerStatus).AMServiceEnabled"),
+    ("Firewall", "(Get-NetFirewallProfile | Measure-Object).Count"),
+    ("Network adapter", "(Get-NetAdapter | Measure-Object).Count"),
+    ("Event log", "(Get-WinEvent -LogName System -MaxEvents 1).Id"),
+    ("Sound service", "(Get-Service Audiosrv).Status"),
+    ("Printer service", "(Get-Service Spooler).Status"),
+    ("Startup list", "(Get-CimInstance Win32_StartupCommand | Measure-Object).Count"),
+]
+LINUX_PROBES = [("Disk", "df -h / | tail -1"), ("Memory", "free -m | head -2 | tail -1"), ("Event log", "journalctl -n 1 --no-pager 2>&1 | tail -1"),
+                ("Services", "systemctl --version 2>&1 | head -1"), ("Flatpak (software)", "flatpak --version")]
+
+
+def selftest():
+    """Read-only: tries every kind of check on this computer and says which ones work. Changes nothing."""
+    from . import db
+    rows = []
+    for name, cmd in (WIN_PROBES if WIN else LINUX_PROBES):
+        t0 = time.time()
+        code, out = ps(cmd, 60) if WIN else _run(["bash", "-c", cmd], 60)
+        val = (out or "").strip().splitlines()[0][:80] if (out or "").strip() else ""
+        ok = code == 0 and bool(val) and not re.search(r"(not recognized|is not|cannot|error|denied|not found|command not found)", out or "", re.I)
+        rows.append({"check": name, "ok": ok, "value": val, "ms": int((time.time() - t0) * 1000)})
+    if WIN:
+        code, out = _run(["winget", "--version"], 30)
+        rows.append({"check": "winget (software install)", "ok": code == 0, "value": (out or "").strip()[:40], "ms": 0})
+    r = check("all")
+    pt = record(r)
+    good = sum(1 for x in rows if x["ok"])
+    rep = {"ts": int(time.time()), "platform": plat(), "rows": rows, "score": pt["score"] if pt else None}
+    try:
+        (db.DATA / "pcdoctor_selftest.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1))
+    except Exception:
+        pass
+    head = ("✅" if good == len(rows) else "⚠️") + f" PC Doctor test: {good}/{len(rows)} check ei computer-e kaj korchhe" + (
+        f" · Health {pt['score']}/100" if pt else " · health pora gelo na")
+    bad = [x["check"] for x in rows if not x["ok"]]
+    lines = [head] + ([f"Kaj korchhe na: {', '.join(bad)}"] if bad else []) + ["[[details]]"]
+    lines += [f"{'✅' if x['ok'] else '❌'} {x['check']}: {x['value'] or '—'} ({x['ms']} ms)" for x in rows]
+    lines.append("\nKichu bodlay ni (shudhu porechi). Report: data/pcdoctor_selftest.json")
+    return "\n".join(lines)
+
+
+def undo(ctx):
+    """Open Windows' own System Restore window; the user picks the 'DreamOS before …' point there."""
+    if not WIN:
+        return "System Restore shudhu Windows-e."
+    if not ctx.need("pc.open", "pc", "Windows System Restore window kholbe (tumi restore point bachhai korbe)"):
+        return "DENIED"
+    try:
+        subprocess.Popen(["rstrui.exe"], creationflags=0x08000000)
+    except Exception as ex:
+        return f"System Restore khulte parlam na: {str(ex)[:120]}"
+    return "✅ System Restore khulechi — 'DreamOS before …' naam-er point bachhai kore Next chapo (PC restart hobe, tomar file thakbe)."
 
 
 # ====================================================================== software
@@ -403,6 +622,15 @@ PC_RX = re.compile(r"(computer|pc|laptop|কম্পিউটার|ল্য�
 
 def detect(text):
     t = text.strip()
+    if re.match(r"^\s*(pc|computer)\s*(doctor\s*)?(self\s*-?test|test)\s*$", t, re.I):
+        return ("pc_selftest",)
+    if re.match(r"^\s*(pc|computer)\s*(health|helth|score)\s*$", t, re.I):
+        return ("pc_health",)
+    m = re.match(r"^\s*pc\s*watch\s+(on|off|chalu|bondho)\s*$", t, re.I)
+    if m:
+        return ("pc_watch", m.group(1).lower() in ("on", "chalu"))
+    if re.match(r"^\s*(pc\s*undo|restore\s*point\s*(e|a)?\s*ferot\s*(jao|nao)?|system\s*restore\s*(kholo|koro)?)\s*$", t, re.I):
+        return ("pc_undo",)
     if re.match(r"^\s*(pc|computer|kompiuter|কম্পিউটার)\s*(check|doctor|scan|dekho|চেক)\s*(\w+)?\s*$", t, re.I):
         m = re.match(r".*(check|doctor|scan|dekho|চেক)\s*(\w+)?\s*$", t, re.I)
         return ("pc_check", (m.group(2) or "all").lower())
@@ -420,7 +648,21 @@ def detect(text):
 def dispatch(ctx, intent):
     k = intent[0]
     if k == "pc_check":
-        return render(check(intent[1]))
+        r = check(intent[1])
+        pt = record(r) if intent[1] == "all" else None
+        out = render(r)
+        return out.replace("\n", f" · Health {pt['score']}/100\n", 1) if pt else out
+    if k == "pc_selftest":
+        return selftest()
+    if k == "pc_health":
+        return health_text()
+    if k == "pc_watch":
+        from . import db
+        db.set_setting("pc_watch", "on" if intent[1] else "off")
+        return ("✅ PC pahara chalu — proti 6 ghontay nijei check korbe, notun shomossa / notun startup program pele phone-e janabe."
+                if intent[1] else "⏹ PC pahara bondho.")
+    if k == "pc_undo":
+        return undo(ctx)
     if k == "pc_fix":
         return fix(ctx, intent[1])
     if k == "pc_install":

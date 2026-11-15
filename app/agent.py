@@ -1168,6 +1168,11 @@ def scheduler_loop():
             except Exception:
                 pass
             try:
+                from . import pcdoctor
+                pcdoctor.tick(notify)                       # read-only health scan every 6 h; alerts only on something new
+            except Exception:
+                pass
+            try:
                 from . import tasks as tk, persona
                 for r in tk.due_reminders(15):
                     hhmm = tk._fmt_time(r["due_time"])
