@@ -93,7 +93,7 @@ def test_run_passes_persona_and_folder(monkeypatch, tmp_path):
     monkeypatch.setattr(agentcore, "run", fake_run)
     monkeypatch.setattr(S, "_find_folder", lambda *a: str(tmp_path))
     S.run(Ctx(), "code", "build a thing", "")
-    assert seen["persona"] == S.AGENTS["code"]["prompt"] and seen["mode"] == "code" and seen["folder"] == str(tmp_path)
+    assert seen["persona"].startswith(S.AGENTS["code"]["prompt"]) and seen["mode"] == "code" and seen["folder"] == str(tmp_path)
     assert seen["goal"].startswith("[Coding Agent]")
 
 
@@ -170,3 +170,40 @@ def test_pipeline_stops_on_denied(monkeypatch):
 def test_pipeline_needs_ai(monkeypatch):
     monkeypatch.setattr(agentcore, "native_ready", lambda *a: False)
     assert "AI model" in S.pipeline(Ctx(), [], "x", "")
+
+
+def test_every_agent_has_a_knowledge_pack():
+    for k in S.ORDER:
+        pack = S.knowledge(k)
+        assert len(pack) > 500, k                       # a real pack, not a stub
+        assert "checklist" in pack.lower() or "playbook" in pack.lower()
+    assert S.knowledge("nope") == "" and S.knowledge("../etc/passwd") == ""   # slug is sanitized
+
+
+def test_knowledge_packs_keep_the_rails():
+    assert "WHITE-HAT" in S.knowledge("seo") and "PBN" in S.knowledge("seo")
+    assert "DRAFT ONLY" in S.knowledge("social")
+    sec = S.knowledge("security")
+    assert "own systems only" in sec.lower() and "never produce working exploits" in sec.lower()
+    assert "AA" in S.knowledge("uiux")
+
+
+def test_run_injects_the_checklist(monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.setattr(agentcore, "native_ready", lambda *a: True)
+    monkeypatch.setattr(agentcore, "run", lambda ctx, goal, folder=None, mode="general", persona=None, **k: seen.update(persona=persona) or "ok")
+    monkeypatch.setattr(S, "_find_folder", lambda *a: None)
+    S.run(Ctx(), "seo", "shopnowbd.net", "")
+    assert "EXPERT CHECKLIST" in seen["persona"] and "WHITE-HAT" in seen["persona"]
+
+
+def test_knowledge_tool_available_to_agents(tmp_path):
+    from app import agenttools
+
+    class C:
+        ws_id = 1
+        def need(self, *a): return True
+    T = agenttools.registry(agentcore.Job(C(), "x", str(tmp_path)))
+    assert "knowledge" in T
+    assert "OWASP" in T["knowledge"]["fn"]({"topic": "security"})
+    assert "pack nai" in T["knowledge"]["fn"]({"topic": "zzz"})

@@ -285,6 +285,15 @@ def registry(job):
         res = agent.dispatch(job.ctx, intent)
         return str(res)[:10000]
 
+    # ------------------------------------------------------------ expert knowledge packs (any agent can pull a domain checklist)
+    @tool("knowledge", "Get the expert checklist / playbook for a domain to follow it: 'seo', 'marketing', 'social', 'code', 'bugfix', "
+                       "'security', 'uiux'. Use it when a task touches another specialty than your own (e.g. a coder pulling the security or "
+                       "uiux checklist).",
+          _s({"topic": {"type": "string"}}, ["topic"]), show=lambda a: a.get("topic", ""))
+    def _knowledge(a):
+        from . import specialists
+        return specialists.knowledge(str(a.get("topic", ""))) or "ei topic-er knowledge pack nai (seo/marketing/social/code/bugfix/security/uiux)"
+
     # ------------------------------------------------------------ UI/UX template & resource library
     @tool("ui_templates", "Get the curated UI/UX template & resource library (component libraries, admin/landing/email templates, icons, "
                           "illustrations, inspiration galleries, colour/type tools) to pick references before designing. Optional 'category' "

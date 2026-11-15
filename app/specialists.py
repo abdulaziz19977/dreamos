@@ -13,6 +13,18 @@ Call by name in chat:
 import re
 from pathlib import Path
 
+KNOWLEDGE_DIR = Path(__file__).parent / "data" / "agent_knowledge"
+
+
+def knowledge(key):
+    """The expert playbook / checklist for one agent (seo, marketing, social, code, bugfix, security, uiux). '' if none."""
+    f = KNOWLEDGE_DIR / f"{re.sub(r'[^a-z]', '', (key or '').lower())}.md"
+    try:
+        return f.read_text(encoding="utf-8").strip() if f.is_file() else ""
+    except Exception:
+        return ""
+
+
 # ---- shared rules every specialist inherits (on top of agentcore's own NEVER list) ----
 _COMMON = ("You are a world-class senior specialist. Work like a real expert doing the job end to end, not like a chatbot giving advice: "
            "plan with todo, do each step with your tools, check your own work with a tool before you call it done, and be honest about "
@@ -244,8 +256,12 @@ def run(ctx, key, goal, target, llm=None):
         if folder and mode == "general" and a["needs"] != "site_opt":
             mode = "code"
 
+    persona = a["prompt"]
+    pack = knowledge(key)                                       # the domain checklist is always in front of the agent (reliable), full detail also via the knowledge tool
+    if pack:
+        persona += "\n\n=== EXPERT CHECKLIST — follow it, it is your standard ===\n" + pack
     try:
-        res = agentcore.run(ctx, full_goal, folder, mode=mode, persona=a["prompt"])
+        res = agentcore.run(ctx, full_goal, folder, mode=mode, persona=persona)
     except Exception as ex:
         return f"{a['title']} chalate problem: {str(ex)[:200]}"
     if folder:
