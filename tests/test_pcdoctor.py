@@ -1,6 +1,7 @@
 """PC Doctor: checks find real problems, every fix asks first, admin fixes go through UAC, security is never turned off,
 software comes only from official sources, and computer complaints are not mistaken for website fixes."""
 import pytest
+import re
 from app import pcdoctor as P, agent, followup, agentcore, agenttools
 
 WINGET = """Name                       Id                         Version     Match           Source
@@ -254,3 +255,91 @@ def test_new_commands(mem_db):
     assert P.detect("pc undo") == ("pc_undo",)
     assert "nai" in P.dispatch(Ctx(), ("pc_health",)) or "Ekhono" in P.dispatch(Ctx(), ("pc_health",))
     assert "bondho" in P.dispatch(Ctx(), ("pc_watch", False)) and mem_db["pc_watch"] == "off"
+
+
+def test_deep_security_findings():
+    r = {"hosts": {"count": 2, "entries": ["1.2.3.4 facebook.com", "5.6.7.8 bank.com"]},
+         "proxy": {"enabled": True, "server": "1.2.3.4:8080"},
+         "bad_startup": [{"Name": "x", "Command": "%temp%\\a.vbs"}]}
+    found = P.problems(r)
+    fixes = [f for _, _, f in found]
+    assert found[0][0] == "critical"                       # suspicious startup is critical
+    for f in ("hosts_clean", "proxy_off", "startup_apps"):
+        assert f in fixes, f
+
+
+def test_hardware_findings():
+    r = {"battery": {"wear_pct": 42}, "smart": [{"disk": "SSD", "temp_c": 65, "wear_pct": 85}], "boot": {"boot_sec": 120}}
+    txts = " ".join(t for _, t, _ in P.problems(r))
+    assert "Battery 42%" in txts and "gorom" in txts and "khoye geche" in txts and "boot hote 120" in txts
+
+
+def test_bsod_shows_code():
+    r = {"bsod": [{"TimeCreated": "x", "code": "0xDEADBEEF"}, {"TimeCreated": "y", "code": "0xDEADBEEF"}]}
+    t = [x for x in P.problems(r) if "blue screen" in x[1]][0]
+    assert "0xDEADBEEF" in t[1] and t[2] == "sfc"
+
+
+def test_new_security_fixes_are_safe_and_reversible():
+    for k in ("startup_apps", "proxy_off", "hosts_clean"):
+        f = P.FIXES[k]
+        assert f["what"]
+    # proxy_off only touches HKCU (no admin), hosts_clean backs up first and keeps localhost
+    assert P.FIXES["proxy_off"]["admin"] is False
+    assert "dreamos-bak" in P.FIXES["hosts_clean"]["win"] and P.FIXES["hosts_clean"].get("rp")
+    # never disables Defender/firewall anywhere (re-checked for the new entries)
+    for k in ("startup_apps", "proxy_off", "hosts_clean"):
+        cmd = (P.FIXES[k].get("win") or "").lower()
+        assert "disablerealtime" not in cmd and "-enabled false" not in cmd
+
+
+@pytest.mark.parametrize("text,want", [
+    ("apps backup", ("pc_apps_backup",)),
+    ("apps restore: my.json", ("pc_apps_restore", "my.json")),
+    ("apps restore ~/x.json", ("pc_apps_restore", "~/x.json")),
+    ("new pc setup", ("pc_new_setup",)),
+    ("notun pc setup", ("pc_new_setup",)),
+    ("pc check hardware", ("pc_check", "hardware")),
+    ("pc check deepsec", ("pc_check", "deepsec")),
+])
+def test_phase3_routing(text, want):
+    assert P.detect(text) == want
+
+
+def test_apps_backup_restore_official_only(monkeypatch, tmp_path):
+    runs = []
+    monkeypatch.setattr(P, "WIN", True)
+    monkeypatch.setattr(P.shutil, "which", lambda n: "winget")
+    monkeypatch.setattr(P, "_apps_dir", lambda: tmp_path)
+
+    def fake(argv, timeout=120, shell=False):
+        runs.append(argv)
+        if argv[1] == "export":
+            (tmp_path / "out.json").write_text('{"Sources":[{"Packages":[{"PackageIdentifier":"A"},{"PackageIdentifier":"B"}]}]}')
+            # winget writes to the -o path
+            import shutil as sh
+            sh.copy(tmp_path / "out.json", argv[3])
+            return 0, "Exported"
+        return 0, "imported"
+    monkeypatch.setattr(P, "_run", fake)
+    out = P.apps_backup(Ctx())
+    assert out.startswith("✅") and "2 ta app" in out and runs[0][:2] == ["winget", "export"]
+    # restore needs the pc.install approval and uses winget import
+    bk = next(tmp_path.glob("dreamos-apps-*.json"))
+    c = Ctx()
+    r = P.apps_restore(c, str(bk))
+    assert r.startswith("✅") and runs[-1][:2] == ["winget", "import"] and c.asked[0][0] == "pc.install"
+    assert P.apps_restore(Ctx(allow=False), str(bk)) == "DENIED"
+    assert "pelam na" in P.apps_restore(Ctx(), str(tmp_path / "nope.json"))
+
+
+def test_new_pc_setup_batch_asks_once(monkeypatch):
+    monkeypatch.setattr(P, "WIN", True)
+    monkeypatch.setattr(P.shutil, "which", lambda n: "winget")
+    installs = []
+    monkeypatch.setattr(P, "_run", lambda a, timeout=120, shell=False: installs.append(a[3]) or (0, "Successfully installed"))
+    c = Ctx()
+    out = P.new_pc_setup(c)
+    assert out.startswith("✅") and len(installs) == len(P.ESSENTIALS) and c.asked.count(c.asked[0]) == 1
+    assert all(re.fullmatch(r"[\w.+\-]+", pid) for _, pid in P.ESSENTIALS)   # real-looking winget ids
+    assert P.new_pc_setup(Ctx(allow=False)) == "DENIED"

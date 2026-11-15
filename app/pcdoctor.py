@@ -103,13 +103,32 @@ def _check_win(area):
     if area in ("all", "errors", "crash"):
         r["errors"] = ps_json("Get-WinEvent -FilterHashtable @{LogName='System','Application'; Level=1,2; StartTime=(Get-Date).AddDays(-2)} -MaxEvents 200 -ErrorAction SilentlyContinue | "
                               "Group-Object ProviderName | Sort-Object Count -Descending | Select-Object -First 6 @{n='source';e={$_.Name}},Count,@{n='last';e={$_.Group[0].Message.Substring(0,[Math]::Min(160,$_.Group[0].Message.Length))}}")
-        r["bsod"] = ps_json("Get-WinEvent -FilterHashtable @{LogName='System'; Id=1001; StartTime=(Get-Date).AddDays(-14)} -MaxEvents 5 -ErrorAction SilentlyContinue | Select-Object TimeCreated")
+        r["bsod"] = ps_json("Get-WinEvent -FilterHashtable @{LogName='System'; Id=1001; StartTime=(Get-Date).AddDays(-14)} -MaxEvents 5 -ErrorAction SilentlyContinue | "
+                            "Select-Object TimeCreated,@{n='code';e={if($_.Message -match '0x[0-9A-Fa-f]{8}'){$matches[0]}else{''}}}")
     if area in ("all", "sound", "audio"):
         r["sound"] = ps_json("Get-Service Audiosrv,AudioEndpointBuilder | Select-Object Name,@{n='Status';e={[string]$_.Status}}")
     if area in ("all", "printer", "print"):
         r["printer"] = ps_json("[pscustomobject]@{spooler=(Get-Service Spooler).Status.ToString(); printers=(Get-Printer -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name) -join ', '}")
     if area in ("all", "startup"):
-        r["startup"] = ps_json("Get-CimInstance Win32_StartupCommand | Select-Object -First 25 Name")
+        r["startup"] = ps_json("Get-CimInstance Win32_StartupCommand | Select-Object -First 25 Name,Command,Location")
+    if area in ("all", "hardware", "battery", "boot"):
+        r["battery"] = ps_json("$s=Get-CimInstance -Namespace root/wmi -ClassName BatteryStaticData -ErrorAction SilentlyContinue; "
+                               "$f=Get-CimInstance -Namespace root/wmi -ClassName BatteryFullChargedCapacity -ErrorAction SilentlyContinue; "
+                               "if($s -and $f){[pscustomobject]@{design=$s.DesignedCapacity; full=$f.FullChargedCapacity; "
+                               "wear_pct=[math]::Round((1-($f.FullChargedCapacity/$s.DesignedCapacity))*100)}}else{$null}")
+        r["ram"] = ps_json("Get-CimInstance Win32_PhysicalMemory | Select-Object @{n='gb';e={[math]::Round($_.Capacity/1GB)}},Speed,Manufacturer")
+        r["boot"] = ps_json("try{$e=Get-WinEvent -LogName 'Microsoft-Windows-Diagnostics-Performance/Operational' -FilterXPath '*[System[(EventID=100)]]' "
+                            "-MaxEvents 1 -ErrorAction Stop; [pscustomobject]@{boot_sec=[math]::Round(([int64]$e.Properties[0].Value)/1000)}}catch{$null}")
+        r["smart"] = ps_json("Get-PhysicalDisk | ForEach-Object { $c=$_ | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue; "
+                            "[pscustomobject]@{disk=$_.FriendlyName; temp_c=$c.Temperature; wear_pct=$c.Wear; read_err=$c.ReadErrorsTotal} }")
+    if area in ("all", "deepsec", "hijack"):
+        r["hosts"] = ps_json("$h=Get-Content $env:SystemRoot\\System32\\drivers\\etc\\hosts -ErrorAction SilentlyContinue | "
+                            "Where-Object { $_ -match '^\\s*[^#\\s]' -and $_ -notmatch '^\\s*(127\\.0\\.0\\.1|::1)\\s+(localhost|)\\s*$' }; "
+                            "[pscustomobject]@{entries=@($h); count=@($h).Count}")
+        r["proxy"] = ps_json("$p=Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' -ErrorAction SilentlyContinue; "
+                            "[pscustomobject]@{enabled=[bool]$p.ProxyEnable; server=[string]$p.ProxyServer}")
+        r["bad_startup"] = ps_json("Get-CimInstance Win32_StartupCommand | Where-Object { $_.Command -match '(?i)\\\\Temp\\\\|\\\\AppData\\\\Local\\\\Temp|%temp%|\\.vbs|\\.bat|\\.ps1|powershell.*-enc|mshta' } "
+                                 "| Select-Object Name,Command")
     return r
 
 
@@ -132,6 +151,11 @@ def _check_linux(area):
         r["security"] = {"clamav": bool(shutil.which("clamscan")), "ufw": _run(["bash", "-c", "ufw status 2>/dev/null | head -1"])[1].strip()}
     if area in ("all", "sound", "audio"):
         r["sound"] = _run(["bash", "-c", "pactl info 2>/dev/null | head -3 || echo 'pactl nai'"])[1].strip()
+    if area in ("all", "hardware", "battery", "boot"):
+        r["hardware"] = _run(["bash", "-c", "cat /sys/class/power_supply/BAT*/capacity 2>/dev/null; sensors 2>/dev/null | grep -iE 'temp|core' | head -4; "
+                              "systemd-analyze 2>/dev/null | head -1"])[1].strip()[:800]
+    if area in ("all", "deepsec", "hijack"):
+        r["hosts_raw"] = _run(["bash", "-c", "grep -vE '^\\s*(#|127\\.0\\.0\\.1|::1|$)' /etc/hosts 2>/dev/null | head -20"])[1].strip()[:800]
     return r
 
 
@@ -204,7 +228,33 @@ def problems(r):
             out.append(("high", "Internet ache kintu website-er naam khuje pacche na (DNS)", "flush_dns"))
     bs = r.get("bsod")
     if bs:
-        out.append(("high", f"Shesh 14 din-e {len(bs) if isinstance(bs, list) else 1} bar blue screen (crash)", "sfc"))
+        rows = bs if isinstance(bs, list) else [bs]
+        codes = sorted({x.get("code") for x in rows if isinstance(x, dict) and x.get("code")})
+        out.append(("high", f"Shesh 14 din-e {len(rows)} bar blue screen (crash)" + (f" — code: {', '.join(codes)}" if codes else ""), "sfc"))
+    # hardware / boot
+    bat = r.get("battery")
+    if isinstance(bat, dict) and (bat.get("wear_pct") or 0) >= 30:
+        out.append(("medium", f"Battery {bat['wear_pct']}% khoye geche (design-er cheye kom charge dhore) — notun battery lagte pare", ""))
+    sm = r.get("smart")
+    for d in (sm if isinstance(sm, list) else [sm] if isinstance(sm, dict) else []):
+        if d and d.get("temp_c") and d["temp_c"] >= 60:
+            out.append(("medium", f"Disk '{d.get('disk')}' gorom ({d['temp_c']}°C)", ""))
+        if d and d.get("wear_pct") is not None and d["wear_pct"] >= 80:
+            out.append(("high", f"SSD '{d.get('disk')}' {d['wear_pct']}% khoye geche — data backup nao", "check_disk"))
+    bt = r.get("boot")
+    if isinstance(bt, dict) and (bt.get("boot_sec") or 0) >= 90:
+        out.append(("low", f"PC boot hote {bt['boot_sec']} sec lage — startup app komao", "startup_apps"))
+    # deep security / hijack
+    ho = r.get("hosts")
+    if isinstance(ho, dict) and (ho.get("count") or 0) > 0:
+        out.append(("high", f"hosts file-e {ho['count']} ta bairer line (website redirect / hijack hote pare) — dekho", "hosts_clean"))
+    px = r.get("proxy")
+    if isinstance(px, dict) and px.get("enabled") and px.get("server"):
+        out.append(("high", f"Proxy set kora ache ({px['server']}) — tumi na korle malware hote pare", "proxy_off"))
+    bst = r.get("bad_startup")
+    for b in (bst if isinstance(bst, list) else [bst] if isinstance(bst, dict) else []):
+        if b:
+            out.append(("critical", f"Sondehojonok startup program: {b.get('Name')} ({str(b.get('Command'))[:70]}) — virus hote pare", "startup_apps"))
     snd = r.get("sound")
     for x in (snd if isinstance(snd, list) else []):
         if str(x.get("Status")) not in ("4", "Running"):
@@ -277,6 +327,15 @@ FIXES = {
     "show_top": {"what": "Kon program beshi RAM / CPU khacche dekhay (bondho kore na)", "admin": False,
                  "win": "Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 Name,@{n='CPU_s';e={[math]::Round($_.CPU)}},@{n='RAM_MB';e={[math]::Round($_.WorkingSet64/1MB)}} | Format-Table -AutoSize | Out-String",
                  "linux": "ps -eo comm,%cpu,%mem --sort=-%cpu | head -11"},
+    "startup_apps": {"what": "Startup app-er list dekhay + Settings → Startup page khole (tumi toggle kore bondho/chalu koro — reversible)", "admin": False,
+                     "win": "Get-CimInstance Win32_StartupCommand | Select-Object Name,Command | Format-Table -AutoSize | Out-String; Start-Process 'ms-settings:startupapps'; 'Startup app settings khulechi'",
+                     "linux": "ls ~/.config/autostart/ 2>/dev/null; gnome-session-properties 2>/dev/null &"},
+    "proxy_off": {"what": "Lukano/hijack proxy bondho kore (tumi proxy use na korle) — reversible", "admin": False,
+                  "win": "Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' ProxyEnable 0; 'Proxy bondho korechi'", "linux": None},
+    "hosts_clean": {"rp": True, "what": "hosts file-er backup niye bairer (hijack) line gulo muche (localhost thake)", "admin": True,
+                    "win": "$h=\"$env:SystemRoot\\System32\\drivers\\etc\\hosts\"; Copy-Item $h \"$h.dreamos-bak\" -Force; "
+                           "(Get-Content $h) | Where-Object { $_ -match '^\\s*#' -or $_ -match '^\\s*(127\\.0\\.0\\.1|::1)\\b' -or $_ -notmatch '\\S' } | Set-Content $h; "
+                           "'hosts clean (backup: hosts.dreamos-bak)'", "linux": None},
 }
 
 
@@ -613,6 +672,64 @@ def upgrade_all(ctx):
     return ("✅ Software update hoye geche." if code == 0 else "⚠️ Kichu update hoy ni.") + "\n[[details]]\n" + out[-3000:]
 
 
+# ---- app backup / restore (move your software list to a new PC) + new-PC essentials ----
+ESSENTIALS = [  # sensible defaults, all free, official winget ids
+    ("Google Chrome", "Google.Chrome"), ("7-Zip", "7zip.7zip"), ("VLC", "VideoLAN.VLC"), ("Adobe Acrobat Reader", "Adobe.Acrobat.Reader.64-bit"),
+    ("Notepad++", "Notepad++.Notepad++"), ("VS Code", "Microsoft.VisualStudioCode"), ("PowerToys", "Microsoft.PowerToys"),
+    ("WhatsApp", "9NKSQGP7F2NH"), ("Zoom", "Zoom.Zoom"), ("AnyDesk", "AnyDeskSoftwareGmbH.AnyDesk"),
+]
+
+
+def _apps_dir():
+    base = Path.home() / ("Documents" if (Path.home() / "Documents").is_dir() else "")
+    return base if base.is_dir() else Path.home()
+
+
+def apps_backup(ctx):
+    """Save the installed-app list to a file, to reinstall on a new PC. Read-only (no permission needed)."""
+    if not (WIN and shutil.which("winget")):
+        return "App backup ekhon shudhu Windows-e (winget diye)."
+    f = _apps_dir() / f"dreamos-apps-{time.strftime('%Y%m%d')}.json"
+    code, out = _run(["winget", "export", "-o", str(f), "--accept-source-agreements"], 300)
+    if code != 0 and not f.is_file():
+        return "⚠️ App list backup hoy ni.\n[[details]]\n" + out[-2000:]
+    try:
+        n = len(json.loads(f.read_text()).get("Sources", [{}])[0].get("Packages", []))
+    except Exception:
+        n = "?"
+    return f"✅ {n} ta app-er list save korechi: {f}\nNotun PC-te niye `apps restore {f.name}` dile shob abar install hobe."
+
+
+def apps_restore(ctx, path):
+    p = Path(path).expanduser()
+    if not p.is_file():
+        for c in (_apps_dir() / path, Path.home() / path):
+            if c.is_file():
+                p = c
+                break
+    if not p.is_file():
+        return f"'{path}' file ta pelam na. Age `apps backup` diye list banao, ba thik path dao."
+    if not ctx.need("pc.install", "apps-restore", f"Backup list ({p.name}) theke shob app install korbe (official winget source)"):
+        return "DENIED"
+    code, out = _run(["winget", "import", "-i", str(p), "--accept-package-agreements", "--accept-source-agreements", "--ignore-unavailable", "--disable-interactivity"], 3600)
+    return ("✅ Backup theke app install hoye geche." if code == 0 else "⚠️ Kichu app install hoy ni (baki gula hoyeche).") + "\n[[details]]\n" + out[-3000:]
+
+
+def new_pc_setup(ctx):
+    """Install a default set of essential free apps on a fresh PC (one approval covers the batch)."""
+    if not (WIN and shutil.which("winget")):
+        return "New-PC setup ekhon shudhu Windows-e (winget diye). Linux-e Flathub theke ekta ekta kore install koro."
+    names = ", ".join(n for n, _ in ESSENTIALS)
+    if not ctx.need("pc.install", "new-pc-setup", f"Notun PC-r jonno {len(ESSENTIALS)} ta joruri free app install korbe: {names}"):
+        return "DENIED"
+    done, fail = [], []
+    for name, pid in ESSENTIALS:
+        code, out = _run(["winget", "install", "--id", pid, "--exact", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"], 900)
+        (done if (code == 0 or re.search(r"Successfully installed|already installed", out, re.I)) else fail).append(name)
+    return (f"✅ Notun PC setup: {len(done)}/{len(ESSENTIALS)} app install hoyeche." +
+            (f"\nHoyeche: {', '.join(done)}" if done else "") + (f"\n⚠️ Hoy ni: {', '.join(fail)}" if fail else ""))
+
+
 # ====================================================================== commands
 PC_RX = re.compile(r"(computer|pc|laptop|কম্পিউটার|ল্যাপটপ|windows).{0,40}(slow|hang|virus|গরম|স্লো|হ্যাং|restart|crash|blue screen)|"
                    r"\b(virus|malware|ভাইরাস|driver|ড্রাইভার|bsod|blue screen|defender|antivirus)\b|"
@@ -642,6 +759,13 @@ def detect(text):
         return ("pc_install", m.group(1).strip())
     if re.match(r"^\s*(software|app)s?\s+(update|upgrade)\s*(koro|kore dao)?\s*$", t, re.I):
         return ("pc_upgrade",)
+    if re.match(r"^\s*(apps?|software)\s+(backup|export|list save)\s*$", t, re.I):
+        return ("pc_apps_backup",)
+    m = re.match(r"^\s*(?:apps?|software)\s+(?:restore|import)\s*[:\-]?\s*(\S.+)$", t, re.I)
+    if m:
+        return ("pc_apps_restore", m.group(1).strip())
+    if re.match(r"^\s*(new\s*pc\s*setup|notun\s*pc\s*setup|essential\s*apps?(\s*install)?)\s*$", t, re.I):
+        return ("pc_new_setup",)
     return None
 
 
@@ -676,4 +800,10 @@ def dispatch(ctx, intent):
         return r
     if k == "pc_upgrade":
         return upgrade_all(ctx)
+    if k == "pc_apps_backup":
+        return apps_backup(ctx)
+    if k == "pc_apps_restore":
+        return apps_restore(ctx, intent[1])
+    if k == "pc_new_setup":
+        return new_pc_setup(ctx)
     return ""
