@@ -343,3 +343,61 @@ def test_new_pc_setup_batch_asks_once(monkeypatch):
     assert out.startswith("✅") and len(installs) == len(P.ESSENTIALS) and c.asked.count(c.asked[0]) == 1
     assert all(re.fullmatch(r"[\w.+\-]+", pid) for _, pid in P.ESSENTIALS)   # real-looking winget ids
     assert P.new_pc_setup(Ctx(allow=False)) == "DENIED"
+
+
+def test_speedtest_reports_and_handles_failure(monkeypatch):
+    import io
+    class Resp:
+        def __init__(self, total): self.rem = total
+        def read(self, n):
+            if self.rem <= 0: return b""
+            c = min(n, self.rem); self.rem -= c; return b"x" * c
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    monkeypatch.setattr(P, "_tcp_ok", lambda: True)
+    import socket
+    monkeypatch.setattr(socket, "create_connection", lambda *a, **k: type("S", (), {"close": lambda s: None})())
+    import urllib.request
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: Resp(2_000_000))
+    out = P.speedtest(2_000_000)
+    assert "Mbps" in out and "latency" in out
+    # failure path stays honest
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: (_ for _ in ()).throw(OSError("no net")))
+    assert "hoy ni" in P.speedtest(1000)
+
+
+def test_crash_detail_needs_windows():
+    assert "Windows" in P.crash_detail()
+
+
+def test_crash_detail_uses_debugger_when_present(monkeypatch):
+    monkeypatch.setattr(P, "WIN", True)
+    monkeypatch.setattr(P, "ps_json", lambda *a, **k: [{"FullName": "C:\\Windows\\Minidump\\a.dmp", "when": "2026-11-15 10:00"}])
+    monkeypatch.setattr(P, "check", lambda area="all": {"bsod": [{"code": "0xA"}]})
+    monkeypatch.setattr(P, "_debugger", lambda: "cdb.exe")
+    monkeypatch.setattr(P, "_run", lambda a, timeout=120, shell=False: (0, "... IMAGE_NAME:  nvlddmkm.sys ...\nFAILURE_BUCKET_ID: X"))
+    out = P.crash_detail()
+    assert "nvlddmkm.sys" in out and "0xA" in out
+    # without a debugger: honest, points to installing the tools
+    monkeypatch.setattr(P, "_debugger", lambda: None)
+    assert "Debugging Tools" in P.crash_detail()
+    # no dumps at all
+    monkeypatch.setattr(P, "ps_json", lambda *a, **k: [])
+    assert P.crash_detail().startswith("✅")
+
+
+def test_error_fix_goal_is_official_and_safe():
+    g = P.error_fix_goal("fix this", "0x80070002 update error")
+    assert "official" in g.lower() and "pc_fix" in g and "Defender" in g and "unofficial" in g.lower()
+
+
+@pytest.mark.parametrize("text,want", [
+    ("pc speedtest", ("pc_speedtest",)),
+    ("speed test", ("pc_speedtest",)),
+    ("internet speed", ("pc_speedtest",)),
+    ("pc crash", ("pc_crash",)),
+    ("bsod", ("pc_crash",)),
+    ("blue screen driver", ("pc_crash",)),
+])
+def test_phase4_routing(text, want):
+    assert P.detect(text) == want

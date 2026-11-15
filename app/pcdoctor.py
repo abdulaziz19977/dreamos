@@ -730,6 +730,99 @@ def new_pc_setup(ctx):
             (f"\nHoyeche: {', '.join(done)}" if done else "") + (f"\n⚠️ Hoy ni: {', '.join(fail)}" if fail else ""))
 
 
+# ---- internet speed test (read-only) ----
+def speedtest(down_bytes=20_000_000):
+    """Measure latency + download speed by fetching a fixed-size file from Cloudflare's speed endpoint. Changes nothing."""
+    import socket
+    import time as _t
+    import urllib.request
+    lat = []
+    for _ in range(3):
+        t0 = _t.time()
+        try:
+            socket.create_connection(("1.1.1.1", 443), 4).close()
+            lat.append((_t.time() - t0) * 1000)
+        except OSError:
+            pass
+    latency = round(sum(lat) / len(lat)) if lat else None
+    jitter = round(max(lat) - min(lat)) if len(lat) > 1 else None
+    mbps, n = None, 0
+    try:
+        t0 = _t.time()
+        req = urllib.request.Request(f"https://speed.cloudflare.com/__down?bytes={down_bytes}", headers={"User-Agent": "DreamOS"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            while True:
+                b = resp.read(65536)
+                if not b or _t.time() - t0 > 15:
+                    break
+                n += len(b)
+        dt = _t.time() - t0
+        mbps = round((n * 8) / dt / 1_000_000, 1) if dt > 0 and n else None
+    except Exception as ex:
+        return (f"⚠️ Download test hoy ni ({str(ex)[:80]})." + (f" Latency {latency} ms." if latency is not None else " Internet-o pacchi na.")) + \
+               "\n[[details]]\nDownload-er jonno speed.cloudflare.com dorkar — firewall / net somossa thakle hoy na."
+    head = (f"⬇️ Download ~{mbps} Mbps" if mbps else "⬇️ Download mapa gelo na") + (f" · ⏱ latency {latency} ms" if latency is not None else "") + (f" · jitter {jitter} ms" if jitter is not None else "")
+    tips = []
+    if mbps is not None and mbps < 5:
+        tips.append("Speed onek kom — router restart, wifi-r kache jao, ba ISP-ke bolo.")
+    if latency and latency > 150:
+        tips.append("Latency beshi — wifi-r bodle cable, ba router-er kache.")
+    return head + ("\n" + " ".join(tips) if tips else "") + f"\n[[details]]\n{n/1_000_000:.0f} MB download kore mapa holo (Cloudflare)."
+
+
+# ---- blue-screen (BSOD) detail: which driver caused it ----
+_DBG_PATHS = [r"C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe",
+              r"C:\Program Files\Windows Kits\10\Debuggers\x64\cdb.exe"]
+
+
+def _debugger():
+    return shutil.which("cdb") or shutil.which("kd") or next((p for p in _DBG_PATHS if Path(p).is_file()), None)
+
+
+def crash_detail():
+    """List recent crash dumps and, if the Windows debugger is present, name the driver that caused the latest blue screen."""
+    if not WIN:
+        return "Blue screen detail shudhu Windows-e."
+    dumps = ps_json("Get-ChildItem \"$env:SystemRoot\\Minidump\\*.dmp\" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | "
+                    "Select-Object -First 6 FullName,@{n='when';e={$_.LastWriteTime.ToString('yyyy-MM-dd HH:mm')}}")
+    rows = dumps if isinstance(dumps, list) else ([dumps] if isinstance(dumps, dict) else [])
+    bsod = (check("crash") or {}).get("bsod")
+    bs = bsod if isinstance(bsod, list) else ([bsod] if isinstance(bsod, dict) else [])
+    codes = sorted({x.get("code") for x in bs if isinstance(x, dict) and x.get("code")})
+    if not rows:
+        return "✅ Kono blue screen dump pai ni (shesh dinte crash hoy ni)." + (f"\nEvent log code: {', '.join(codes)}" if codes else "")
+    head = f"🟠 {len(rows)} ta crash dump pawa gelo" + (f" · code: {', '.join(codes)}" if codes else "")
+    dbg = _debugger()
+    driver = ""
+    if dbg:
+        latest = rows[0].get("FullName")
+        code, out = _run([dbg, "-z", latest, "-c", "!analyze -v; q"], 180)
+        m = re.search(r"(?:MODULE_NAME|IMAGE_NAME|FAILURE_BUCKET_ID)[:=]\s*([^\s,]+)", out or "")
+        fb = re.search(r"IMAGE_NAME:\s*([^\s]+)", out or "")
+        driver = (fb or m).group(1) if (fb or m) else ""
+    lines = [head]
+    if driver:
+        lines.append(f"🔎 Shesh crash-er jonno dayi mone hocche: **{driver}** — ei driver/software update ba reinstall koro (`pc fix drivers`).")
+    elif dbg:
+        lines.append("Debugger choleche kintu driver-er naam ber kora gelo na — dump ta jotil.")
+    else:
+        lines.append("Exact driver-er naam ber korte Windows Debugging Tools lage (install nei). Ekhon code + dump dilam; chaile install kore dei: "
+                     "`install: Windows SDK` (Debugging Tools), tarpor abar `pc crash`.")
+    lines += ["[[details]]"] + [f"• {r.get('when')} — {r.get('FullName')}" for r in rows]
+    return "\n".join(lines)
+
+
+# ---- error screenshot -> official fix (used by the agent route when the owner sends a PC-error screenshot) ----
+def error_fix_goal(text, description):
+    return ("The owner sent a SCREENSHOT of a computer / Windows error and wants it fixed.\n"
+            f"What the screenshot shows: {description or '(could not read it — ask the owner to describe the error)'}\n"
+            f"Owner's words: {text}\n\n"
+            "Do this: 1) State the error and its code in plain Banglish. 2) web_search for the OFFICIAL fix (prefer Microsoft / the real vendor, "
+            "not random blogs) and read it with fetch_url. 3) If it matches a safe PC Doctor action, run pc_check to confirm and pc_fix to fix it "
+            "(each asks the owner first; admin fixes go through Windows UAC). 4) If it needs steps the owner must do by hand, give the exact clicks. "
+            "Never disable Defender/firewall, never edit the registry blindly, never download from an unofficial site. Be honest about what you could not do.")
+
+
 # ====================================================================== commands
 PC_RX = re.compile(r"(computer|pc|laptop|কম্পিউটার|ল্যাপটপ|windows).{0,40}(slow|hang|virus|গরম|স্লো|হ্যাং|restart|crash|blue screen)|"
                    r"\b(virus|malware|ভাইরাস|driver|ড্রাইভার|bsod|blue screen|defender|antivirus)\b|"
@@ -766,6 +859,10 @@ def detect(text):
         return ("pc_apps_restore", m.group(1).strip())
     if re.match(r"^\s*(new\s*pc\s*setup|notun\s*pc\s*setup|essential\s*apps?(\s*install)?)\s*$", t, re.I):
         return ("pc_new_setup",)
+    if re.match(r"^\s*(pc\s*)?(speed\s*test|speedtest|net\s*speed|internet\s*speed|speed\s*check)\s*$", t, re.I):
+        return ("pc_speedtest",)
+    if re.match(r"^\s*(pc\s*)?(crash|bsod|blue\s*screen)(\s*(detail|dekho|kano|why|driver))?\s*$", t, re.I):
+        return ("pc_crash",)
     return None
 
 
@@ -806,4 +903,8 @@ def dispatch(ctx, intent):
         return apps_restore(ctx, intent[1])
     if k == "pc_new_setup":
         return new_pc_setup(ctx)
+    if k == "pc_speedtest":
+        return speedtest()
+    if k == "pc_crash":
+        return crash_detail()
     return ""

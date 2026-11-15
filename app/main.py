@@ -516,6 +516,17 @@ def _prepare(d, user):
 
     from . import followup
     fx = followup.detect(text, ws_id, bool(imgs))      # "fix koro / thik hoy nai" about the project DreamOS just built -> a real fix run
+    if not fx and imgs:                                 # a PC-error SCREENSHOT ("ei error ta fix koro" + a Windows error) -> read it, find the official fix, run safe pc_fix
+        from . import pcdoctor as _pcd
+        if _pcd.PC_RX.search(text) or re.search(r"\berror\b|windows|ক্যান্ট|can'?t|fail|crash|install hochche na|update hochche na", text, re.I):
+            try:
+                from . import agentcore
+                if agentcore.native_ready(ws_id):
+                    desc = followup._describe_images(ws_id, imgs, agent.llm)
+                    run = agent.start(ws_id, text, ("agent", _pcd.error_fix_goal(text, desc)), user=user)
+                    return {"done": {"run_id": run.id, "reply": "Error ta dekhe fix khujchi…", "model": "agent", "task_type": "run", "why": "pc_error", "cost": 0}}
+            except Exception as e:
+                log.info("pc error-shot route failed: %s", e)
     intent = (fx + (imgs,)) if fx else (None if imgs else agent.detect(text))
     if (not intent and not imgs and db.get_setting("auto_understand", "1") == "1" and brain.looks_like_task(text)
             and router.choose("simple", ws_id)[0]):
