@@ -211,6 +211,12 @@ def detect(text):
     mk = re.match(r"^\s*(?:kaj|task|cowork|korte hobe)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if mk:
         return ("agent", mk.group(1).strip())
+    if re.match(r"^\s*(agents?|specialist|specialists?)\s*$", text, re.I):
+        return ("spec_list",)
+    from . import specialists as _sp
+    spi = _sp.detect(text)                  # seo: / marketing: / social ad: / code: / bugfix: / security: / uiux:
+    if spi:
+        return spi
     from . import pcdoctor as _pd
     pdi = _pd.detect(text)                  # "pc check", "pc fix flush_dns", "install: vlc", "chrome install kore dao"
     if pdi:
@@ -845,6 +851,12 @@ def dispatch(run, intent):
                     lessons.note_build(run.ws_id, intent[1], intent[2], res, "claude-cli")
                 except Exception:
                     pass
+        elif k == "spec":
+            from . import specialists
+            res = specialists.run(run, intent[1], intent[2], intent[3] if len(intent) > 3 else "", llm)
+        elif k == "spec_list":
+            from . import specialists
+            res = specialists.listing()
         elif k == "goal": res = brain.goal(run, intent[1])
         elif k == "apis": res = flow_apis(run, intent[1])
         elif k == "agents": res = flow_agents(run, intent[1])

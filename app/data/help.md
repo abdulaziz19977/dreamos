@@ -46,6 +46,16 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `routine on weekly` — robibar rat-e team report + improve nijei
 - `app setup` — Flutter / Android ready kina, na thakle steps; `app new: <ki app>` — notun Flutter app (screen + test); `app build <folder>` — test pass hole Android APK (⬇); iPhone-er jonno Mac lage
 
+## 0g. Specialist agent — naam dhore dakle nijei puro kaj kore
+- `specialist` (ba `agents`) — list. Protita agent ekjon senior expert: nijei plan kore, tool diye kaj kore, browse / research kore, nije check kore, sheshe Banglish-e bole. Publish / send / deploy / taka khoroch nije kore na — draft diye tomake dekhay, tumi click koro. (Control center → Specialist agent tab-e button-o ache.)
+- `seo: <site ba lokkho>` — SEO Agent: site audit (title, meta, heading, schema, sitemap, speed, broken link), keyword map, on-page fix (DreamOS site chalale admin-e, noile ready kore paste korar jonno), technical SEO, **white-hat** backlink plan + outreach draft (PBN / spam link na), content calendar. Jemon `seo: shopnowbd.net`
+- `marketing: <lokkho>` — Marketing Agent: market + customer research, positioning, offer, pricing, funnel, high-converting copy, email/launch sequence, 30-din plan + KPI
+- `social ad: <product/brief>` — Social Media Ad Agent: market research → audience → campaign structure → 3-5 creative concept (hook, script/shot-list, caption) + Canva brief → content idea. Shudhu DRAFT, launch/boost tumi koro
+- `code: <ki banabe>` ba `code <folder>: <kaj>` — Coding Agent: expert full-stack — website, app, SaaS, plugin, API; design/spec theke banay, clean + secure code, nije test chaliye dekhe. Deploy tumi koro
+- `bugfix <folder>: <bug>` — Bug-Fixing Agent: age bug reproduce kore, asol root cause ber kore, thik jaygায় fix kore, test diye prove kore, regression test rakhe
+- `security <folder ba nijer site>: <scope>` — Security Agent: shudhu **tomar NIJER** code/site-er defensive review — durbolota (access control, injection, XSS, CSRF, auth, upload, secret, purono dependency) khuje, dev-e safe vabe confirm kore, fix + harden kore, findings report. Onner site-e kaj kore na, exploit/malware banay na. Nijer site age `siteguard add` diye joga koro
+- `uiux: <design lokkho>` ba `uiux <folder>: <kaj>` — UI/UX Design Agent: idea / rough design theke clean, modern, responsive, accessible UI code kore banay, phone + desktop width-e nije dekhe thik kore
+
 ## 0b. Kaj (task) — tarikh ar din onujayi
 - `task: kal bikal 4tay Rahim-er sathe meeting` ba "15 tarikh invoice pathate hobe, save kore rakho" — aj, kal, porshu, shombar…robibar, "agami shukrobar", "15 tarikh", "20 Nov", "3 din por", sokal/dupur/bikal/sondha/rat bujhe
 - Mic-e Banglay bolleo hoy: "কাল বিকাল সাড়ে চারটায় রহিমের সাথে মিটিং সেভ করে রাখো", "আজকে কী কী কাজ আছে", "তিন নম্বর কাজ শেষ"
