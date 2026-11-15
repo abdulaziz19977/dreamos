@@ -58,6 +58,8 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - 🔗 **Team pipeline** (agent-ra ekshathe kaj kore, ek jon-er kaj arek jon-er kache jay): `build team: <ki banabo>` — notun kichu: Coding → UI/UX → Security. `pipeline <folder>: <kaj>` — age banano project-e: Security → Bug-fix. Nijer stage bachhte: `pipeline(code,security): <kaj>`. Shob stage draft/review — publish/deploy tumi koro
 - 🧠 **Agent-ra shekhe ar mone rakhe:** protita agent-er kache tar field-er expert checklist ache (SEO, OWASP security, copywriting, debugging method …). Tumi nijer niyom shekhate paro: `<agent> rule: <ja mene cholbe>` (jemon `seo rule: meta-te Bangla rakho`, `code rule: Tailwind use koro`) — protibar oi agent seta mene korbe. Dekhte: `<agent> rules`, bad dite: `<agent> forget rule <number>`. Agent aager run-o mone rakhe (ek site-e aager ki korechilo)
 - 🔧 **Agent-der gobhir tool:** Security agent dependency-te **CVE** (OSV database) ar security header check kore; SEO agent **PageSpeed / Core Web Vitals** maape; Coding agent **lint / type-check** (ruff/eslint/tsc/php) chalay — shob nijei, tomar PC-r internet diye
+- ✅ **Nijeke jachai (quality gate):** kaj shesh-e agent nijer kaj tar checklist diye grade kore (🔎 Self-check: X/10 + ki baki) — report-er age. Bondho korte Settings → `agent_selfcheck` off
+- 🧭 **Lead agent:** `lead: <boro lokkho>` — ekjon lead agent nijei thik kore kon kon specialist, kon order-e lagbe, tarpor team pipeline chalay (jemon code → UI/UX → security)
 
 ## 0b. Kaj (task) — tarikh ar din onujayi
 - `task: kal bikal 4tay Rahim-er sathe meeting` ba "15 tarikh invoice pathate hobe, save kore rakho" — aj, kal, porshu, shombar…robibar, "agami shukrobar", "15 tarikh", "20 Nov", "3 din por", sokal/dupur/bikal/sondha/rat bujhe

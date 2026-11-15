@@ -263,3 +263,53 @@ def test_rule_routing(text, want):
 def test_rule_rx_does_not_eat_normal_commands():
     assert S.detect("security rules are important for us") is None
     assert S.detect("seo: audit my rules page")[0] == "spec"
+
+
+def test_review_grades_against_checklist(mem_db):
+    calls = {}
+    def fake_llm(ws, sys_, usr, task="strategy"):
+        calls["sys"], calls["usr"] = sys_, usr
+        return '{"score": 6, "gaps": ["no internal links", "title too long"]}'
+    out = S.review(1, "seo", "optimize shopnowbd.net", "I changed the title.", fake_llm)
+    assert "6/10" in out and "internal links" in out and "CHECKLIST" in calls["usr"]
+    # solid work → short pass line, no gaps
+    assert "thik ache" in S.review(1, "seo", "x", "y", lambda *a, **k: '{"score": 9, "gaps": []}')
+    # llm junk → no crash, empty
+    assert S.review(1, "seo", "x", "y", lambda *a, **k: "not json") == ""
+    assert S.review(1, "seo", "x", "y", None) == ""
+
+
+def test_selfcheck_appended_to_run(mem_db, monkeypatch):
+    monkeypatch.setattr(agentcore, "native_ready", lambda *a: True)
+    monkeypatch.setattr(agentcore, "run", lambda *a, **k: "Did the audit.\n[[details]]\nstuff")
+    monkeypatch.setattr(S, "_find_folder", lambda *a: None)
+    monkeypatch.setattr(S, "review", lambda ws, key, goal, res, llm: "🔎 Self-check: 7/10")
+    out = S.run(Ctx(), "seo", "shopnowbd.net", "", llm=lambda *a, **k: "")
+    assert "🔎 Self-check: 7/10" in out and out.index("Self-check") < out.index("[[details]]")
+    # toggle off → no self-check
+    mem_db["agent_selfcheck"] = "off"
+    out2 = S.run(Ctx(), "seo", "x", "", llm=lambda *a, **k: "")
+    assert "Self-check" not in out2
+
+
+def test_plan_stages(mem_db):
+    out = S.plan_stages("build a saas dashboard and make it secure", lambda *a, **k: 'Sure: ["code", "uiux", "security"]')
+    assert out == ["code", "uiux", "security"]
+    assert S.plan_stages("x", lambda *a, **k: "no array here") == []     # junk → empty → caller falls back
+    assert S.plan_stages("x", None) == []
+
+
+def test_lead_pipeline_uses_planner(mem_db, monkeypatch):
+    monkeypatch.setattr(agentcore, "native_ready", lambda *a: True)
+    monkeypatch.setattr(S, "_find_folder", lambda *a: None)
+    ran = []
+    monkeypatch.setattr(S, "run", lambda ctx, key, goal, tgt, llm=None: ran.append(key) or f"✅ {key}")
+    monkeypatch.setattr(S, "plan_stages", lambda goal, llm, ws_id=0: ["marketing", "uiux"])
+    S.pipeline(Ctx(), [], "launch my course", "", llm=lambda *a, **k: "", lead=True)
+    assert ran == ["marketing", "uiux"]                         # used the lead's plan, not the default build chain
+
+
+def test_lead_routing():
+    assert S.detect("lead: build and secure a saas")[:2] == ("spec_pipe", [])
+    assert S.detect("lead: build and secure a saas")[4] is True
+    assert S.detect("build team: x")[4] is False

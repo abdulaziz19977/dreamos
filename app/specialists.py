@@ -10,7 +10,9 @@ Call by name in chat:
   code: <what to build>          bugfix <folder>: <bug>      security <folder|site>: <scope>
   uiux: <design goal>
 """
+import json
 import re
+import time
 from pathlib import Path
 
 KNOWLEDGE_DIR = Path(__file__).parent / "data" / "agent_knowledge"
@@ -222,7 +224,7 @@ _NAME_RX = re.compile(r"^\s*(seo|marketing|marketer|social media ad|social ad|so
 
 
 # team pipeline: several agents in a row, each handing its work to the next
-_PIPE_RX = re.compile(r"^\s*(?:build team|team build|pipeline|agent team|super ?build)"
+_PIPE_RX = re.compile(r"^\s*(?:(lead|auto\s*team|team\s*auto)|build team|team build|pipeline|agent team|super ?build)"
                       r"(?:\s*\(([a-z, /]+)\))?"                                         # optional explicit stages: (code,security)
                       r"(?:\s+(~?[/][\w./\- ]+|[A-Za-z]:\\[^\n:]+))?"                     # optional folder
                       r"\s*[:\-]\s*(.+)$", re.I | re.S)
@@ -246,8 +248,9 @@ def detect(text):
             return ("spec_rules", key, "add", mr.group(3).strip())
     mp = _PIPE_RX.match(text or "")
     if mp:
-        stages = [s for s in (_ALIASES.get(re.sub(r"\s+", " ", x.strip().lower())) for x in (mp.group(1) or "").split(",")) if s]
-        return ("spec_pipe", stages, mp.group(3).strip(), (mp.group(2) or "").strip())
+        lead = bool(mp.group(1))
+        stages = [s for s in (_ALIASES.get(re.sub(r"\s+", " ", x.strip().lower())) for x in (mp.group(2) or "").split(",")) if s]
+        return ("spec_pipe", stages, mp.group(4).strip(), (mp.group(3) or "").strip(), lead)
     m = _NAME_RX.match(text or "")
     if not m:
         return None
@@ -289,6 +292,56 @@ def rules_cmd(ctx, key, action, arg):
         ok = forget_rule(ws_id, key, int(arg))
         return "✅ Rule ta bad dilam." if ok else "Oi number-er rule nai."
     return ""
+
+
+# ---- quality gate: the agent grades its own work against its checklist before Noman sees it ----
+def _selfcheck_on():
+    from . import db
+    return (db.get_setting("agent_selfcheck") or "on") == "on"
+
+
+def review(ws_id, key, goal, result, llm):
+    """A short grading pass against the agent's expert checklist. Returns a one-line verdict + up to 3 gaps, or '' on failure."""
+    pack = knowledge(key)
+    if not pack or not result or not llm:
+        return ""
+    sys_ = ("You are a strict senior reviewer. Grade the agent's work against the CHECKLIST for its field. Be honest and specific. "
+            "Reply with ONE JSON object only: {\"score\": 0-10, \"gaps\": [\"short missing/weak item\", ...]}. "
+            "gaps = at most 3 real things it skipped or did weakly (empty if solid). No praise, no prose.")
+    usr = f"FIELD: {key}\n\nCHECKLIST:\n{pack[:2500]}\n\nTHE TASK: {goal[:400]}\n\nTHE AGENT'S RESULT:\n{(result or '')[:4000]}"
+    try:
+        raw = llm(ws_id, sys_, usr, "strategy") or ""
+        m = re.search(r"\{.*\}", raw, re.S)
+        d = json.loads(m.group(0)) if m else {}
+    except Exception:
+        return ""
+    score = d.get("score")
+    gaps = [str(g) for g in (d.get("gaps") or [])][:3]
+    if score is None:
+        return ""
+    if not gaps and isinstance(score, (int, float)) and score >= 8:
+        return f"🔎 Self-check: {score}/10 — checklist moto thik ache."
+    icon = "🟢" if (isinstance(score, (int, float)) and score >= 8) else "🟡" if (isinstance(score, (int, float)) and score >= 5) else "🔴"
+    return f"🔎 Self-check: {icon} {score}/10" + ("\nBaki / durbol:\n- " + "\n- ".join(gaps) if gaps else "")
+
+
+# ---- lead agent: decide which specialists to run, in what order, for a goal ----
+def plan_stages(goal, llm, ws_id=0):
+    """Ask the model which specialists a goal needs and in what order. Falls back to the default chains on any failure."""
+    if not llm:
+        return []
+    names = ", ".join(f"{k} ({AGENTS[k]['title']})" for k in ORDER)
+    sys_ = ("You are the lead of a team of specialist agents. Given a goal, choose which agents to run and in what ORDER so the job is done "
+            f"well. Agents: {names}. Rules: only include agents that genuinely help; order them sensibly (e.g. build before review, design "
+            "before security). Reply with ONE JSON array of agent keys only, e.g. [\"code\",\"uiux\",\"security\"]. 1-5 items.")
+    try:
+        raw = llm(ws_id, sys_, f"GOAL: {goal[:500]}", "strategy") or ""
+        m = re.search(r"\[.*\]", raw, re.S)
+        arr = json.loads(m.group(0)) if m else []
+        stages = [_ALIASES.get(str(x).strip().lower()) for x in arr]
+        return [s for s in stages if s in AGENTS][:5]
+    except Exception:
+        return []
 
 
 def _find_folder(goal, target, ws_id):
@@ -378,6 +431,16 @@ def run(ctx, key, goal, target, llm=None):
             followup.remember(ws_id, folder, "website" if any(Path(folder).glob("*.html")) else "app", goal)
         except Exception:
             pass
+    if res != "DENIED" and _selfcheck_on():                    # quality gate: grade against the checklist before Noman sees it
+        if llm is None:
+            from . import agent as _ag
+            llm = _ag.llm
+        sc = review(ws_id, key, goal, res, llm)
+        if sc:
+            if "[[details]]" in res:
+                res = res.replace("[[details]]", sc + "\n\n[[details]]", 1)
+            else:
+                res = res + "\n\n" + sc
     return res
 
 
@@ -386,18 +449,25 @@ _BUILD_CHAIN = ["code", "uiux", "security"]
 _REVIEW_CHAIN = ["security", "bugfix"]
 
 
-def pipeline(ctx, stages, goal, target, llm=None):
+def pipeline(ctx, stages, goal, target, llm=None, lead=False):
     """Run several specialist agents in a row as a team — each stage sees a short summary of the ones before it. Same tools,
-    same permission gate, still draft-only. A fresh build defaults to code→uiux→security; an existing folder to security→bugfix."""
+    same permission gate, still draft-only. A fresh build defaults to code→uiux→security; an existing folder to security→bugfix.
+    With lead=True (or `lead: <goal>`), a lead agent decides the stages for this specific goal."""
     from . import agentcore
     if not agentcore.native_ready(getattr(ctx, "ws_id", 0)):
         return "Pipeline chalate ekta AI model lage — Control center → Models / Cloud AI theke ekta key dao."
     ws_id = getattr(ctx, "ws_id", 0)
     folder = _find_folder(goal, target, ws_id)
+    log = getattr(ctx, "log", lambda *a, **k: None)
+    if not stages and lead:
+        if llm is None:
+            from . import agent as _ag
+            llm = _ag.llm
+        log("🧭 Lead agent plan korchhe kon kon specialist lagbe…")
+        stages = plan_stages(goal, llm, ws_id)
     if not stages:
         stages = _REVIEW_CHAIN if folder else _BUILD_CHAIN
     stages = [s for s in stages if s in AGENTS][:5]
-    log = getattr(ctx, "log", lambda *a, **k: None)
     heads, n = [], len(stages)
     for i, key in enumerate(stages, 1):
         a = AGENTS[key]

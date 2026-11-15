@@ -856,7 +856,7 @@ def dispatch(run, intent):
             res = specialists.run(run, intent[1], intent[2], intent[3] if len(intent) > 3 else "", llm)
         elif k == "spec_pipe":
             from . import specialists
-            res = specialists.pipeline(run, intent[1], intent[2], intent[3] if len(intent) > 3 else "", llm)
+            res = specialists.pipeline(run, intent[1], intent[2], intent[3] if len(intent) > 3 else "", llm, lead=(len(intent) > 4 and intent[4]))
         elif k == "spec_rules":
             from . import specialists
             res = specialists.rules_cmd(run, intent[1], intent[2], intent[3])
