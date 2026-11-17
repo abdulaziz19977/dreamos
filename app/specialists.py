@@ -467,6 +467,11 @@ def run(ctx, key, goal, target, llm=None):
             followup.remember(ws_id, folder, "website" if any(Path(folder).glob("*.html")) else "app", goal)
         except Exception:
             pass
+        try:
+            from . import projectbrain
+            projectbrain.remember_outcome(folder, goal, next((l for l in (res or "").split("[[details]]")[0].strip().splitlines() if l.strip()), ""))
+        except Exception:
+            pass
     if res != "DENIED" and _selfcheck_on():                    # quality gate: grade against the checklist before Noman sees it
         if llm is None:
             from . import agent as _ag

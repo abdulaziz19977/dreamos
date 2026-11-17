@@ -202,6 +202,11 @@ def run_agent(run, goal):
     res = agentcore.run(run, goal, folder, mode=mode)
     if folder:
         followup.remember(run.ws_id, folder, "website" if any(Path(folder).glob("*.html")) else "app", goal)
+        try:
+            from . import projectbrain
+            projectbrain.remember_outcome(folder, goal, next((l for l in (res or "").split("[[details]]")[0].strip().splitlines() if l.strip()), ""))
+        except Exception:
+            pass
     return res
 
 
@@ -253,6 +258,14 @@ def detect(text):
     rbi = _rb.detect(text)                  # "rollback [folder]", "snapshots", "undo code"
     if rbi:
         return rbi
+    from . import codesearch as _csr
+    csri = _csr.detect(text)                # "codebase: <q>", "khoj <folder>: <q>"
+    if csri:
+        return csri
+    from . import projectbrain as _pb
+    pbi = _pb.detect(text)                  # "brain <folder>", "brain <folder>: <note>"
+    if pbi:
+        return pbi
     if re.match(r"^\s*(plugins?|agent plugins?|tool plugins?)\s*$", text, re.I):
         return ("plugins",)
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
@@ -950,6 +963,17 @@ def dispatch(run, intent):
             lp = (followup.last(run.ws_id) or {}).get("path")
             snaps = rollback.list_snaps(lp)
             res = ("📸 Snapshot:\n" + "\n".join("• " + s.name for s in snaps[:12])) if snaps else "Kono snapshot nei (agent kono project-e kaj korle nijei snapshot ney)."
+        elif k == "code_search":
+            from . import codesearch, followup
+            tgt = intent[1] or (followup.last(run.ws_id) or {}).get("path")
+            res = codesearch.ask(run, tgt, intent[2], llm) if tgt else "Kon project? `khoj <folder>: <proshno>` dao, ba age ekta project-e kaj koro."
+        elif k == "brain_add":
+            from . import projectbrain
+            projectbrain.add(intent[1], intent[2], "note")
+            res = f"🧠 Project brain-e jog korlam ({intent[1]})."
+        elif k == "brain_show":
+            from . import projectbrain
+            res = projectbrain.show(intent[1])
         elif k == "agent_runs":
             from . import agenttrace
             res = agenttrace.recent(run.ws_id)

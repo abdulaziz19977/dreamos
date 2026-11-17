@@ -76,6 +76,10 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - Agent kono project-e code/fix korar age **nijei snapshot** ney. Gondogol hole `rollback` (ba `undo code`, ba `rollback <folder>`) — aager obosthay ferot (ja bodleche shudhu ta; pore joga file muche na)। `snapshots` — list। Bondho: Settings `auto_snapshot` off।
 - **Git:** agent `git status/diff/log` nijei dekhe; `git commit` korte tomar folder-approval lage; **push/deploy tumi nijei koro** — agent push kore na।
 
+## 0p. Codebase search + Project brain
+- `codebase: <proshno>` (ba `khoj <folder>: <ki khujcho>`) — project-e kothay kono function/feature/string ache ta khuje ber kore ar AI diye bujhiye dey (jemon `khoj ~/ecomsuite: checkout kothay handle hoy`)। Agent-o kaj-er age `code_search` diye khuje ney।
+- **Project brain:** protita project-er plan/decision/progress session-er por-o mone thake. Agent kaj-er age seta pore, kaj-er por nijei update kore — tai boro SaaS-e thread hariye jay na. `brain <folder>` — dekho; `brain <folder>: <note>` — tumi jog koro.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

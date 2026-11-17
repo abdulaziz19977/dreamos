@@ -462,6 +462,16 @@ def registry(job):
         from . import wpagent
         return wpagent.update_post(job.ctx, str(a.get("site", "")), int(a.get("post_id") or 0), a.get("fields") or {})
 
+    # ------------------------------------------------------------ ask-my-codebase search
+    @tool("code_search", "Search the project for where something is defined or used (a function, class, string, feature). Returns ranked "
+                         "file:line matches. Read-only — use it to find code before changing it.",
+          _s({"query": {"type": "string"}}, ["query"]), show=lambda a: a.get("query", ""))
+    def _code_search(a):
+        from . import codesearch
+        folder = str(job.project or job.home)
+        return codesearch.render(folder, str(a.get("query", "")))
+
+    # ------------------------------------------------------------ understand anything (file / folder / codebase / url)
     # ------------------------------------------------------------ understand anything (file / folder / codebase / url)
     @tool("understand", "Understand a file, a whole project folder/codebase, or a URL and get a clear explanation (what it is, how it's "
                         "organized, key parts, anything notable). Use it to grasp a project BEFORE working on it. Read-only.",
