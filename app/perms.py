@@ -21,6 +21,7 @@ SCOPES = {
     "message.send":     {"label": "CUSTOMER/CLIENT-KE message PATHANO (ei ekta message, tumi text dekhe approve korle)", "risk": "high", "once_only": True},
     "pc.open":          {"label": "Tomar computer-e Settings / app / folder / website kholbe (kichu bodlay na)", "risk": "low"},
     "agent.shell":      {"label": "Agent ei folder-e command chalate parbe (test, build, script — publish / push / delete na)", "risk": "high", "per_target": True},
+    "agent.code":       {"label": "Agent ei folder-e NIJER lekha code (Python/Node) chalabe — code mode (test/build-er moto, publish/delete na)", "risk": "high", "per_target": True},
     "pc.fix":           {"label": "Tomar computer THIK korar kaj chalabe (temp muchha, DNS / network reset, virus scan, driver, sfc) — admin kaj hole Windows 'Yes' chaibe", "risk": "high", "per_target": True},
     "pc.install":       {"label": "Computer-e SOFTWARE install / uninstall / update (official source: winget / Microsoft Store / Flathub)", "risk": "high", "per_target": True},
     "site.scan":        {"label": "Website-er server-e SSH diye malware SCAN (shudhu pore, kichu bodlay na)", "risk": "low"},

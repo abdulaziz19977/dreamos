@@ -61,7 +61,7 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - ✅ **Nijeke jachai (quality gate):** kaj shesh-e agent nijer kaj tar checklist diye grade kore (🔎 Self-check: X/10 + ki baki) — report-er age. Bondho korte Settings → `agent_selfcheck` off
 - 🧭 **Lead agent:** `lead: <boro lokkho>` — ekjon lead agent nijei thik kore kon kon specialist, kon order-e lagbe, tarpor team pipeline chalay (jemon code → UI/UX → security)
 - 💡 **Saver brain (kom khoroche beshi quality):** ekta strong model (Claude Opus/Fable …) connect thakle agent-der jonno **blueprint (plan)** ar **grade** strong model kore, asol kaj cheaper model kore — Control center → Models-e strong model + budget set koro (`quality_mode`, `strong_budget`)
-- ⚡ **Code mode (DeepSeek Harness style):** agent ek call-e onek read-only tool (file, URL, search) ek shathe chalay (`multi`) — step kom, khoroch kom, druto
+- ⚡ **Code mode (DeepSeek Harness style):** agent ek call-e onek read-only tool (file, URL, search) ek shathe chalay (`multi`); ar boro multi-step kaj-e ekta puro **program likhe chalay** (`code_exec`, Python/Node, `import dsh` helper) — step kom, khoroch kom, druto. Code chalanor age protibar **tomar permission** chay (folder onujayi), destructive / publish / delete / send code block kore, ar folder-er baire likhte pare na
 - 🔍 **Run trace / replay:** `agent runs` — shesh kaj gula; `trace <id>` ba `trace last` — ekta run-er protita step (plan, tool, file, check, result) dekhe audit koro
 - 🧩 **Tool plugin:** `data/plugins/` folder-e ekta .py file rakho jate `TOOLS = [{"name":..., "desc":..., "fn": lambda a, job: ...}]` ache — DreamOS oita agent-er notun tool hishebe load kore (tomar nijer code; bhanga plugin core bhange na). `plugins` diye list dekho
 

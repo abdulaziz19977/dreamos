@@ -259,7 +259,7 @@ class Job:
                 self.test_cmd = devloop.detect_test_cmd(self.project) or None
             except Exception:
                 self.test_cmd = None
-        self.allowed_write, self.allowed_shell = set(), set()
+        self.allowed_write, self.allowed_shell, self.allowed_code = set(), set(), set()
         self.changed, self.created = {}, []
         self.secret_map = {}
         self.todo = []
@@ -338,8 +338,9 @@ def system_prompt(job, native=True):
             + profile.prompt_block(800) + "\n"
             f"{where}\nPython on this PC: {_sys.executable}\n"
             "HOW TO WORK:\n"
-            "1. For any job with more than 2 steps, first call todo with a short plan, and update it as you go (one item in_progress at a time).\n"            "1b. CODE MODE: to gather a lot at once (read many files, check several URLs/pages), call the `multi` tool with a list of read-only "
-            "tool calls in ONE go instead of one call at a time — it is faster and cheaper.\n"
+            "1. For any job with more than 2 steps, first call todo with a short plan, and update it as you go (one item in_progress at a time).\n"            "1b. CODE MODE: to gather a lot at once (read many files, check several URLs/pages), call `multi` with a list of read-only tool calls "
+            "in ONE go. For a multi-step sub-task (process many files, transform data), write ONE program with `code_exec` (import dsh for "
+            "read/write/ls/http_get helpers) — the user approves the folder once; it is faster and cheaper than many separate tool calls.\n"
             "2. Read / search before you change. Prefer edit_file for existing files. Never invent file contents you have not read.\n"
             "3. Verify your own work: run the tests or the script, open pages with look (desktop + mobile), open files you made. Never say "
             "something works or looks right without checking it with a tool.\n"

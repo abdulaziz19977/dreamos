@@ -7,6 +7,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -15,6 +16,59 @@ from . import db
 DANGER = re.compile(r"(\brm\s+-[a-z]*r[a-z]*f?\s+(/|~|\$HOME|\*)(\s|$)|\bsudo\b|\bmkfs|\bdd\s+if=|:\(\)\s*\{|\bshutdown\b|\breboot\b|\bformat\s+[a-z]:|"
                     r"del\s+/[sq].*[a-z]:\\|rd\s+/s\s+/q\s+[a-z]:\\|curl[^|]*\|\s*(ba)?sh|wget[^|]*\|\s*(ba)?sh|git\s+push\s+.*--force|"
                     r"\bgit\s+push\b|\bnpm\s+publish\b|\btwine\s+upload\b|\bchmod\s+-R\s+777\s+/|>\s*/dev/sd|\bkill\s+-9\s+1\b|reg\s+delete)", re.I)
+
+# extra guards for code mode (Python / Node) — destructive filesystem on root/home/parent, and deploy/publish/send intents
+CODE_DANGER = re.compile(
+    r"(?:rmtree|rmdir|os\.remove|os\.unlink|unlink|\.delete|fs\.rm|fs\.rmSync|fs\.unlink)\s*\(\s*[\"']?\s*(?:/|~|\.\.|[A-Za-z]:\\|\$HOME|HOME)"
+    r"|rm\s+-[a-z]*r[a-z]*f"
+    r"|os\.system\s*\("
+    r"|subprocess\.\w+\s*\(\s*[\"'][^\"']*\b(?:rm|del|format|mkfs|shutdown|sudo)\b"
+    r"|child_process|execSync"
+    r"|smtplib|sendmail|\.send_message\s*\("
+    r"|git\s+push|npm\s+publish"
+    r"|deploy[^\n]{0,40}\b(?:prod|production|live)\b",
+    re.I)
+
+_DSH_SDK = '''"""DreamOS code-mode helpers. Everything stays inside the job folder (DSH_ROOT)."""
+import os, json, urllib.request
+ROOT = os.path.realpath(os.environ.get("DSH_ROOT", os.getcwd()))
+
+
+def _safe(p):
+    ap = os.path.realpath(os.path.join(ROOT, p))
+    if ap != ROOT and not ap.startswith(ROOT + os.sep):
+        raise ValueError("path outside the job folder is not allowed: " + str(p))
+    return ap
+
+
+def read(p):
+    with open(_safe(p), encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
+def write(p, text):
+    ap = _safe(p)
+    os.makedirs(os.path.dirname(ap), exist_ok=True)
+    with open(ap, "w", encoding="utf-8") as f:
+        f.write(text if isinstance(text, str) else str(text))
+    return ap
+
+
+def ls(p="."):
+    return sorted(os.listdir(_safe(p)))
+
+
+def http_get(url, timeout=30):
+    if not str(url).lower().startswith(("http://", "https://")):
+        raise ValueError("only http(s) URLs")
+    req = urllib.request.Request(url, headers={"User-Agent": "DreamOS-code/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def log(*a):
+    print(*a)
+'''
 
 
 def _s(props, req=()):
@@ -199,6 +253,52 @@ def registry(job):
         except subprocess.TimeoutExpired:
             job.ev("cmd", cmd=cmd, code=124, out="timeout")
             return f"timeout ({to}s)"
+
+    # ------------------------------------------------------------ code mode: write + run a whole program in one shot (user approves the folder)
+    @tool("code_exec", "CODE MODE: write a whole Python (or Node) program and run it in the job folder in ONE shot — use this for a multi-step "
+                       "sub-task (process many files, transform data, call several things) instead of many tool calls. `import dsh` for helpers: "
+                       "dsh.read(p), dsh.ls(p), dsh.write(p,text) (stays inside the folder), dsh.http_get(url) (public only), dsh.log(...). "
+                       "Needs the user's approval per folder (like run_command). Never delete outside the folder, publish, push, deploy, pay or send.",
+          _s({"code": {"type": "string"}, "lang": {"type": "string", "enum": ["python", "node"]}, "timeout": {"type": "integer"}}, ["code"]),
+          show=lambda a: f"({a.get('lang', 'python')}, {len(a.get('code', ''))} chars)", event=False)
+    def _code_exec(a):
+        code = str(a.get("code", ""))
+        if not code.strip():
+            return "code dao"
+        lang = (a.get("lang") or "python").lower()
+        if DANGER.search(code) or CODE_DANGER.search(code):
+            return "REFUSED — code-e bipodjonok / destructive / publish-push-deploy ongsho ache. DreamOS eta chalay na; dorkar hole user nije korbe."
+        cwd = job.home
+        if cwd not in job.allowed_code and cwd != job.work.resolve():
+            if not job.ctx.need("agent.code", str(cwd), f"Agent '{cwd}' folder-e nijer lekha {lang} code chalabe (code mode)"):
+                return "DENIED — user code chalate dey ni"
+            job.allowed_code.add(cwd)
+        try:
+            (cwd / "dsh.py").write_text(_DSH_SDK, encoding="utf-8")
+        except Exception:
+            pass
+        ext = "mjs" if lang == "node" else "py"
+        src = cwd / f"_dsh_code.{ext}"
+        try:
+            src.write_text(code, encoding="utf-8")
+        except Exception as ex:
+            return f"code file likhte parlam na: {str(ex)[:120]}"
+        argv = (["node", str(src)] if lang == "node" else [sys.executable, str(src)])
+        to = min(max(int(a.get("timeout") or 180), 5), 900)
+        try:
+            x = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True, timeout=to, errors="replace",
+                               env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONIOENCODING": "utf-8", "DSH_ROOT": str(cwd)})
+            out = ((x.stdout or "") + ("\n[stderr]\n" + x.stderr if x.stderr else ""))
+            job.ev("cmd", cmd=f"code_exec ({lang})", code=x.returncode, out=out[-2500:])
+            return f"exit {x.returncode}\n{out[-8000:]}"
+        except subprocess.TimeoutExpired:
+            job.ev("cmd", cmd=f"code_exec ({lang})", code=124, out="timeout")
+            return f"timeout ({to}s)"
+        finally:
+            try:
+                src.unlink()
+            except Exception:
+                pass
 
     # ------------------------------------------------------------ web
     @tool("web_search", "Search the web for current information. Returns results (title, url, snippet) or a grounded answer with sources.",

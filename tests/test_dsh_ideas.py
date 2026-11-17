@@ -113,3 +113,46 @@ def test_plugin_error_is_contained(tmp_path, monkeypatch):
 ])
 def test_routing(text, want):
     assert agent.detect(text) == want
+
+
+class CtxP:
+    ws_id = 1
+    def __init__(self, allow=True): self.allow, self.asked = allow, []
+    def need(self, scope, target, why): self.asked.append(scope); return self.allow
+
+
+def test_code_exec_runs_a_program_with_sdk(tmp_path):
+    (tmp_path / "data.txt").write_text("2\n3\n5\n")
+    ctx = CtxP()
+    T = agenttools.registry(agentcore.Job(ctx, "x", str(tmp_path)))
+    assert "code_exec" in T
+    code = "import dsh\nn=[int(x) for x in dsh.read('data.txt').split()]\ndsh.write('out.txt', str(sum(n)))\ndsh.log('ok')\n"
+    out = T["code_exec"]["fn"]({"code": code})
+    assert "exit 0" in out and (tmp_path / "out.txt").read_text() == "10"
+    assert ctx.asked[0] == "agent.code"                       # approval asked per folder
+    assert not (tmp_path / "_dsh_code.py").exists()           # temp script cleaned up
+
+
+def test_code_exec_needs_permission(tmp_path):
+    T = agenttools.registry(agentcore.Job(CtxP(allow=False), "x", str(tmp_path)))
+    assert T["code_exec"]["fn"]({"code": "print(1)"}) == "DENIED — user code chalate dey ni"
+
+
+def test_code_exec_blocks_destructive_and_publish(tmp_path):
+    T = agenttools.registry(agentcore.Job(CtxP(), "x", str(tmp_path)))
+    for bad in ("import shutil; shutil.rmtree('/')", "import os; os.system('rm -rf /')", "# git push origin main",
+                "import smtplib", "deploy to production now"):
+        assert "REFUSED" in T["code_exec"]["fn"]({"code": bad}), bad
+
+
+def test_code_exec_sdk_cannot_escape_folder(tmp_path):
+    T = agenttools.registry(agentcore.Job(CtxP(), "x", str(tmp_path)))
+    out = T["code_exec"]["fn"]({"code": "import dsh; dsh.write('../evil.txt', 'x')"})
+    assert "outside" in out and not (tmp_path.parent / "evil.txt").exists()
+
+
+def test_code_exec_in_multi_safe_list_excluded(tmp_path):
+    # code_exec must NOT be runnable via multi (multi is read-only only)
+    T = agenttools.registry(agentcore.Job(CtxP(), "x", str(tmp_path)))
+    out = T["multi"]["fn"]({"calls": [{"tool": "code_exec", "args": {"code": "print(1)"}}]})
+    assert "allowed na" in out
