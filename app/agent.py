@@ -246,6 +246,10 @@ def detect(text):
     subi = _sub.detect(text)                # "subtitle <video> [to <lang>]"
     if subi:
         return subi
+    from . import pluginrelease as _pr
+    pri = _pr.detect(text)                  # "release <folder> [part]: note", "bump <folder>"
+    if pri:
+        return pri
     import re as _re
     mvb = _re.match(r"^\s*voice\s+bangla\s*(\S+)?\s*$", text, _re.I)
     if mvb:
@@ -938,6 +942,17 @@ def dispatch(run, intent):
         elif k == "subtitle":
             from . import subtitles
             res = subtitles.make(run, intent[1], intent[2], True, llm)
+        elif k == "release":
+            from . import pluginrelease
+            res = pluginrelease.release(run, intent[1], intent[2], intent[3])
+        elif k == "bump":
+            from . import pluginrelease
+            from pathlib import Path as _P
+            f=_P(intent[1]).expanduser()
+            if not run.need("files.write", str(f), f"'{f.name}' plugin version bump"):
+                res = "DENIED"
+            else:
+                new,changed,msg = pluginrelease.bump(str(f), intent[2]); res = ("🔼 " + msg) if new else msg
         elif k == "voice_bn":
             from . import voice as _v
             res = _v.set_bn_voice(intent[1]) if intent[1] else _v.bn_voices_list()

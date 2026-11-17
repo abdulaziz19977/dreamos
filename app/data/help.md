@@ -98,6 +98,10 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - **Voice conversation:** `conversation on` — voice-e kotha bolle DreamOS uttor-er por abar nijei shone (protibar wake word lage na), "thamo" bolle thame। `conversation off` bondho.
 - **Bangla voice:** `voice bangla` — list; `voice bangla shadhin` — **Shadhin Bangla** (Bangladeshi kontho) set kore। Onnoগুলা: nabanita (meye), pradeep, bashkar.
 
+## 0u. Plugin release automation
+- `release <plugin-folder> [patch|minor|major]: <changelog note>` — DreamOS version bump kore (plugin header, readme.txt Stable tag, PHP VERSION constant — shob jaygay), changelog add kore, ar ekta distributable **zip** banay (top folder-e wrap kore, dev file bad diye)। Jemon `release ~/dreamrank minor: added schema support`.
+- `bump <folder> [part]` — shudhu version bump. Zip-ta WP admin-e upload kore ba git push kore deploy korba (publish tumi)।
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.
