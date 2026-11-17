@@ -102,6 +102,16 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `release <plugin-folder> [patch|minor|major]: <changelog note>` — DreamOS version bump kore (plugin header, readme.txt Stable tag, PHP VERSION constant — shob jaygay), changelog add kore, ar ekta distributable **zip** banay (top folder-e wrap kore, dev file bad diye)। Jemon `release ~/dreamrank minor: added schema support`.
 - `bump <folder> [part]` — shudhu version bump. Zip-ta WP admin-e upload kore ba git push kore deploy korba (publish tumi)।
 
+## 0v. Ask my documents (RAG) — nijer PDF/boi theke proshno
+- `docs add <file-path>` — tomar PDF, Word, ebook, txt ba md file-ta DreamOS index kore ney (chunk kore, offline-e, local-e)। Jemon `docs add ~/Documents/Facebook-Sales-Secret.pdf`.
+- `ask docs: <proshno>` (ba `amar doc: <proshno>`) — tumi je document add korecho shudhu oitar bhitor theke uttor dey, ar kon file theke pelo ta bole dey (make up kore na)। Jemon `ask docs: USB installer banate ki partition lage?`.
+- `docs` — ki ki document index kora ache dekhay · `docs clear` — shob muche fela.
+
+## 0w. Recipes — baribar kora kaj ekbar save kore ek shobde chalao
+- `recipe add <nam>: <command>` — je command baribar daw oita nam diye save koro. Jemon `recipe add rank: browse kore google-e 'dreamlance it' search koro ar position dekho`.
+- `recipe <nam>` (ba `recipe run <nam>`) — save kora kaj-ta abar hubohu chaliye dey (web task hole browse kore)।
+- `recipes` — list · `recipe del <nam>` — muche fela.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

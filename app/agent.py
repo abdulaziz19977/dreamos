@@ -250,6 +250,14 @@ def detect(text):
     pri = _pr.detect(text)                  # "release <folder> [part]: note", "bump <folder>"
     if pri:
         return pri
+    from . import docs as _docs
+    doci = _docs.detect(text)               # "docs add <file>", "ask docs: <q>", "docs", "docs clear"
+    if doci:
+        return doci
+    from . import recipes as _rcp
+    rcpi = _rcp.detect(text)                # "recipe add <name>: <steps>", "recipe <name>", "recipes"
+    if rcpi:
+        return rcpi
     import re as _re
     mvb = _re.match(r"^\s*voice\s+bangla\s*(\S+)?\s*$", text, _re.I)
     if mvb:
@@ -953,6 +961,30 @@ def dispatch(run, intent):
                 res = "DENIED"
             else:
                 new,changed,msg = pluginrelease.bump(str(f), intent[2]); res = ("🔼 " + msg) if new else msg
+        elif k == "docs_add":
+            from . import docs
+            res = docs.add(run.ws_id, intent[1])
+        elif k == "docs_ask":
+            from . import docs
+            res = docs.ask(run, intent[1], llm)
+        elif k == "docs_list":
+            from . import docs
+            res = docs.sources(run.ws_id)
+        elif k == "docs_clear":
+            from . import docs
+            res = docs.clear(run.ws_id)
+        elif k == "recipe_save":
+            from . import recipes
+            res = recipes.save(run.ws_id, intent[1], intent[2])
+        elif k == "recipe_run":
+            from . import recipes
+            res = recipes.run(run, intent[1], llm)
+        elif k == "recipe_list":
+            from . import recipes
+            res = recipes.listing(run.ws_id)
+        elif k == "recipe_del":
+            from . import recipes
+            res = recipes.remove(run.ws_id, intent[1])
         elif k == "voice_bn":
             from . import voice as _v
             res = _v.set_bn_voice(intent[1]) if intent[1] else _v.bn_voices_list()
