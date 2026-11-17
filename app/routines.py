@@ -21,6 +21,8 @@ TEMPLATES = {
               "jobs": [("Invoice check", "invoices", "weekly mon 11:00"), ("Client check", "clients", "weekly mon 11:05")]},
     "weekly": {"label": "Shoptaher hishab", "desc": "robibar 20:00 team report (ke ki korlo, task, quality, khoroch); 20:30 bhul theke notun rule proposal",
                "jobs": [("Team report", "team report", "weekly sun 20:00"), ("Improve", "improve", "weekly sun 20:30")]},
+    "digest": {"label": "Shoptaher digest", "desc": "robibar 21:00 business digest (taka, lead, SEO rank, competitor change, queue) phone-e",
+               "jobs": [("Digest", "digest", "weekly sun 21:00")]},
     "siteguard": {"label": "Site Guard pahara", "desc": "proti rat 3:30 shob website-e malware / hacklink / spam scan; notun kichu pele phone-e alert (nijer theke kichu muchhe na)",
                   "jobs": [("Site Guard scan", "siteguard scan all", "daily 03:30")]},
     "night": {"label": "Raat-er autonomous kaj", "desc": "proti rat 2:00 queue-r shob pending kaj nijei kore (perfect loop shoho), shokale report; approval-lage-emon kaj hold kore rakhe",

@@ -262,6 +262,10 @@ def detect(text):
     mkti = _mkt.detect(text)                # "rank track <site>: <kw>", "rank check", "nojor <url>", "nojor check"
     if mkti:
         return mkti
+    from . import digest as _dg
+    dgi = _dg.detect(text)                  # "digest"
+    if dgi:
+        return dgi
     from . import proposal as _prop
     propi = _prop.detect(text)              # "proposal <client>: <brief>", "schedule <person>: <when>"
     if propi:
@@ -1017,6 +1021,9 @@ def dispatch(run, intent):
         elif k == "nojor_del":
             from . import market
             res = market.nojor_del(run.ws_id, intent[1])
+        elif k == "digest":
+            from . import digest
+            res = digest.run(run, llm, push=getattr(run, "unattended", False))
         elif k == "proposal":
             from . import proposal
             res = proposal.generate(run, intent[1], intent[2], llm)

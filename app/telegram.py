@@ -175,6 +175,7 @@ def handle_update(u):
         return
     if text in ("/start", "/help"):
         send(chat, "Likho ja korte chao, jemon: `shopnowbd.net er seo kore dao`, `aj ki korbo?`, `doctor`, `seo changes`.\n"
+                   "Aro: `digest` (shoptaher hishab), `rank check`, `nojor check`, `proposal <client>: <brief>`, `ask docs: <proshno>`, `recipe <nam>`, `release <folder>: note`.\n"
                    "Plan/permission ele button chapo. /ws 2 = workspace bodlao.")
         return
     if text.startswith("/ws"):

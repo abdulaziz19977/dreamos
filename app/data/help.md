@@ -124,6 +124,10 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `proposal <client>: <brief>` — pura send-ready proposal banay: summary, scope, deliverables, milestone timeline (table), pricing table (৳, advance terms), terms, next steps — DreamLance IT-er voice-e, Noman-er naame. Saved client thakle context nije tene ney. .md + (python-docx thakle) .docx file dey. Jemon `proposal Rahim Fashion: ecommerce site with bkash, budget 60k, 3 weeks`.
 - `schedule <naam>: <bishoy>` — 3 ta business-hour meeting slot proposে kore + ekta chhoto scheduling message draft kore dey (Fri/Sat baad)। Message tumi পাঠাও — DreamOS পাঠায় na, invite-o pathay na.
 
+## 0z. Weekly business digest
+- `digest` — shoptaher hishab ek page-e: unpaid/overdue invoice, lead/licence, SEO rank-er uthla-namla (🔼/🔽), competitor change (nojor), pending queue, ar "ei shoptah-e korar" list. Data na thakle bole dey ki add korte hobe.
+- `routine on digest` — proti robibar 21:00-e nijei pathay (Telegram/notification)। Telegram-e `digest` likhleo pao.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.
