@@ -262,6 +262,10 @@ def detect(text):
     mkti = _mkt.detect(text)                # "rank track <site>: <kw>", "rank check", "nojor <url>", "nojor check"
     if mkti:
         return mkti
+    from . import proposal as _prop
+    propi = _prop.detect(text)              # "proposal <client>: <brief>", "schedule <person>: <when>"
+    if propi:
+        return propi
     import re as _re
     mvb = _re.match(r"^\s*voice\s+bangla\s*(\S+)?\s*$", text, _re.I)
     if mvb:
@@ -1013,6 +1017,12 @@ def dispatch(run, intent):
         elif k == "nojor_del":
             from . import market
             res = market.nojor_del(run.ws_id, intent[1])
+        elif k == "proposal":
+            from . import proposal
+            res = proposal.generate(run, intent[1], intent[2], llm)
+        elif k == "schedule":
+            from . import proposal
+            res = proposal.schedule(run, intent[1], intent[2], llm)
         elif k == "voice_bn":
             from . import voice as _v
             res = _v.set_bn_voice(intent[1]) if intent[1] else _v.bn_voices_list()
