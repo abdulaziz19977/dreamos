@@ -35,6 +35,13 @@ def data(ws_id=None):
         d["pc_health"] = h[-1]["score"] if h else None
     except Exception:
         d["pc_health"] = None
+    try:
+        from . import cost
+        c = cost.summary()
+        d["cost7"] = round(c["total"]["cost"], 2)
+        d["cost_today"] = round(c["today"]["cost"], 3)
+    except Exception:
+        d["cost7"] = d["cost_today"] = None
     d["generated"] = int(time.time())
     return d
 
@@ -64,6 +71,8 @@ def text(ws_id=None):
         lines.append(f"🛡 Site Guard: " + ", ".join(s["name"] for s in d["guard_sites"]))
     if d["pc_health"] is not None:
         lines.append(f"🩺 PC health: {d['pc_health']}/100")
+    if d.get("cost7") is not None:
+        lines.append(f"💰 Khoroch: aj ${d.get('cost_today', 0)} · shesh 7 din ${d['cost7']}")
     tot_pending = sum(p["pending"] for p in pj)
     if tot_pending:
         lines.append(f"\n📋 Queue-te {tot_pending} ta pending kaj (`q run` diye koro)")

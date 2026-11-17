@@ -245,6 +245,10 @@ def detect(text):
     di = _dash.detect(text)                 # "dashboard", "overview"
     if di:
         return di
+    from . import cost as _cost
+    ci = _cost.detect(text)                 # "cost", "policy", "policy <scope> auto"
+    if ci:
+        return ci
     if re.match(r"^\s*(plugins?|agent plugins?|tool plugins?)\s*$", text, re.I):
         return ("plugins",)
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
@@ -926,6 +930,13 @@ def dispatch(run, intent):
         elif k == "dashboard":
             from . import dashboard
             res = dashboard.text(run.ws_id)
+        elif k == "cost":
+            from . import cost
+            res = cost.text(run.ws_id)
+        elif k == "policy_list":
+            res = perms.policy_list()
+        elif k == "policy_set":
+            res = perms.set_policy(intent[1], intent[2])
         elif k == "agent_runs":
             from . import agenttrace
             res = agenttrace.recent(run.ws_id)

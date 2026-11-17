@@ -72,9 +72,39 @@ def _covers(target_grant, target):
         return False
 
 
+# scopes that NEVER auto-approve, whatever the policy — irreversible / external-effect / money
+ALWAYS_ASK = {"deploy.production", "message.send", "site.clean", "wp.publish", "ads.draft"}
+
+
+def policy(scope):
+    return db.get_setting(f"policy_{scope}", "ask")
+
+
+def set_policy(scope, mode):
+    if scope not in SCOPES:
+        return f"'{scope}' naame permission nei. `policy` diye list dekho."
+    if scope in ALWAYS_ASK and mode == "auto":
+        return f"'{scope}' kokhono auto kora jay na (eta irreversible / taka / publish / send). Eta sob shomoy tomar approval chaibe."
+    db.set_setting(f"policy_{scope}", "auto" if mode == "auto" else "ask")
+    return f"✅ '{scope}' ekhon theke {'nijei cholbe (auto)' if mode == 'auto' else 'protibar jiggesh korbe (ask)'}."
+
+
+def policy_list():
+    out = ["🔐 Approval policy (kon kaj nijei, kon kaj jiggesh kore):"]
+    for sc, meta in SCOPES.items():
+        pol = policy(sc)
+        lock = " 🔒(always ask)" if sc in ALWAYS_ASK else ""
+        out.append(f"{'🟢 auto' if (pol == 'auto' and sc not in ALWAYS_ASK) else '⚪ ask '} · {sc} — {meta['label'][:60]}{lock}")
+    out.append("\nBodlate: `policy <scope> auto` ba `policy <scope> ask` (jemon `policy files.write auto`). Taka/publish/send/deploy-prod kokhono auto hobe na.")
+    return "\n".join(out)
+
+
 def check(scope, target=""):
     """Return grant row if allowed now (consuming 'once'), else None."""
     now = time.time()
+    if scope in SCOPES and scope not in ALWAYS_ASK and policy(scope) == "auto":
+        audit(0, "policy", scope, target, True, "auto by policy")
+        return {"scope": scope, "level": "policy", "target": target}
     rows = db.q("SELECT * FROM grants WHERE scope=? AND (level='always' OR (level='session' AND expires>?) OR (level='once' AND used=0)) ORDER BY id DESC", (scope, now))
     for r in rows:
         if SCOPES[scope].get("per_target") and not _covers(r["target"], target):
