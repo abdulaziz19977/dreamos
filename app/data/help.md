@@ -137,6 +137,15 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - **Bandit routing**: DreamOS shikhe kon model kon dhoroner kaje (code/write/strategy…) quality gate pass kore koto shosta-e. Same quality-te shosta model dhire dhire beshi use hoy; kharap korle ar nay. Preference order hocche shurur prior, `action` (publish/deploy) kokhono bandit-e jay na. `bandit` (ki shikheche) · `bandit off/on` · `bandit reset` · cost weight: setting `bandit_cost_weight` (default 0.25).
 - **Best-of-N**: `best 3: <kaj>` — 3 ta alada draft likhe (alada angle), judge (strong model thakle ta) shobcheye bhalo ta bechhe, onno draft-er ekta bhalo idea thakle jure dey. Cost: N draft + 1 judge. `proposal` e shob shomoy chalate setting `best_of_n = 2` ba `3`.
 
+## 0C. Business insights (1.0.82) — algorithm diye bujha
+- `metric add <naam> <number>` / `metric <naam>` — je kono number track koro (follower, daily order, ad spend). 7+ record hole "aj ta ojanabhabik kina" bole dey (EWMA + z-score).
+- `anomalies` — sales, notun lead, SEO rank ar tomar metric — shob scan kore jeta normal-er cheye onek alada. `digest`-eo ashe.
+- `lead score` / `lead score <id>` — open lead-der ranking (🔥/🙂/🧊): note-er buying kotha, kotha-bartar gobhirota, koto din chup. Prothome rule-based; 15+ won/lost lead hole tomar nijer data theke shikhe (logistic regression). Lead note/stage dile "last activity" update hoy.
+- `renewals` — licence expire hobar age kon customer-ke age dhorte hobe (expiry date + customer loyal kina). Licence-e date dao: `licence add DreamCart Rahim 5000 2026-12-31`.
+- `keyword cluster: kw1, kw2, kw3…` ba `keyword cluster <site>` (tracked keyword theke) — topic onujayi group.
+- `ab test: A 12/200, B 25/210` — Bayesian A/B: B shotti bhalo kina, expected lift, 95% range, shiddhanto.
+- `ad split 1000: A 12/200, B 25/210, C 3/90` — budget kon ad-e koto bhag (Thompson sampling, shobai-ke 5% shikhar jonno). Shudhu poramorsho; taka tumi khoroch korba.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

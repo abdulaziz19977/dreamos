@@ -278,6 +278,10 @@ def detect(text):
     mkti = _mkt.detect(text)                # "rank track <site>: <kw>", "rank check", "nojor <url>", "nojor check"
     if mkti:
         return mkti
+    from . import insights as _ins
+    insi = _ins.detect(text)                # metric / anomalies / lead score / renewals / keyword cluster / ab test / ad split
+    if insi:
+        return insi
     from . import bandit as _bd, bestofn as _bn
     bdi = _bd.detect(text)                  # "bandit", "bandit off/on/reset"
     if bdi:
@@ -1048,6 +1052,30 @@ def dispatch(run, intent):
         elif k == "nojor_del":
             from . import market
             res = market.nojor_del(run.ws_id, intent[1])
+        elif k == "metric_add":
+            from . import insights
+            res = insights.metric_add(run.ws_id, intent[1], intent[2])
+        elif k == "metric_show":
+            from . import insights
+            res = insights.metric_show(run.ws_id, intent[1])
+        elif k == "anomalies":
+            from . import insights
+            res = insights.anomalies(run.ws_id)
+        elif k == "lead_score":
+            from . import insights
+            res = insights.lead_score_text(run.ws_id, intent[1])
+        elif k == "renewals":
+            from . import insights
+            res = insights.renewals(run.ws_id)
+        elif k == "kw_cluster":
+            from . import insights
+            res = insights.keyword_clusters(run.ws_id, intent[1])
+        elif k == "ab_test":
+            from . import insights
+            res = insights.ab_text(intent[1])
+        elif k == "ad_split":
+            from . import insights
+            res = insights.ad_split_text(intent[1], intent[2])
         elif k == "bandit":
             from . import bandit
             if intent[1] == "reset":

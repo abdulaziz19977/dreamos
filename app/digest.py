@@ -65,9 +65,14 @@ def _queue(ws_id):
     return [f"• Queue-e {n['n']} ta kaj pending (`q run`)"] if n and n["n"] else []
 
 
+def _insights(ws_id):
+    from . import insights
+    return insights.digest_lines(ws_id)
+
+
 def build(ws_id):
     sections = [("💰 Taka", _money(ws_id)), ("🎯 Sales / lead", _sales(ws_id)), ("📈 SEO rank", _seo(ws_id)),
-                ("👁 Competitor change", _competitors(ws_id)), ("🌙 Queue", _queue(ws_id))]
+                ("👁 Competitor change", _competitors(ws_id)), ("🌙 Queue", _queue(ws_id)), ("🔎 Ojanabhabik / renewal", _safe(lambda: _insights(ws_id), []) or [])]
     parts, todo = [], []
     for title, lines in sections:
         if lines:

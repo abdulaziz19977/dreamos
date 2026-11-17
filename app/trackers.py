@@ -70,6 +70,7 @@ def lead_note(ws_id, rid, note):
         return f"Lead #{rid} nei."
     d = r["d"]
     d.setdefault("notes", []).append(f"{time.strftime('%d %b %H:%M')}: {note}")
+    d["last"] = time.time()
     db.x("UPDATE records SET data=? WHERE id=?", (json.dumps(d, ensure_ascii=False), rid))
     return f"📝 Lead #{rid} ({d.get('name')})-e note jog korlam."
 
@@ -78,7 +79,7 @@ def lead_stage(ws_id, rid, stage):
     r = _get(ws_id, rid)
     if not r or r["kind"] != "lead":
         return f"Lead #{rid} nei."
-    d = r["d"]; d["stage"] = stage
+    d = r["d"]; d["stage"] = stage; d["last"] = time.time()
     st = "won" if stage == "won" else ("lost" if stage == "lost" else "open")
     db.x("UPDATE records SET data=?, status=? WHERE id=?", (json.dumps(d, ensure_ascii=False), st, rid))
     return f"Lead #{rid} → {stage}."
