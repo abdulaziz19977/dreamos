@@ -128,6 +128,11 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `digest` — shoptaher hishab ek page-e: unpaid/overdue invoice, lead/licence, SEO rank-er uthla-namla (🔼/🔽), competitor change (nojor), pending queue, ar "ei shoptah-e korar" list. Data na thakle bole dey ki add korte hobe.
 - `routine on digest` — proti robibar 21:00-e nijei pathay (Telegram/notification)। Telegram-e `digest` likhleo pao.
 
+## 0A. Smart engine (1.0.80) — hybrid search, cache, loop-guard
+- `ask docs` ekhon **hybrid search**: BM25 keyword + embedding (Ollama/Jina thakle) + rerank — Bangla/English mix proshno-o thik chapter khuje pay. Embedding model na thakleo keyword-search-er theke kharap hoy na.
+- **LLM cache**: ekই proshno/kaj abar ele purono uttor dey, token bachay (default 12 ghonta). `cache` (stats) · `cache clear` · `cache off/on`. Semantic cache (kachakachi proshno) chalate setting `llm_cache_semantic = on`.
+- **Loop guard**: agent ekই tool ekই argument-e 3 bar, ba porpor 3 bar ERROR, ba A-B-A-B korle DreamOS nije dhore approach bodlate bole; tobuo na hole shotti kore report korte bole.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

@@ -422,6 +422,9 @@ def run(ctx, goal, folder=None, test_cmd=None, mode="general", provider=None, st
     job.log(f"🤖 Agent kaj shuru ({providers.PROVIDERS.get(p, {}).get('label', p) if p else 'test'}{'' if native else ', JSON mode'})")
     max_steps = max_steps or int(db.get_setting("agent_max_steps", str(MAX_STEPS)) or MAX_STEPS)
     rejects, final, model_label, fails, reviews = 0, "", "", 0, 0
+    from . import loopguard
+    guard = loopguard.LoopGuard()
+    stop_loop = False
     for n in range(max_steps):
         msgs = trim(msgs)
         try:
@@ -504,7 +507,15 @@ def run(ctx, goal, folder=None, test_cmd=None, mode="general", provider=None, st
                 if t.get("event", True):
                     job.ev("tool", name=c["name"], label=label[:160], out=out[:1500])
             out = job.hide(out)[:TOOL_OUT]
+            nudge, hard = guard.record(c["name"], c["args"], out)
+            if nudge:
+                out += "\n\n" + nudge
+                job.log("🔁 Loop dhora poreche — agent-ke approach bodlate bolchi" + (" (shesh warning)" if hard else ""))
+                stop_loop = stop_loop or hard
             msgs.append({"role": "tool", "id": c["id"], "name": c["name"], "content": out})
+        if stop_loop:
+            msgs.append({"role": "user", "content": "DreamOS: tumi loop-e atke gechho. Ekhon ar kono tool call na — ja koreso ar ja hoy ni ta shotti kore likhe shesh koro."})
+            stop_loop = False
     else:
         job.outcome, job.issue = "fail", "onek step lege gelo, kaj shesh hoy ni"
         final = "Step limit-e pouchalam, kaj puro shesh hoy ni. Workspace-e ki holo dekho, ba 'aro koro' bolo."

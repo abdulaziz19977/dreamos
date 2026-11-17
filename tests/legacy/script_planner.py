@@ -40,5 +40,5 @@ agent.browser.video_frames = lambda ctx, n=4: []
 agent.video.collect = lambda ctx, url: {"url": url, "title": "T", "transcript": "kotha", "notes": ["n1"]}
 script[:] = ["SUMMARY-OK"]
 ok("video flow returns AI summary", agent.flow_video(agent.Run(1, "v"), "http://x") == "SUMMARY-OK")
-db.set_setting("key_anthropic", ""); 
+db.set_setting("key_anthropic", ""); db.set_setting("llm_cache", "off")   # the LLM cache would (correctly) replay the earlier answer
 ok("video flow raw fallback w/o AI", agent.flow_video(agent.Run(1, "v"), "http://x").startswith("(AI connect nai"))

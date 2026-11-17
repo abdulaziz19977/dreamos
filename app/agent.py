@@ -33,8 +33,13 @@ def notify(title, body):
             pass
 
 
-def llm(ws_id, system, user, task="research", images=None):
+def llm(ws_id, system, user, task="research", images=None, fresh=False):
     """images: optional [{'mime','b64'}] -> routed only to vision-capable providers."""
+    from . import semcache
+    if not fresh:
+        hit = semcache.get(ws_id, task, system, user, images)
+        if hit is not None:
+            return hit
     p, _ = router.choose(task, ws_id, need_vision=bool(images))
     if not p:
         return None
@@ -44,6 +49,8 @@ def llm(ws_id, system, user, task="research", images=None):
     text, it, ot, p, _notes = providers.call_with_fallback(p, system, [msg], ws_id, task)
     db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)",
          (time.time(), ws_id, p, it, ot, providers.est_cost(p, it, ot)))
+    if not fresh:
+        semcache.put(ws_id, task, system, user, text, images)
     return text
 
 
@@ -262,6 +269,10 @@ def detect(text):
     mkti = _mkt.detect(text)                # "rank track <site>: <kw>", "rank check", "nojor <url>", "nojor check"
     if mkti:
         return mkti
+    from . import semcache as _sc
+    sci = _sc.detect(text)                  # "cache", "cache clear", "cache on/off"
+    if sci:
+        return sci
     from . import digest as _dg
     dgi = _dg.detect(text)                  # "digest"
     if dgi:
@@ -1021,6 +1032,14 @@ def dispatch(run, intent):
         elif k == "nojor_del":
             from . import market
             res = market.nojor_del(run.ws_id, intent[1])
+        elif k == "cache":
+            from . import semcache
+            if intent[1] == "clear":
+                res = semcache.clear()
+            elif intent[1] in ("on", "off"):
+                db.set_setting("llm_cache", intent[1]); res = f"LLM cache {intent[1]}."
+            else:
+                res = semcache.stats()
         elif k == "digest":
             from . import digest
             res = digest.run(run, llm, push=getattr(run, "unattended", False))

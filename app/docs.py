@@ -3,13 +3,17 @@ the source named. Keyword retrieval by default (reliable, offline); uses local/c
 import re
 import time
 
-from . import db
+import json
 
-STOP = set("the a an and or of to in is are was for on at by it this that with as be from your you our we i".split())
+from . import db, retrieval
 
 
 def ensure():
     db.x("CREATE TABLE IF NOT EXISTS doc_chunks(id INTEGER PRIMARY KEY AUTOINCREMENT, ws_id INTEGER, source TEXT, chunk TEXT, ts REAL)")
+    try:
+        db.x("ALTER TABLE doc_chunks ADD COLUMN emb TEXT")      # lazily-filled embedding cache
+    except Exception:
+        pass
 
 
 def _chunks(text, size=900):
@@ -59,24 +63,28 @@ def clear(ws_id, source=None):
     return "Shob document index muchechi."
 
 
-def _terms(q):
-    return [w for w in re.findall(r"[a-z0-9؀-ۿঀ-৿]+", (q or "").lower()) if w not in STOP and len(w) > 1]
+def _emb_of(row):
+    """Cached embedding for a chunk; computed on first use when an embedding model is reachable."""
+    if row.get("emb"):
+        try:
+            return json.loads(row["emb"])
+        except Exception:
+            pass
+    from . import learn
+    v = learn.embed(row["chunk"])
+    if v:
+        db.x("UPDATE doc_chunks SET emb=? WHERE id=?", (json.dumps(v), row["id"]))
+    return v
 
 
 def retrieve(ws_id, question, k=6):
+    """Hybrid search: BM25 + embeddings (if available) fused with RRF, then a proximity rerank."""
     ensure()
-    rows = db.q("SELECT source, chunk FROM doc_chunks WHERE ws_id=?", (ws_id,))
+    rows = db.q("SELECT id, source, chunk, emb FROM doc_chunks WHERE ws_id=?", (ws_id,))
     if not rows:
         return []
-    terms = _terms(question)
-    scored = []
-    for r in rows:
-        low = r["chunk"].lower()
-        score = sum(low.count(t) for t in terms)
-        if score:
-            scored.append((score, r))
-    scored.sort(key=lambda x: -x[0])
-    return [r for _, r in scored[:k]]
+    from . import learn
+    return retrieval.rank(question, rows, lambda r: r["chunk"], emb_of=_emb_of, embed_fn=learn.embed, k=k)
 
 
 def ask(ctx, question, llm=None):
