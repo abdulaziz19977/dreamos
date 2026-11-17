@@ -54,6 +54,11 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - **Typo tolerance:** command-e bananan vul thakleo DreamOS bujhe ney (jemon `pc chek`, `self adit`, `instal: vlc`, `secrity ~/app: full check`, `bujao ~/x`) — thik command-ta dhore kaj kore. Bananan thik na hole-o AI nijei bujhe ney.
 - **Perfect na howa porjonto chalay:** kono kaj kore DreamOS nijei dekhe → vul/baki ber kore → thik kore → abar dekhe → abar thik kore … **perfect hole tobe** sesh kore (ekta strong model thakle sei grade kore). Bondho/komate: Settings → `perfect_mode` off, ba `perfect_rounds` (koto bar, default 3)।
 
+## 0k. Autonomous queue — kaj diye rakho, nijei korbe
+- `q add: <kaj>` — ekta kaj queue-te rakho (jemon `q add: shopnowbd.net er seo koro`, `q add: dreamcart plugin-e bug fix koro`). Shara din dhore koyekta rakhte paro.
+- `q` — queue dekho; `q run` (ba `kaj gula koro`) — shob pending kaj ekhon-i ekta ekta kore kore (perfect loop shoho); `q clear` / `q del <id>`.
+- `routine on night` — proti rat 2:00 queue-r shob kaj nijei kore, shokale report. **Approval lage emon kaj** (publish/deploy/delete/taka) rate hold kore rakhe — nije kore na — ar report-e bole kon gula tomar approval-er opekkhay.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

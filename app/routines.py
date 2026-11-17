@@ -23,6 +23,8 @@ TEMPLATES = {
                "jobs": [("Team report", "team report", "weekly sun 20:00"), ("Improve", "improve", "weekly sun 20:30")]},
     "siteguard": {"label": "Site Guard pahara", "desc": "proti rat 3:30 shob website-e malware / hacklink / spam scan; notun kichu pele phone-e alert (nijer theke kichu muchhe na)",
                   "jobs": [("Site Guard scan", "siteguard scan all", "daily 03:30")]},
+    "night": {"label": "Raat-er autonomous kaj", "desc": "proti rat 2:00 queue-r shob pending kaj nijei kore (perfect loop shoho), shokale report; approval-lage-emon kaj hold kore rakhe",
+              "jobs": [("Queue run", "q run", "daily 02:00")]},
     "audit": {"label": "Self-audit (problem pahara)", "desc": "proti shombar 10:00 nijer project + site + computer check kore; problem pele phone-e alert (nijer theke kichu bodlay na)",
               "jobs": [("Self audit", "self audit", "weekly mon 10:00")]},
     "youtube": {"label": "YouTube weekly", "desc": "proti shukrobar 20:00 channel stats",

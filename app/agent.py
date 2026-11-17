@@ -233,6 +233,10 @@ def detect(text):
     sai = _sa.detect(text)                  # "self audit", "problem khojo"
     if sai:
         return sai
+    from . import queue_work as _qw
+    qwi = _qw.detect(text)                  # "q add: ...", "q run", "q", "q clear"
+    if qwi:
+        return qwi
     if re.match(r"^\s*(plugins?|agent plugins?|tool plugins?)\s*$", text, re.I):
         return ("plugins",)
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
@@ -880,6 +884,22 @@ def dispatch(run, intent):
         elif k == "self_audit":
             from . import selfaudit
             res = selfaudit.scheduled(run.ws_id, notify) if getattr(run, "unattended", False) else selfaudit.run(run, deep=True)
+        elif k == "q_add":
+            from . import queue_work
+            qid = queue_work.add(run.ws_id, intent[1])
+            res = f"➕ Queue-e jog korlam (#{qid}): {intent[1][:80]}\n`q run` dile korbo, ba `routine on night` dile proti rate."
+        elif k == "q_list":
+            from . import queue_work
+            res = queue_work.listing(run.ws_id)
+        elif k == "q_run":
+            from . import queue_work
+            res = queue_work.run_all(run, llm)
+        elif k == "q_clear":
+            from . import queue_work
+            res = queue_work.clear(run.ws_id, intent[1])
+        elif k == "q_del":
+            from . import queue_work
+            res = queue_work.remove(run.ws_id, intent[1])
         elif k == "agent_runs":
             from . import agenttrace
             res = agenttrace.recent(run.ws_id)
