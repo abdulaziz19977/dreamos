@@ -302,6 +302,11 @@ def detect(text):
     if propi:
         return propi
     from . import baseline as _bl, plugintest as _pt, wpbulk as _wb
+    from . import arabic as _ar, changelog as _cl, invoicepdf as _ip, reconcile as _rc
+    for _m in (_ip, _rc, _cl, _ar):         # invoice pdf / reconcile <csv> / changelog <repo> / arabic <topic>
+        _i = _m.detect(text)
+        if _i:
+            return _i
     for _m in (_bl, _pt, _wb):              # baseline create|check|accept / plugintest ... / fleet health|updates|update
         _i = _m.detect(text)
         if _i:
@@ -1109,6 +1114,33 @@ def dispatch(run, intent):
         elif k == "schedule":
             from . import proposal
             res = proposal.schedule(run, intent[1], intent[2], llm)
+        elif k == "arabic":
+            from . import arabic
+            res = arabic.run(run, intent[1], intent[2], llm, intent[3])
+        elif k == "arabic_seen":
+            from . import arabic
+            res = arabic.seen_text(run.ws_id)
+        elif k == "arabic_reset":
+            from . import arabic
+            res = arabic.reset(run.ws_id)
+        elif k == "changelog":
+            from . import changelog
+            res = changelog.run(intent[1], intent[2]) if run.need("files.read", intent[1], "git log porbe (kichu bodlay na)") else "DENIED"
+        elif k == "invoice_pdf":
+            from . import invoicepdf
+            res = invoicepdf.create(run, intent[1])
+        elif k == "invoice_regen":
+            from . import invoicepdf
+            res = invoicepdf.regenerate(run, intent[1])
+        elif k == "invoice_mark":
+            from . import invoicepdf
+            res = invoicepdf.mark_paid(run, intent[1])
+        elif k == "invoice_payinfo":
+            from . import invoicepdf
+            res = invoicepdf.set_pay_info(intent[1])
+        elif k == "reconcile":
+            from . import reconcile
+            res = reconcile.run(run, intent[1])
         elif k == "baseline_create":
             from . import baseline
             res = baseline.create(run, intent[1])

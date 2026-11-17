@@ -157,6 +157,12 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `fleet updates [site]` — shudhu pending update-er list.
 - `fleet update <site> [plugins|themes]` — approval niye: age database export, version mone rekhe update, tarpor site khule dekhe; 5xx/PHP fatal hole purono version-e auto-rollback. WordPress core update eta diye hoy na (wp-admin theke nijer icchay koro). Site age-i bhanga thakle update-i shuru kore na.
 
+## 0E. Arabic content, changelog, invoice, payment (1.0.84)
+- `arabic <topic> [N]` (jemon `arabic food 10`) — Gulf Arabic word: emoji + Arabic (harakat shoho) + pronunciation (shudhu **3** = ع, **7** = ح) + English + Reel caption idea. Ager word kokhono repeat hoy na (30–60 video porjonto track). `arabic seen` / `arabic reset` / `arabic starter` (AI chhara built-in set). AI-r Arabic post-er age native speaker-ke dekhao.
+- `changelog <repo-folder> [since <tag|YYYY-MM-DD|N>]` — git commit theke ✨New / 🐛Fixes / ⚡Improvements. `release <plugin>` e note na dile ei changelog-theke note nei.
+- `invoice pdf Rahim: Logo 5000; Hosting 2000 due 2026-12-05 [usd|aed]` — DreamLance IT branded PDF (DLIT-সাল-নম্বর). `invoice pdf Rahim 5000 for Logo`. `invoice pdf DLIT-2026-003` abar banao. `invoice pay info: bKash 01XXXXXXXXX` ekbar dile shob PDF-e thake. `invoice mark DLIT-… paid`. Ami pathai na.
+- `reconcile <bkash.csv>` — bKash/Nagad/bank statement-e received taka ke unpaid invoice-er sathe milay: ✅ sure / 🟡 maybe / ❓ mile ni / ⏳ unpaid. Nijer theke kichu paid kore na — command dey, tumi chalao.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

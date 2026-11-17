@@ -136,6 +136,12 @@ def release(ctx, folder, part="patch", note=""):
     new, changed, msg = bump(str(p), part)
     if not new:
         return msg
+    if not (note or "").strip():                      # no note given -> take it from git commits since the last tag
+        try:
+            from . import changelog
+            note = changelog.notes(str(p))
+        except Exception:
+            note = ""
     clf = add_changelog(str(p), new, note)
     zp, znote = build_zip(str(p))
     return (f"🚀 Release ready: {p.name} v{new}\n{msg}\nChangelog: {clf}\n📦 Zip: {zp} ({znote})"

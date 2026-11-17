@@ -10,3 +10,4 @@ edge-tts>=6.1
 cryptography>=42
 keyring>=24
 pypdf
+reportlab>=4.0

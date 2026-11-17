@@ -13,6 +13,7 @@ def _clean_keys():
     db.set_setting("sys_verify", "0")             # no real app start / Lighthouse / scanners unless a test turns it on
     db.set_setting("verify_websites", "0")
     db.set_setting("llm_cache", "off")            # tests that need the cache turn it on themselves
+    db.set_setting("bandit_routing", "off")       # Thompson sampling is random; tests that exercise it turn it on themselves
     yield
 
 
