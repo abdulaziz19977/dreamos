@@ -237,6 +237,10 @@ def detect(text):
     qwi = _qw.detect(text)                  # "q add: ...", "q run", "q", "q clear"
     if qwi:
         return qwi
+    from . import wpagent as _wp
+    wpi = _wp.detect(text)                  # "wp add ...", "wp <name> info/posts/plugins", "wp <name> publish <id>"
+    if wpi:
+        return wpi
     if re.match(r"^\s*(plugins?|agent plugins?|tool plugins?)\s*$", text, re.I):
         return ("plugins",)
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
@@ -900,6 +904,21 @@ def dispatch(run, intent):
         elif k == "q_del":
             from . import queue_work
             res = queue_work.remove(run.ws_id, intent[1])
+        elif k == "wp_add":
+            from . import wpagent
+            res = wpagent.add(intent[1], intent[2], intent[3], intent[4])
+        elif k == "wp_list":
+            from . import wpagent
+            res = wpagent.listing()
+        elif k == "wp_del":
+            from . import wpagent
+            res = wpagent.remove(intent[1])
+        elif k == "wp_cmd":
+            from . import wpagent
+            res = {"info": wpagent.info, "posts": wpagent.posts, "plugins": wpagent.plugins}[intent[2]](run, intent[1])
+        elif k == "wp_publish":
+            from . import wpagent
+            res = wpagent.publish_post(run, intent[1], intent[2])
         elif k == "agent_runs":
             from . import agenttrace
             res = agenttrace.recent(run.ws_id)

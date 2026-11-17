@@ -38,7 +38,7 @@ def test_detect_ignores_non_specialist():
 
 
 def test_all_seven_present_and_ordered():
-    assert set(S.AGENTS) == set(S.ORDER) == {"seo", "marketing", "social", "code", "bugfix", "security", "uiux"}
+    assert set(S.AGENTS) == set(S.ORDER) == {"seo", "marketing", "social", "code", "bugfix", "security", "uiux", "wordpress"}
     for k, a in S.AGENTS.items():
         assert a["title"] and a["desc"] and len(a["prompt"]) > 200 and a["mode"] in ("general", "code", "fix")
     lst = S.listing()

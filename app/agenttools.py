@@ -394,6 +394,35 @@ def registry(job):
         from . import specialists
         return specialists.knowledge(str(a.get("topic", ""))) or "ei topic-er knowledge pack nai (seo/marketing/social/code/bugfix/security/uiux)"
 
+    # ------------------------------------------------------------ WordPress (the owner's own sites, via REST app-password)
+    @tool("wp_posts", "Read posts from one of the owner's WordPress sites (by its short name from `wp list`). Read-only.",
+          _s({"site": {"type": "string"}, "status": {"type": "string"}}, ["site"]), show=lambda a: a.get("site", ""))
+    def _wp_posts(a):
+        from . import wpagent
+        return wpagent.posts(job.ctx, str(a.get("site", "")), str(a.get("status") or "publish,draft"))
+
+    @tool("wp_info", "Get a WordPress site's info + plugin/post counts (owner's site, by short name). Read-only.",
+          _s({"site": {"type": "string"}}, ["site"]), show=lambda a: a.get("site", ""))
+    def _wp_info(a):
+        from . import wpagent
+        return wpagent.info(job.ctx, str(a.get("site", "")))
+
+    @tool("wp_draft", "Create a DRAFT blog post on the owner's WordPress site (title + HTML/markdown content). Saves as draft, never "
+                      "published — the owner publishes with `wp <site> publish <id>`. Needs approval.",
+          _s({"site": {"type": "string"}, "title": {"type": "string"}, "content": {"type": "string"}}, ["site", "title", "content"]),
+          show=lambda a: f"{a.get('site', '')}: {a.get('title', '')[:50]}")
+    def _wp_draft(a):
+        from . import wpagent
+        return wpagent.draft_post(job.ctx, str(a.get("site", "")), str(a.get("title", "")), str(a.get("content", "")))
+
+    @tool("wp_update", "Update an existing post on the owner's WordPress site (fields: title/content/excerpt/slug). Needs approval. "
+                       "Does NOT publish a draft — use the owner's publish command for that.",
+          _s({"site": {"type": "string"}, "post_id": {"type": "integer"}, "fields": {"type": "object"}}, ["site", "post_id", "fields"]),
+          show=lambda a: f"{a.get('site', '')} #{a.get('post_id', '')}")
+    def _wp_update(a):
+        from . import wpagent
+        return wpagent.update_post(job.ctx, str(a.get("site", "")), int(a.get("post_id") or 0), a.get("fields") or {})
+
     # ------------------------------------------------------------ understand anything (file / folder / codebase / url)
     @tool("understand", "Understand a file, a whole project folder/codebase, or a URL and get a clear explanation (what it is, how it's "
                         "organized, key parts, anything notable). Use it to grasp a project BEFORE working on it. Read-only.",

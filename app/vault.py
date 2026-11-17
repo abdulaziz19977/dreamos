@@ -6,7 +6,7 @@ import os, re
 from pathlib import Path
 
 PREFIX = "enc:v1:"
-SECRET_KEY = re.compile(r"^(ws\d+:)?(key_[\w]+|[\w]*_token|[\w]*_secret|woo_key|smtp_password)$")
+SECRET_KEY = re.compile(r"^(ws\d+:)?(key_[\w]+|[\w]*_token|[\w]*_secret|woo_key|smtp_password|wp_pw_[\w.\-]+)$")
 _f = None
 
 

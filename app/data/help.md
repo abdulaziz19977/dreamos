@@ -59,6 +59,12 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `q` — queue dekho; `q run` (ba `kaj gula koro`) — shob pending kaj ekhon-i ekta ekta kore kore (perfect loop shoho); `q clear` / `q del <id>`.
 - `routine on night` — proti rat 2:00 queue-r shob kaj nijei kore, shokale report. **Approval lage emon kaj** (publish/deploy/delete/taka) rate hold kore rakhe — nije kore na — ar report-e bole kon gula tomar approval-er opekkhay.
 
+## 0l. WordPress agent — tomar WP site nijei manage kore
+- Age site add koro: `wp add <naam> https://site.com <wp-username> <application-password>`. Application Password banabe WP admin → Users → Profile → Application Passwords (password tumi banabe, ami na; ami shudhu securely store kori).
+- `wp list` — site gula; `wp <naam> info | posts | plugins` — pore dekhay (read-only).
+- `wordpress: <kaj>` (ba agent) — site-er content audit, blog **draft**, post optimize (SEO on-page), plugin dekha — nijei kore. Jemon `wordpress: shopnow site-e Gulf Arabic niye ekta SEO blog draft koro`.
+- **Draft/edit** korte tomar approval chay; **publish/delete** tumi nijei: `wp <naam> publish <post-id>`. Agent nije kokhono live publish ba delete kore na.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

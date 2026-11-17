@@ -209,16 +209,24 @@ AGENTS = {
         "looks good without looking.\n"
         "Final answer: the screens built, what you checked, and the design decisions. Describe or build only — original work, never copy a real "
         "brand's logo or a specific copyrighted design."},
+    "wordpress": {
+        "title": "WordPress Agent", "icon": "grid", "mode": "general", "needs": "none",
+        "desc": "Manages the owner's own WordPress sites via REST: audit content, draft/optimize posts & pages, SEO on-page, plugins — drafts only",
+        "prompt": _COMMON + "\n\nYOU ARE A SENIOR WORDPRESS EXPERT working on the OWNER'S OWN WP sites (added with `wp add`, listed by wp_info). "
+        "Use wp_info / wp_posts to read the site, wp_draft to create DRAFT posts, wp_update to improve existing posts (title, content, SEO, "
+        "internal links, slug). For SEO follow the seo checklist (knowledge tool). NEVER publish or delete — the owner runs "
+        "`wp <site> publish <id>` himself. If the site is not added yet, tell him to run `wp add <name> <url> <user> <app-password>`. "
+        "Work on content and on-page only; plugin/theme file changes go through the code agent on the site's files."},
 }
 
 # order shown in help / control center
-ORDER = ["seo", "marketing", "social", "code", "bugfix", "security", "uiux"]
+ORDER = ["seo", "marketing", "social", "code", "bugfix", "security", "uiux", "wordpress"]
 _ALIASES = {"seo": "seo", "marketing": "marketing", "marketer": "marketing", "social": "social", "social ad": "social",
             "social media ad": "social", "ad": "social", "ads": "social", "code": "code", "coder": "code", "coding": "code",
             "bugfix": "bugfix", "bug fix": "bugfix", "debug": "bugfix", "security": "security", "sec": "security",
-            "uiux": "uiux", "ui/ux": "uiux", "ui ux": "uiux", "ux": "uiux", "ui": "uiux", "design": "uiux"}
+            "uiux": "uiux", "ui/ux": "uiux", "ui ux": "uiux", "ux": "uiux", "ui": "uiux", "design": "uiux", "wordpress": "wordpress", "wp": "wordpress"}
 _NAME_RX = re.compile(r"^\s*(seo|marketing|marketer|social media ad|social ad|social|ads?|coding|coder|code|bug\s?fix|debug|"
-                      r"security|sec|ui\s?/?\s?ux|uiux|ux|ui|design)"
+                      r"security|sec|ui\s?/?\s?ux|uiux|ux|ui|design|wordpress|wp)"
                       r"(?:\s*\(([^)]+)\)|\s+(~?[/][\w./\- ]+|[A-Za-z]:\\[^\n:]+|[\w.\-]+\.[a-z]{2,}))?"   # optional folder/site before the colon
                       r"\s*[:\-]\s*(.+)$", re.I | re.S)
 
