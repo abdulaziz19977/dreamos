@@ -249,6 +249,10 @@ def detect(text):
     ci = _cost.detect(text)                 # "cost", "policy", "policy <scope> auto"
     if ci:
         return ci
+    from . import rollback as _rb
+    rbi = _rb.detect(text)                  # "rollback [folder]", "snapshots", "undo code"
+    if rbi:
+        return rbi
     if re.match(r"^\s*(plugins?|agent plugins?|tool plugins?)\s*$", text, re.I):
         return ("plugins",)
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
@@ -937,6 +941,15 @@ def dispatch(run, intent):
             res = perms.policy_list()
         elif k == "policy_set":
             res = perms.set_policy(intent[1], intent[2])
+        elif k == "rollback":
+            from . import rollback, followup
+            tgt = intent[1] or (followup.last(run.ws_id) or {}).get("path")
+            res = rollback.restore(run, tgt, None) if tgt else "Kon folder ferot dibo? `rollback <folder>` dao (ba age ekta project-e kaj koro)."
+        elif k == "snapshots":
+            from . import rollback, followup
+            lp = (followup.last(run.ws_id) or {}).get("path")
+            snaps = rollback.list_snaps(lp)
+            res = ("📸 Snapshot:\n" + "\n".join("• " + s.name for s in snaps[:12])) if snaps else "Kono snapshot nei (agent kono project-e kaj korle nijei snapshot ney)."
         elif k == "agent_runs":
             from . import agenttrace
             res = agenttrace.recent(run.ws_id)

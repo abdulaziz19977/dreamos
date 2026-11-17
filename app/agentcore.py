@@ -402,6 +402,12 @@ def run(ctx, goal, folder=None, test_cmd=None, mode="general", provider=None, st
     msgs = [{"role": "user", "content": goal}]
     if job.project:
         job.ev("project", path=str(job.project))
+        if mode in ("code", "fix"):
+            try:
+                from . import rollback
+                rollback.snapshot_before(job)      # quiet snapshot so changes are undoable (`rollback`)
+            except Exception:
+                pass
     job.log(f"🤖 Agent kaj shuru ({providers.PROVIDERS.get(p, {}).get('label', p) if p else 'test'}{'' if native else ', JSON mode'})")
     max_steps = max_steps or int(db.get_setting("agent_max_steps", str(MAX_STEPS)) or MAX_STEPS)
     rejects, final, model_label, fails, reviews = 0, "", "", 0, 0

@@ -72,6 +72,10 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `cost` (ba `khoroch`) — kon model-e koto token/taka gelo (aj + shesh 7 din), model onujayi. Dashboard-eo ache.
 - `policy` — kon kaj DreamOS nijei korbe, kon kaj protibar jiggesh korbe tar list. Bodlate: `policy files.write auto` (nijei), `policy agent.code ask` (jiggesh korbe). **Taka / publish / send / production deploy kokhono auto hoy na** — oigula sob shomoy tomar approval chaibe.
 
+## 0o. Auto-rollback + Git
+- Agent kono project-e code/fix korar age **nijei snapshot** ney. Gondogol hole `rollback` (ba `undo code`, ba `rollback <folder>`) — aager obosthay ferot (ja bodleche shudhu ta; pore joga file muche na)। `snapshots` — list। Bondho: Settings `auto_snapshot` off।
+- **Git:** agent `git status/diff/log` nijei dekhe; `git commit` korte tomar folder-approval lage; **push/deploy tumi nijei koro** — agent push kore na।
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

@@ -300,6 +300,45 @@ def registry(job):
             except Exception:
                 pass
 
+    # ------------------------------------------------------------ git (read freely; commit needs folder approval; push is the owner's)
+    def _git(args, timeout=60):
+        cwd = job.home
+        try:
+            x = subprocess.run(["git"] + args, cwd=str(cwd), capture_output=True, text=True, timeout=timeout, errors="replace")
+            return ((x.stdout or "") + ("\n" + x.stderr if x.stderr.strip() else "")).strip() or "(no output)"
+        except FileNotFoundError:
+            return "git install nei"
+        except Exception as ex:
+            return f"git error: {str(ex)[:120]}"
+
+    @tool("git_status", "git status + branch of the job folder (read-only).", _s({}), show=lambda a: "")
+    def _git_status(a):
+        return _git(["status", "-sb"])
+
+    @tool("git_diff", "Show uncommitted changes (git diff). Optional 'staged' for staged diff. Read-only.",
+          _s({"staged": {"type": "boolean"}}), show=lambda a: "")
+    def _git_diff(a):
+        return _git(["diff"] + (["--cached"] if a.get("staged") else []))[:8000]
+
+    @tool("git_log", "Recent commits (git log, last 15). Read-only.", _s({}), show=lambda a: "")
+    def _git_log(a):
+        return _git(["log", "--oneline", "-15"])
+
+    @tool("git_commit", "Stage all changes and commit with a message (needs the user's approval for this folder). Does NOT push — the user "
+                        "pushes/deploys. Write clear messages; never commit secrets.",
+          _s({"message": {"type": "string"}}, ["message"]), show=lambda a: a.get("message", "")[:80])
+    def _git_commit(a):
+        msg = str(a.get("message", "")).strip()
+        if not msg:
+            return "commit message dao"
+        cwd = job.home
+        if cwd not in job.allowed_shell and cwd != job.work.resolve():
+            if not job.ctx.need("agent.shell", str(cwd), f"'{cwd}' folder-e git commit korbe: {msg[:80]}"):
+                return "DENIED"
+            job.allowed_shell.add(cwd)
+        _git(["add", "-A"])
+        return _git(["commit", "-m", msg])
+
     # ------------------------------------------------------------ web
     @tool("web_search", "Search the web for current information. Returns results (title, url, snippet) or a grounded answer with sources.",
           _s({"query": {"type": "string"}}, ["query"]), show=lambda a: a.get("query", ""))
