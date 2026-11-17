@@ -221,6 +221,12 @@ def detect(text):
     pdi = _pd.detect(text)                  # "pc check", "pc fix flush_dns", "install: vlc", "chrome install kore dao"
     if pdi:
         return pdi
+    from . import agenttrace as _tr
+    tri = _tr.detect(text)                  # "agent runs", "trace <id>"
+    if tri:
+        return tri
+    if re.match(r"^\s*(plugins?|agent plugins?|tool plugins?)\s*$", text, re.I):
+        return ("plugins",)
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
     if m:
         return ("code", m.group(2), m.group(3))
@@ -860,6 +866,21 @@ def dispatch(run, intent):
         elif k == "spec_rules":
             from . import specialists
             res = specialists.rules_cmd(run, intent[1], intent[2], intent[3])
+        elif k == "agent_runs":
+            from . import agenttrace
+            res = agenttrace.recent(run.ws_id)
+        elif k == "agent_trace":
+            from . import agenttrace
+            res = agenttrace.trace(run.ws_id, intent[1])
+        elif k == "plugins":
+            from . import agenttools
+            pl = agenttools.list_plugins()
+            if not pl:
+                res = ("🧩 Kono tool plugin nei. `data/plugins/` folder-e ekta .py file rakho jate `TOOLS = [{\"name\":..., \"desc\":..., "
+                       "\"fn\": lambda a, job: ...}]` ache — DreamOS oita agent-er tool hishebe load korbe (tomar nijer code).")
+            else:
+                res = "🧩 Tool plugins (data/plugins/):\n" + "\n".join(
+                    (f"✅ {f} — tool: {', '.join('plugin_'+n for n in names)}" if not err else f"❌ {f} — error: {err}") for f, names, err in pl)
         elif k == "spec_list":
             from . import specialists
             res = specialists.listing()

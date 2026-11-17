@@ -485,7 +485,105 @@ def registry(job):
         ans = job.ctx.ask_input(str(a.get("question", "")), "")
         return ans or "(user uttor dey ni — nijer best judgement diye egoo)"
 
+    # ------------------------------------------------------------ code mode: run several read-only tools in ONE call (fewer round-trips)
+    MULTI_SAFE = {"list_files", "read_file", "search_files", "fetch_url", "web_search", "knowledge", "ui_templates",
+                  "dep_scan", "security_headers", "pagespeed", "lint"}
+
+    @tool("multi", "Code mode: run SEVERAL read-only tools in ONE call to save steps (instead of one call at a time). Give 'calls': a list of "
+                   "{tool, args}. Allowed tools: " + ", ".join(sorted(MULTI_SAFE)) + ". Returns every result together. Use it to gather a lot "
+                   "at once (read many files, check several URLs). Not for tools that change things.",
+          _s({"calls": {"type": "array", "items": _s({"tool": {"type": "string"}, "args": {"type": "object"}}, ["tool"])}}, ["calls"]),
+          show=lambda a: f"({len(a.get('calls', []))} calls)")
+    def _multi(a):
+        calls = a.get("calls") or []
+        if not isinstance(calls, list) or not calls:
+            return "calls khali — ekta list dao: [{tool, args}, ...]"
+        out = []
+        for i, c in enumerate(calls[:12]):
+            name = str((c or {}).get("tool", "")).strip()
+            args = (c or {}).get("args") or {}
+            if name not in MULTI_SAFE:
+                out.append(f"=== [{i}] {name} — multi-te allowed na (shudhu read-only tool: {', '.join(sorted(MULTI_SAFE))}) ===")
+                continue
+            try:
+                r = T[name]["fn"](args if isinstance(args, dict) else {})
+            except Exception as ex:
+                r = f"error: {str(ex)[:200]}"
+            job.ev("tool", name=f"multi:{name}", arg=json.dumps(args, ensure_ascii=False)[:100])
+            out.append(f"=== [{i}] {name} {json.dumps(args, ensure_ascii=False)[:100]} ===\n{str(r)[:4000]}")
+        return "\n\n".join(out)
+
+    _load_plugins(T, tool, _s, job)                             # "everything is a plugin": drop-in tools from data/plugins/*.py (Noman's own)
     return T
+
+
+def plugin_dir():
+    from . import db
+    d = db.DATA / "plugins"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def list_plugins():
+    """-> [(file, [tool names], error_or_'')] for every .py in data/plugins/. Does not run plugin code beyond import."""
+    import importlib.util
+    out = []
+    for f in sorted(plugin_dir().glob("*.py")):
+        if f.name.startswith("_"):
+            continue
+        names, err = [], ""
+        try:
+            spec = importlib.util.spec_from_file_location(f"dsh_plugin_{f.stem}", f)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            for t in (getattr(mod, "TOOLS", []) or []):
+                if isinstance(t, dict) and t.get("name"):
+                    names.append(t["name"])
+        except Exception as ex:
+            err = str(ex)[:160]
+        out.append((f.name, names, err))
+    return out
+
+
+def _load_plugins(T, tool, _s, job):
+    """Load extra agent tools from data/plugins/*.py. Each file defines TOOLS = [{name, desc, params?, fn(args, job)}].
+    These are the owner's own files on his own PC (like installing an extension). Loaded safely with try/except; a broken
+    plugin never breaks the core tools."""
+    import importlib.util
+    try:
+        files = sorted(plugin_dir().glob("*.py"))
+    except Exception:
+        return
+    for f in files:
+        if f.name.startswith("_"):
+            continue
+        try:
+            spec = importlib.util.spec_from_file_location(f"dsh_plugin_{f.stem}", f)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        except Exception as ex:
+            from .log import log
+            log.info("plugin %s failed to import: %s", f.name, ex)
+            continue
+        for t in (getattr(mod, "TOOLS", []) or []):
+            try:
+                name = t["name"]
+                fn = t["fn"]
+                if not callable(fn) or name in T:
+                    continue
+                params = t.get("params") or _s({}, [])
+
+                def make(fn):
+                    def wrapped(a, _fn=fn):
+                        try:
+                            return str(_fn(a, job))[:8000]
+                        except Exception as ex:
+                            return f"plugin error: {str(ex)[:200]}"
+                    return wrapped
+                tool("plugin_" + name if not name.startswith("plugin_") else name, "[plugin] " + str(t.get("desc", name))[:300], params)(make(fn))
+            except Exception as ex:
+                from .log import log
+                log.info("plugin tool load failed in %s: %s", f.name, ex)
 
 
 def _look_public(job, url):
