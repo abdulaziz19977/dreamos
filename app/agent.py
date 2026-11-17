@@ -301,6 +301,11 @@ def detect(text):
     propi = _prop.detect(text)              # "proposal <client>: <brief>", "schedule <person>: <when>"
     if propi:
         return propi
+    from . import baseline as _bl, plugintest as _pt, wpbulk as _wb
+    for _m in (_bl, _pt, _wb):              # baseline create|check|accept / plugintest ... / fleet health|updates|update
+        _i = _m.detect(text)
+        if _i:
+            return _i
     import re as _re
     mvb = _re.match(r"^\s*voice\s+bangla\s*(\S+)?\s*$", text, _re.I)
     if mvb:
@@ -1104,6 +1109,33 @@ def dispatch(run, intent):
         elif k == "schedule":
             from . import proposal
             res = proposal.schedule(run, intent[1], intent[2], llm)
+        elif k == "baseline_create":
+            from . import baseline
+            res = baseline.create(run, intent[1])
+        elif k == "baseline_check":
+            from . import baseline
+            res = baseline.check(run, intent[1])
+        elif k == "baseline_accept":
+            from . import baseline
+            res = baseline.accept(run, intent[1])
+        elif k == "plugintest_site":
+            from . import plugintest
+            res = plugintest.site_cmd(intent[1], intent[2])
+        elif k == "plugintest_live":
+            from . import plugintest
+            res = plugintest.live_test(run, intent[1], intent[2], intent[3])
+        elif k == "plugintest":
+            from . import plugintest
+            res = plugintest.static_cmd(run, intent[1])
+        elif k == "fleet_health":
+            from . import wpbulk
+            res = wpbulk.health(run)
+        elif k == "fleet_updates":
+            from . import wpbulk
+            res = wpbulk.updates_cmd(run, intent[1])
+        elif k == "fleet_update":
+            from . import wpbulk
+            res = wpbulk.update_site(run, intent[1], intent[2])
         elif k == "voice_bn":
             from . import voice as _v
             res = _v.set_bn_voice(intent[1]) if intent[1] else _v.bn_voices_list()

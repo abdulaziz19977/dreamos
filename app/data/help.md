@@ -146,6 +146,17 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `ab test: A 12/200, B 25/210` — Bayesian A/B: B shotti bhalo kina, expected lift, 95% range, shiddhanto.
 - `ad split 1000: A 12/200, B 25/210, C 3/90` — budget kon ad-e koto bhag (Thompson sampling, shobai-ke 5% shikhar jonno). Shudhu poramorsho; taka tumi khoroch korba.
 
+## 0D. Site safety + fleet (1.0.83)
+- `baseline create <site|folder>` — site clean thakte shob code file-er fingerprint (sha256) rakhe. Prothome `siteguard scan` diye clean-e dekho, tarpor baseline nao.
+- `baseline check <site|folder|all>` — ager baseline-er sathe milay: notun/bodlano/muche-jawa file. `uploads/`-e notun .php = 🔴 critical, mu-plugins/core/wp-config = 🟠. Ek plugin-e onek file bodlale "shombhoboto update" bole ek line-e dey. Scanner-er na-chena malware-o dhore, karon "file-ta kal chilo na" eta-i proman.
+- `baseline accept <site>` — change gulo tumi dekhe nilam bole current state-ke notun baseline koro.
+- `plugin test <folder>` — plugin/theme folder-er static check: PHP syntax (php thakle), header/readme version milche kina, ABSPATH guard, eval/var_dump/unsafe SQL/echo $_GET, nonce nai, BOM/whitespace. Kichu bodlay na.
+- `plugintest site add <siteguard-naam>` — tomar nijer TEST site-ke allow-list-e rakho. Live customer site-e kokhono install hobe na.
+- `plugin test <folder> on <test-site> [--keep]` — approval niye test site-e install+activate kore home/login/admin/REST page, PHP fatal, debug.log dekhe; tarpor deactivate (`--keep` dile active thake).
+- `fleet health` — tomar shob WordPress site: up/down, speed, SSL koto din, ar (SSH+WP-CLI thakle) koto plugin/theme update baki.
+- `fleet updates [site]` — shudhu pending update-er list.
+- `fleet update <site> [plugins|themes]` — approval niye: age database export, version mone rekhe update, tarpor site khule dekhe; 5xx/PHP fatal hole purono version-e auto-rollback. WordPress core update eta diye hoy na (wp-admin theke nijer icchay koro). Site age-i bhanga thakle update-i shuru kore na.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.
