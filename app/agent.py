@@ -266,6 +266,10 @@ def detect(text):
     pbi = _pb.detect(text)                  # "brain <folder>", "brain <folder>: <note>"
     if pbi:
         return pbi
+    from . import trackers as _tk
+    tki2 = _tk.detect(text)                 # licence / lead / invoice trackers
+    if tki2:
+        return tki2
     if re.match(r"^\s*(plugins?|agent plugins?|tool plugins?)\s*$", text, re.I):
         return ("plugins",)
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
@@ -974,6 +978,30 @@ def dispatch(run, intent):
         elif k == "brain_show":
             from . import projectbrain
             res = projectbrain.show(intent[1])
+        elif k == "lic_add":
+            from . import trackers
+            res = trackers.licence_add(run.ws_id, intent[1], intent[2], intent[3], intent[4])
+        elif k == "lic_list":
+            from . import trackers
+            res = trackers.licences(run.ws_id)
+        elif k == "lead_add":
+            from . import trackers
+            res = trackers.lead_add(run.ws_id, intent[1], intent[2])
+        elif k == "lead_note":
+            from . import trackers
+            res = trackers.lead_note(run.ws_id, intent[1], intent[2])
+        elif k == "lead_stage":
+            from . import trackers
+            res = trackers.lead_stage(run.ws_id, intent[1], intent[2])
+        elif k == "lead_show":
+            from . import trackers
+            res = trackers.lead_show(run.ws_id, intent[1])
+        elif k == "lead_list":
+            from . import trackers
+            res = trackers.leads(run.ws_id)
+        elif k == "quote":
+            from . import trackers
+            res = trackers.invoice_draft(run.ws_id, intent[1], intent[2], intent[3], intent[4])
         elif k == "agent_runs":
             from . import agenttrace
             res = agenttrace.recent(run.ws_id)

@@ -80,6 +80,12 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `codebase: <proshno>` (ba `khoj <folder>: <ki khujcho>`) — project-e kothay kono function/feature/string ache ta khuje ber kore ar AI diye bujhiye dey (jemon `khoj ~/ecomsuite: checkout kothay handle hoy`)। Agent-o kaj-er age `code_search` diye khuje ney।
 - **Project brain:** protita project-er plan/decision/progress session-er por-o mone thake. Agent kaj-er age seta pore, kaj-er por nijei update kore — tai boro SaaS-e thread hariye jay na. `brain <folder>` — dekho; `brain <folder>: <note>` — tumi jog koro.
 
+## 0q. Business tracker — licence, lead, invoice
+- **Licence / sales:** `licence add <product> <customer> [amount] [expires]`, `licences` — ke ki kinlo, total income, expire kobe (tomar plugin licence-er jonno)।
+- **Lead / CRM:** `lead add <naam>: <note>`, `lead note <id>: <kotha>`, `lead stage <id> new/talking/won/lost`, `lead <id>`, `leads` — academy student ba client lead track (stage onujayi)।
+- **Quotation draft:** `quote <customer> <amount> for <ja>` — DreamLance IT branding-e ekta DRAFT quotation banay; pathano tumi nijei koro. (Invoice tracking tomar aager `invoice ...` / `invoices` command-eo ache।)
+- Shob-i Dashboard-e count hishebe-o dekhabe.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

@@ -42,6 +42,11 @@ def data(ws_id=None):
         d["cost_today"] = round(c["today"]["cost"], 3)
     except Exception:
         d["cost7"] = d["cost_today"] = None
+    try:
+        from . import trackers
+        d["biz"] = trackers.counts(ws_id or (rows[0]["id"] if rows else 1))
+    except Exception:
+        d["biz"] = {}
     d["generated"] = int(time.time())
     return d
 
@@ -73,6 +78,9 @@ def text(ws_id=None):
         lines.append(f"🩺 PC health: {d['pc_health']}/100")
     if d.get("cost7") is not None:
         lines.append(f"💰 Khoroch: aj ${d.get('cost_today', 0)} · shesh 7 din ${d['cost7']}")
+    b = d.get("biz") or {}
+    if any(b.values()):
+        lines.append(f"🔑 Licence: {b.get('licences', 0)} · 👥 Lead: {b.get('leads', 0)} ({b.get('leads_won', 0)} won)")
     tot_pending = sum(p["pending"] for p in pj)
     if tot_pending:
         lines.append(f"\n📋 Queue-te {tot_pending} ta pending kaj (`q run` diye koro)")
