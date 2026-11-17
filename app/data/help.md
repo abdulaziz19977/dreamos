@@ -46,6 +46,10 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `routine on weekly` — robibar rat-e team report + improve nijei
 - `app setup` — Flutter / Android ready kina, na thakle steps; `app new: <ki app>` — notun Flutter app (screen + test); `app build <folder>` — test pass hole Android APK (⬇); iPhone-er jonno Mac lage
 
+## 0i. Nije theke problem dhora (self-audit)
+- `self audit` (ba `problem khojo`, `shob thik ache ki`) — DreamOS nijei tomar shesh project + registered site + computer check kore ar ki ki thik korar dorkar bole dey: dependency-r CVE, code lint, page-e kacha code, site-er security header + PageSpeed, PC-r health — ek jaygay.
+- `routine on audit` — proti shombar 10:00 nijei audit kore, **boro problem pele** phone/Telegram-e age theke alert dey (clean thakle chup thake). Kichu nijei bodlay na.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

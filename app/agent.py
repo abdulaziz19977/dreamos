@@ -229,6 +229,10 @@ def detect(text):
     cxi = _cx.detect(text)                  # "bujhao <file/folder/url>", "explain <x>"
     if cxi:
         return cxi
+    from . import selfaudit as _sa
+    sai = _sa.detect(text)                  # "self audit", "problem khojo"
+    if sai:
+        return sai
     if re.match(r"^\s*(plugins?|agent plugins?|tool plugins?)\s*$", text, re.I):
         return ("plugins",)
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
@@ -873,6 +877,9 @@ def dispatch(run, intent):
         elif k == "explain":
             from . import comprehend
             res = comprehend.explain(run, intent[1], llm)
+        elif k == "self_audit":
+            from . import selfaudit
+            res = selfaudit.scheduled(run.ws_id, notify) if getattr(run, "unattended", False) else selfaudit.run(run, deep=True)
         elif k == "agent_runs":
             from . import agenttrace
             res = agenttrace.recent(run.ws_id)
