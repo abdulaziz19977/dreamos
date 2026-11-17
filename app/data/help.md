@@ -163,6 +163,12 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `invoice pdf Rahim: Logo 5000; Hosting 2000 due 2026-12-05 [usd|aed]` — DreamLance IT branded PDF (DLIT-সাল-নম্বর). `invoice pdf Rahim 5000 for Logo`. `invoice pdf DLIT-2026-003` abar banao. `invoice pay info: bKash 01XXXXXXXXX` ekbar dile shob PDF-e thake. `invoice mark DLIT-… paid`. Ami pathai na.
 - `reconcile <bkash.csv>` — bKash/Nagad/bank statement-e received taka ke unpaid invoice-er sathe milay: ✅ sure / 🟡 maybe / ❓ mile ni / ⏳ unpaid. Nijer theke kichu paid kore na — command dey, tumi chalao.
 
+## 0F. Reply draft, export, benchmark, phone (1.0.85)
+- `draft reply: <customer-er message>` (ba `draft reply whatsapp|email|fb: …`) — 3 ta reply (short / friendly / formal) customer-er bhashay. Price/policy tomar `docs add` kora file theke; na pele `[fill: …]` rekhe dey, nijer theke baniye bole na. Refund/legal/complaint hole ⚠️. **Kokhono pathay na** — tumi copy kore pathao.
+- `export leads|licences|invoices|clients|ranks|metrics|all [csv]` — Excel/Google Sheets-e kholar moto .xlsx (header, frozen row, number real number). Google Sheets-e likhte pari na (Google login nei) — Drive-e upload kore "Open with Google Sheets".
+- `benchmark` — ~55 ta command thik jaygay route hocche kina dekhe, ager run-er sathe milay: notun update kono purono command bhenge dile sathe-sathe dhore. `benchmark history`.
+- **Phone page:** browser-e `http://<PC-IP>:8000/m` (ba tomar tunnel/Telegram link) — boro button-e: queue, leads, licence, AI khoroch, PC health, unpaid taka, quick command (digest, fleet health, anomalies…), permission Allow/Deny, ar nicher box-e je kono command. Token prothombar lage (`dreamos token`), tarpor browser mone rakhe. "Add to Home screen" dile app-er moto.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

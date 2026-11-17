@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1222">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg">
+<title>DreamOS — Phone</title>
+<style>
+:root{--bg:#0f1222;--card:#1a1e36;--line:#2b3157;--tx:#eef0ff;--mut:#9aa1c9;--ac:#6d5efc;--ok:#34d399;--bad:#f87171;--warn:#fbbf24}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5fb;--card:#fff;--line:#dfe2f2;--tx:#14172b;--mut:#5b6286;--ac:#4f46e5}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{padding:14px 14px calc(88px + env(safe-area-inset-bottom))}
+h1{font-size:18px;margin:2px 0 12px;display:flex;justify-content:space-between;align-items:center}
+h1 small{font-weight:400;color:var(--mut);font-size:12px}
+h2{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin:20px 0 8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:76px}
+.card .v{font-size:24px;font-weight:700}.card .l{font-size:12px;color:var(--mut)}.card .s{font-size:11px;color:var(--mut)}
+button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 12px;min-height:48px;cursor:pointer;text-align:left}
+button:active{transform:scale(.98)}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.go{background:var(--ac);border-color:var(--ac);color:#fff}.no{border-color:var(--bad);color:var(--bad)}
+.perm{background:var(--card);border:1px solid var(--warn);border-radius:14px;padding:12px;margin-bottom:10px}
+.perm .w{color:var(--mut);font-size:13px;margin:6px 0;white-space:pre-wrap}
+.row{display:flex;gap:8px;margin-top:8px}.row button{flex:1;text-align:center}
+#out{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;white-space:pre-wrap;word-break:break-word;font-size:14px;display:none;margin-top:12px}
+#out .st{color:var(--mut);font-size:12px;margin-bottom:6px}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
+#bar input{flex:1;font:inherit;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+#bar button{padding:12px 16px;text-align:center}
+.pill{display:inline-block;font-size:11px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);color:var(--mut)}
+.proj{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.proj:last-child{border:0}.proj span{color:var(--mut);font-size:12px;text-align:right}
+</style>
+</head>
+<body>
+<h1>🌙 DreamOS <small id="stamp">…</small></h1>
+<div id="waiting"></div>
+<div class="grid" id="cards"></div>
+<h2>Taka</h2><div class="card" id="money">…</div>
+<h2>Quick</h2><div class="quick" id="quick"></div>
+<div id="out"></div>
+<h2>Project</h2><div class="card" id="projs">…</div>
+<div id="bar"><input id="cmd" placeholder="Command likho… (jemon: digest)" enterkeyhint="send" autocomplete="off" autocapitalize="off"><button class="go" id="send">▶</button></div>
+<script>
+(function(){const m=location.hash.match(/token=([A-Za-z0-9_\-]+)/);if(m){try{localStorage.setItem('dos_token',m[1])}catch(e){}history.replaceState(null,'',location.pathname)}})();
+let TOKEN='';try{TOKEN=localStorage.getItem('dos_token')||''}catch(e){}
+let WS=1;try{WS=+(localStorage.getItem('dos_ws')||1)}catch(e){}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(path,body){
+  if(!TOKEN){try{const r=await fetch('/auth/local');if(r.ok){TOKEN=(await r.json()).token||''}}catch(e){}}
+  if(!TOKEN){TOKEN=(window.prompt('DreamOS token (PC-te terminal-e `dreamos token` likhle pabe):')||'').trim()}
+  if(TOKEN){try{localStorage.setItem('dos_token',TOKEN)}catch(e){}}
+  const r=await fetch(path,{method:body?'POST':'GET',headers:{'x-token':TOKEN,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(r.status==401){TOKEN='';try{localStorage.removeItem('dos_token')}catch(e){}throw new Error('token bhul')}
+  return r.json();
+}
+function clean(t){return String(t||'').replace(/\[\[(?:path|open|file|link):[^\]]*\]\]/g,'').replace(/\[\[details\]\]/g,'\n— — —\n').trim()}
+function show(t,st){const o=$('out');o.style.display='block';o.innerHTML=(st?'<div class="st">'+esc(st)+'</div>':'')+esc(clean(t));o.scrollIntoView({behavior:'smooth',block:'nearest'})}
+let timer=null;
+async function poll(rid){
+  clearInterval(timer);
+  const tick=async()=>{let r;try{r=await api('/api/run/'+rid)}catch(e){return}
+    if(r.status=='done'||r.status=='error'){clearInterval(timer);show(r.result||'(kono output nei)',r.status=='done'?'✅ shesh':'❌ error');load();return}
+    show((r.steps||[]).slice(-6).join('\n')||'Kaj cholche…',(r.status||'').toUpperCase()+'…');
+    if(r.status=='needs_permission')load()};
+  timer=setInterval(tick,1500);tick();
+}
+async function run(text){
+  text=(text||'').trim();if(!text)return;
+  show('Pathachchi…',text);
+  try{const r=await api('/api/chat',{ws:WS,text});
+    if(r.run_id){poll(r.run_id)}else{show(r.reply||(r.done&&r.done.reply)||JSON.stringify(r),'✅ '+text)}
+  }catch(e){show(String(e.message||e),'❌')}
+}
+async function decide(id,allow,level){
+  try{await api('/api/run/'+id+'/decide',{allow,level:level||'once',via:'tap'})}catch(e){}
+  load();poll(id);
+}
+function render(d){
+  $('stamp').textContent=new Date(d.ts*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  $('waiting').innerHTML=(d.waiting||[]).map(w=>`<div class="perm"><b>🔐 Permission lagbe</b> <span class="pill">${esc(w.risk)}</span><div>${esc(w.label)}</div><div class="w">${esc(w.why)}</div>
+    <div class="row"><button class="go" onclick="decide('${esc(w.id)}',true,'once')">Allow once</button><button class="no" onclick="decide('${esc(w.id)}',false)">Deny</button></div></div>`).join('');
+  $('cards').innerHTML=d.cards.map(c=>`<button class="card" onclick="run('${esc(c.cmd)}')"><div class="l">${esc(c.icon)} ${esc(c.label)}</div><div class="v">${esc(c.value)}</div><div class="s">${esc(c.sub||'')}</div></button>`).join('');
+  const m=d.money||{};const parts=Object.entries(m.unpaid||{}).map(([k,v])=>v.toLocaleString()+' '+k).join(' + ');
+  $('money').innerHTML=m.unpaid_n?`<b>${m.unpaid_n}</b> ta unpaid invoice${m.overdue_n?` · <span style="color:var(--bad)">${m.overdue_n} overdue</span>`:''}<div class="s" style="color:var(--mut)">${esc(parts)}</div>`:'<span style="color:var(--mut)">Kono unpaid invoice nei ✅</span>';
+  $('quick').innerHTML=d.quick.map(q=>`<button onclick="run('${esc(q.cmd)}')">${esc(q.label)}</button>`).join('');
+  $('projs').innerHTML=(d.projects||[]).map(p=>`<div class="proj"><div>${esc(p.name)}</div><span>${p.pending?p.pending+' queue · ':''}${esc((p.last||'').slice(0,28))}</span></div>`).join('')||'—';
+}
+async function load(){try{render(await api('/api/phone?ws='+WS))}catch(e){$('stamp').textContent=String(e.message||e)}}
+$('send').onclick=()=>{const v=$('cmd').value;$('cmd').value='';run(v)};
+$('cmd').addEventListener('keydown',e=>{if(e.key==='Enter'){$('send').click()}});
+load();setInterval(load,30000);
+</script>
+</body>
+</html>

@@ -32,7 +32,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth", "/api/guideline", "/api/siteguard", "/api/pcdoctor", "/api/dashboard")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth", "/api/guideline", "/api/siteguard", "/api/pcdoctor", "/api/dashboard", "/api/phone")
 
 
 def hash_tok(t):
@@ -1153,6 +1153,18 @@ def siteguard_del(name: str):
 def dashboard_get():
     from . import dashboard
     return dashboard.data()
+
+
+@app.get("/api/phone")
+def phone_get(request: Request, ws: int = 1):
+    from . import phone
+    waiting = [r.public() | {"user": r.user, "ws_id": r.ws_id, "text": r.text} for r in agent.RUNS.values() if r.status == "needs_permission"]
+    return phone.data(ws, waiting)
+
+
+@app.get("/m")
+def phone_page():
+    return FileResponse(BASE / "static" / "m.html")
 
 
 @app.get("/api/pcdoctor")

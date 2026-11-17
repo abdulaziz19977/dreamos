@@ -303,6 +303,11 @@ def detect(text):
         return propi
     from . import baseline as _bl, plugintest as _pt, wpbulk as _wb
     from . import arabic as _ar, changelog as _cl, invoicepdf as _ip, reconcile as _rc
+    from . import exporter as _ex, replydraft as _rd, benchmark as _bm
+    for _m in (_ex, _rd, _bm):              # export <what> / draft reply: <msg> / benchmark
+        _i = _m.detect(text)
+        if _i:
+            return _i
     for _m in (_ip, _rc, _cl, _ar):         # invoice pdf / reconcile <csv> / changelog <repo> / arabic <topic>
         _i = _m.detect(text)
         if _i:
@@ -1114,6 +1119,18 @@ def dispatch(run, intent):
         elif k == "schedule":
             from . import proposal
             res = proposal.schedule(run, intent[1], intent[2], llm)
+        elif k == "export":
+            from . import exporter
+            res = exporter.run(run, intent[1], intent[2])
+        elif k == "reply_draft":
+            from . import replydraft
+            res = replydraft.draft(run, intent[1], intent[2], llm)
+        elif k == "benchmark":
+            from . import benchmark
+            res = benchmark.run(run)
+        elif k == "benchmark_history":
+            from . import benchmark
+            res = benchmark.history()
         elif k == "arabic":
             from . import arabic
             res = arabic.run(run, intent[1], intent[2], llm, intent[3])
