@@ -8,6 +8,33 @@ from .log import log
 
 LANGS = {"bn": "bn", "en": "en", "hi": "hi", "ar": "ar"}   # first part of the UI lang code
 EDGE_VOICES = {"bn": "bn-BD-PradeepNeural", "en": "en-US-AriaNeural", "hi": "hi-IN-SwaraNeural", "ar": "ar-QA-AmalNeural"}
+# Bangla voice choices the user can pick (edge-tts, bn-BD = Bangladeshi accent). "Shadhin Bangla" = natural Bangladeshi male.
+BN_VOICES = {
+    "shadhin": ("Shadhin Bangla", "bn-BD-PradeepNeural"),       # Bangladeshi male (default)
+    "nabanita": ("Nabanita (meye)", "bn-BD-NabanitaNeural"),    # Bangladeshi female
+    "pradeep": ("Pradeep (chhele)", "bn-BD-PradeepNeural"),
+    "bashkar": ("Bashkar (India Bangla)", "bn-IN-BashkarNeural"),
+    "tanishaa": ("Tanishaa (India Bangla, meye)", "bn-IN-TanishaaNeural"),
+}
+
+
+def bn_voices_list():
+    cur = db.get_setting("tts_voice_bn", "") or EDGE_VOICES["bn"]
+    out = ["🎙 Bangla voice (bachte: `voice bangla <naam>`):"]
+    for k, (label, vid) in BN_VOICES.items():
+        out.append(f"{'🟢' if vid == cur else '⚪'} {k} — {label}")
+    return "\n".join(out)
+
+
+def set_bn_voice(name):
+    k = (name or "").strip().lower().replace(" ", "").replace("bangla", "") or "shadhin"
+    k = {"shadhinbangla": "shadhin", "free": "shadhin"}.get(k, k)
+    if k not in BN_VOICES:
+        return "Oi voice nei. Ache: " + ", ".join(BN_VOICES) + f". Jemon `voice bangla shadhin`."
+    label, vid = BN_VOICES[k]
+    db.set_setting("tts_voice_bn", vid)
+    db.set_setting("tts_engine_bn", "edge")
+    return f"✅ Bangla voice set korlam: {label} ({vid}). Voice-e kichu bolle ekhon ei kontho-e shunbe."
 CACHE = db.DATA / "tts_cache"
 _model = {"m": None, "name": None, "state": "idle", "err": ""}
 INSTALL = {"status": "idle", "log": ""}

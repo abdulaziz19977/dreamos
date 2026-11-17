@@ -433,6 +433,19 @@ def registry(job):
         from . import specialists
         return specialists.knowledge(str(a.get("topic", ""))) or "ei topic-er knowledge pack nai (seo/marketing/social/code/bugfix/security/uiux)"
 
+    # ------------------------------------------------------------ AI subtitles (transcribe -> SRT -> translate -> burn)
+    @tool("subtitle", "Make subtitles for a video on this PC: transcribe (local), build an SRT, optionally translate (e.g. 'Gulf Arabic', "
+                      "'Bangla', 'English'), and burn them into the video. Give the video path and optional target language.",
+          _s({"video": {"type": "string"}, "translate_to": {"type": "string"}, "burn": {"type": "boolean"}}, ["video"]),
+          show=lambda a: a.get("video", ""))
+    def _subtitle(a):
+        from . import subtitles
+        pth, err = job.resolve(a.get("video", ""))
+        if err:
+            return err
+        return subtitles.make(job.ctx, str(pth), str(a.get("translate_to") or ""), a.get("burn", True))
+
+    # ------------------------------------------------------------ WordPress (the owner's own sites, via REST app-password)
     # ------------------------------------------------------------ WordPress (the owner's own sites, via REST app-password)
     @tool("wp_posts", "Read posts from one of the owner's WordPress sites (by its short name from `wp list`). Read-only.",
           _s({"site": {"type": "string"}, "status": {"type": "string"}}, ["site"]), show=lambda a: a.get("site", ""))

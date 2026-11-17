@@ -242,6 +242,17 @@ def detect(text):
     vui = _vu.detect(text)                  # "watch <video>"
     if vui:
         return vui
+    from . import subtitles as _sub
+    subi = _sub.detect(text)                # "subtitle <video> [to <lang>]"
+    if subi:
+        return subi
+    import re as _re
+    mvb = _re.match(r"^\s*voice\s+bangla\s*(\S+)?\s*$", text, _re.I)
+    if mvb:
+        return ("voice_bn", (mvb.group(1) or "").strip())
+    mcv = _re.match(r"^\s*(?:conversation|convo|kotha bola)\s+(on|off|chalu|bondho)\s*$", text, _re.I)
+    if mcv:
+        return ("convo", mcv.group(1).lower() in ("on", "chalu"))
     from . import queue_work as _qw
     qwi = _qw.detect(text)                  # "q add: ...", "q run", "q", "q clear"
     if qwi:
@@ -924,6 +935,16 @@ def dispatch(run, intent):
         elif k == "watch_video":
             from . import videounderstand
             res = videounderstand.explain(run, intent[1], "", llm)
+        elif k == "subtitle":
+            from . import subtitles
+            res = subtitles.make(run, intent[1], intent[2], True, llm)
+        elif k == "voice_bn":
+            from . import voice as _v
+            res = _v.set_bn_voice(intent[1]) if intent[1] else _v.bn_voices_list()
+        elif k == "convo":
+            db.set_setting("voice_convo", "on" if intent[1] else "off")
+            res = ("🎙 Conversation mode chalu — voice-e kotha bolle DreamOS uttor-er por abar nijei shunbe (wake word lage na, tumi 'thamo' bolle thambe)."
+                   if intent[1] else "Conversation mode bondho.")
         elif k == "q_add":
             from . import queue_work
             qid = queue_work.add(run.ws_id, intent[1])

@@ -603,10 +603,12 @@ function handsFree(on){HF=on;if(!on){try{hfRec&&hfRec.stop()}catch(e){}hfRec=nul
   const start=()=>{if(!HF)return;const r=new SR();hfRec=r;r.lang=$('lang').value;r.continuous=true;r.interimResults=false;
     r.onresult=e=>{const res=e.results[e.results.length-1];if(!res.isFinal||mode=='speaking'||mode=='thinking')return;const t=res[0].transcript.trim();
       const m=t.match(wakeRx());if(m){const rest=m[1].trim();fromMic=true;send(rest||('ok '+(S.assistant||'Don')))}
-      else if(HFCONV){HFCONV=false;fromMic=true;send(t)}};
+      else if(HFCONV){HFCONV=false;if(/^(thamo|tham|stop|bondho|chup|থামো|থাম|বন্ধ|চুপ)\b/i.test(t)){return}fromMic=true;send(t)}};
     r.onend=()=>{if(HF)setTimeout(start,400)};r.onerror=ev=>{if(ev.error=='not-allowed'){HF=false;$('hf').checked=false;uiAlert('Mic permission dao.')}};
     try{r.start()}catch(e){}};start()}
 let HFCONV=false;
+function convoRearm(){try{if(HF&&S&&S.voice_convo=='on'&&SR){HFCONV=true}}catch(e){}}
+
 let ANN=Date.now()/1000;
 setInterval(async()=>{try{const r=await api('/api/tasks/announce?ws='+WS+'&since='+ANN);ANN=r.now;for(const a of r.items){$('caption').textContent=a.text;speak(a.speak);notify2((S.assistant||'Don')+' — reminder',a.text.replace(/^⏰\s*/,''));loadTasks()}}catch(e){}},60000);
 async function hydrateImages(){
@@ -860,7 +862,7 @@ async function pollRun(suggest,text){
   $('runAct').innerHTML=act;
   if(r.status=='done'||r.status=='error'){
     clearInterval(runTimer);stopPerm();const sh=sayPart(r.result);$('caption').textContent=sh.length>300?sh.slice(0,300)+'…':sh;
-    speak(sh);setTimeout(()=>{$('runBox').style.display='none'},15000);await refresh();
+    speak(sh,convoRearm);setTimeout(()=>{$('runBox').style.display='none'},15000);await refresh();
     if(suggest&&await uiConfirm('Ei kaj ta tumi bar bar korcho. Schedule kore dibo? (e.g. "daily 09:00" ba "every 60 min")')){
       const sc=await uiPrompt('Schedule:','','daily 09:00');if(sc)await api('/api/workflows',{ws:WS,command:text,schedule:sc})}
   }

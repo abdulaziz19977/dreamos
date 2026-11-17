@@ -93,6 +93,11 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 ## 0s. Video / screen recording bujhe
 - `watch <video-path>` (ba `bujhao <video.mp4>`) — DreamOS video theke keyframe ber kore, audio transcribe kore (local whisper thakle), ar dekhe bole ki hochche — bug repro, tutorial, demo, Reel. Tomar PC-tei chole, kothao upload hoy na.
 
+## 0t. AI subtitle + Voice conversation + Bangla voice
+- **AI subtitle:** `subtitle <video.mp4>` — DreamOS video transcribe kore (local, PC-tei), SRT banay, ar video-te subtitle boshay (burn)। Translate-o: `subtitle <video.mp4> to Gulf Arabic` (ba Bangla / English) — tomar Reel-er jonno. SRT ar subtitle-boshano video dutai pabe.
+- **Voice conversation:** `conversation on` — voice-e kotha bolle DreamOS uttor-er por abar nijei shone (protibar wake word lage na), "thamo" bolle thame। `conversation off` bondho.
+- **Bangla voice:** `voice bangla` — list; `voice bangla shadhin` — **Shadhin Bangla** (Bangladeshi kontho) set kore। Onnoগুলা: nabanita (meye), pradeep, bashkar.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.
