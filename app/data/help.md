@@ -46,6 +46,11 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `routine on weekly` — robibar rat-e team report + improve nijei
 - `app setup` — Flutter / Android ready kina, na thakle steps; `app new: <ki app>` — notun Flutter app (screen + test); `app build <folder>` — test pass hole Android APK (⬇); iPhone-er jonno Mac lage
 
+## 0h. Je kono kisu bujhe nao (understand anything)
+- `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
+- Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.
+- Agent-ra kaj-er age `understand` tool diye project-ta bujhe ney — tai boro system-e kom bhul kore.
+
 ## 0g. Specialist agent — naam dhore dakle nijei puro kaj kore
 - `specialist` (ba `agents`) — list. Protita agent ekjon senior expert: nijei plan kore, tool diye kaj kore, browse / research kore, nije check kore, sheshe Banglish-e bole. Publish / send / deploy / taka khoroch nije kore na — draft diye tomake dekhay, tumi click koro. (Control center → Specialist agent tab-e button-o ache.)
 - `seo: <site ba lokkho>` — SEO Agent: site audit (title, meta, heading, schema, sitemap, speed, broken link), keyword map, on-page fix (DreamOS site chalale admin-e, noile ready kore paste korar jonno), technical SEO, **white-hat** backlink plan + outreach draft (PBN / spam link na), content calendar. Jemon `seo: shopnowbd.net`

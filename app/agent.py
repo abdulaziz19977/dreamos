@@ -225,6 +225,10 @@ def detect(text):
     tri = _tr.detect(text)                  # "agent runs", "trace <id>"
     if tri:
         return tri
+    from . import comprehend as _cx
+    cxi = _cx.detect(text)                  # "bujhao <file/folder/url>", "explain <x>"
+    if cxi:
+        return cxi
     if re.match(r"^\s*(plugins?|agent plugins?|tool plugins?)\s*$", text, re.I):
         return ("plugins",)
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
@@ -866,6 +870,9 @@ def dispatch(run, intent):
         elif k == "spec_rules":
             from . import specialists
             res = specialists.rules_cmd(run, intent[1], intent[2], intent[3])
+        elif k == "explain":
+            from . import comprehend
+            res = comprehend.explain(run, intent[1], llm)
         elif k == "agent_runs":
             from . import agenttrace
             res = agenttrace.recent(run.ws_id)

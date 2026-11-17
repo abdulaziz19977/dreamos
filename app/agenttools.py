@@ -394,6 +394,20 @@ def registry(job):
         from . import specialists
         return specialists.knowledge(str(a.get("topic", ""))) or "ei topic-er knowledge pack nai (seo/marketing/social/code/bugfix/security/uiux)"
 
+    # ------------------------------------------------------------ understand anything (file / folder / codebase / url)
+    @tool("understand", "Understand a file, a whole project folder/codebase, or a URL and get a clear explanation (what it is, how it's "
+                        "organized, key parts, anything notable). Use it to grasp a project BEFORE working on it. Read-only.",
+          _s({"target": {"type": "string"}}, ["target"]), show=lambda a: a.get("target", ""))
+    def _understand(a):
+        from . import comprehend
+        tgt = str(a.get("target", "")).strip()
+        if not re.match(r"^https?://", tgt):
+            p, err = job.resolve(tgt)
+            if err:
+                return err
+            tgt = str(p)
+        return comprehend.explain(job.ctx, tgt)
+
     # ------------------------------------------------------------ deeper real-world tools (security / seo / code)
     @tool("dep_scan", "Security: scan a project folder's dependencies (requirements.txt / package.json / composer.json) for known "
                       "vulnerabilities (CVE) via the OSV database. Read-only. Give the folder path.",

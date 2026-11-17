@@ -527,6 +527,17 @@ def _prepare(d, user):
                     return {"done": {"run_id": run.id, "reply": "Error ta dekhe fix khujchi…", "model": "agent", "task_type": "run", "why": "pc_error", "cost": 0}}
             except Exception as e:
                 log.info("pc error-shot route failed: %s", e)
+    if not fx and imgs:                                 # an attached image + "eta ki / bujhao" -> explain what it is
+        from . import comprehend as _cx
+        if _cx.detect(text) or re.search(r"\b(ki|kisu|what|bujh|explain|dekho|chobi|image)\b", text, re.I):
+            try:
+                class _R:
+                    pass
+                r = _R(); r.ws_id = ws_id
+                ans = _cx.explain(r, text, agent.llm, imgs)
+                return {"done": _say(ws_id, ans, "vision", "vision", "image bujhlam — AI call", )}
+            except Exception as e:
+                log.info("comprehend image route failed: %s", e)
     intent = (fx + (imgs,)) if fx else (None if imgs else agent.detect(text))
     if (not intent and not imgs and db.get_setting("auto_understand", "1") == "1" and brain.looks_like_task(text)
             and router.choose("simple", ws_id)[0]):
