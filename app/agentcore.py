@@ -519,6 +519,12 @@ def run(ctx, goal, folder=None, test_cmd=None, mode="general", provider=None, st
     else:
         job.outcome, job.issue = "fail", "onek step lege gelo, kaj shesh hoy ni"
         final = "Step limit-e pouchalam, kaj puro shesh hoy ni. Workspace-e ki holo dekho, ba 'aro koro' bolo."
+    try:
+        from . import bandit
+        if p and getattr(job, "outcome", ""):
+            bandit.record("code" if mode in ("code", "fix") else "strategy", p, job.outcome in ("ok", "answer"))
+    except Exception:
+        pass
     return report(job, final, model_label)
 
 

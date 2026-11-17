@@ -706,6 +706,11 @@ async def feedback(req: Request):
         raise HTTPException(404)
     score = 1 if int(d["score"]) > 0 else -1
     db.x("INSERT INTO feedback(msg_id,task_type,model,score,ts) VALUES(?,?,?,?,?)", (msg["id"], msg["task_type"], msg["model"], score, time.time()))
+    try:
+        from . import bandit
+        bandit.record(msg["task_type"], msg["model"], score > 0)
+    except Exception:
+        pass
     if score < 0 and d.get("note"):
         db.x("INSERT INTO memories(ws_id,kind,text,ts) VALUES(?,?,?,?)", (msg["ws_id"], "rule", "Correction: " + d["note"], time.time()))
     return {"ok": True}

@@ -46,9 +46,18 @@ def llm(ws_id, system, user, task="research", images=None, fresh=False):
     msg = {"role": "user", "content": user}
     if images:
         msg["images"] = images
+    first = p
     text, it, ot, p, _notes = providers.call_with_fallback(p, system, [msg], ws_id, task)
+    cost = providers.est_cost(p, it, ot)
     db.x("INSERT INTO usage(ts,ws_id,model,in_tok,out_tok,cost) VALUES(?,?,?,?,?,?)",
-         (time.time(), ws_id, p, it, ot, providers.est_cost(p, it, ot)))
+         (time.time(), ws_id, p, it, ot, cost))
+    try:
+        from . import bandit
+        if first != p:
+            bandit.record(task, first, False)            # the chosen model failed over to another one
+        bandit.record(task, p, None, cost)
+    except Exception:
+        pass
     if not fresh:
         semcache.put(ws_id, task, system, user, text, images)
     return text
@@ -269,6 +278,13 @@ def detect(text):
     mkti = _mkt.detect(text)                # "rank track <site>: <kw>", "rank check", "nojor <url>", "nojor check"
     if mkti:
         return mkti
+    from . import bandit as _bd, bestofn as _bn
+    bdi = _bd.detect(text)                  # "bandit", "bandit off/on/reset"
+    if bdi:
+        return bdi
+    bni = _bn.detect(text)                  # "best 3: <task>"
+    if bni:
+        return bni
     from . import semcache as _sc
     sci = _sc.detect(text)                  # "cache", "cache clear", "cache on/off"
     if sci:
@@ -1032,6 +1048,17 @@ def dispatch(run, intent):
         elif k == "nojor_del":
             from . import market
             res = market.nojor_del(run.ws_id, intent[1])
+        elif k == "bandit":
+            from . import bandit
+            if intent[1] == "reset":
+                res = bandit.reset()
+            elif intent[1] in ("on", "off"):
+                db.set_setting("bandit_routing", intent[1]); res = f"Bandit routing {intent[1]}."
+            else:
+                res = bandit.report()
+        elif k == "bestofn":
+            from . import bestofn
+            res = bestofn.run(run, intent[1], intent[2], llm)
         elif k == "cache":
             from . import semcache
             if intent[1] == "clear":

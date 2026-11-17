@@ -133,6 +133,10 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - **LLM cache**: ekই proshno/kaj abar ele purono uttor dey, token bachay (default 12 ghonta). `cache` (stats) · `cache clear` · `cache off/on`. Semantic cache (kachakachi proshno) chalate setting `llm_cache_semantic = on`.
 - **Loop guard**: agent ekই tool ekই argument-e 3 bar, ba porpor 3 bar ERROR, ba A-B-A-B korle DreamOS nije dhore approach bodlate bole; tobuo na hole shotti kore report korte bole.
 
+## 0B. Model bandit + best-of-N (1.0.81)
+- **Bandit routing**: DreamOS shikhe kon model kon dhoroner kaje (code/write/strategy…) quality gate pass kore koto shosta-e. Same quality-te shosta model dhire dhire beshi use hoy; kharap korle ar nay. Preference order hocche shurur prior, `action` (publish/deploy) kokhono bandit-e jay na. `bandit` (ki shikheche) · `bandit off/on` · `bandit reset` · cost weight: setting `bandit_cost_weight` (default 0.25).
+- **Best-of-N**: `best 3: <kaj>` — 3 ta alada draft likhe (alada angle), judge (strong model thakle ta) shobcheye bhalo ta bechhe, onno draft-er ekta bhalo idea thakle jure dey. Cost: N draft + 1 judge. `proposal` e shob shomoy chalate setting `best_of_n = 2` ba `3`.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

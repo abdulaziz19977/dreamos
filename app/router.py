@@ -122,4 +122,12 @@ def choose(task_type, ws_id, need_vision=False):
     scored.sort()
     best = scored[0][1]
     why = f"task={task_type}; preference+feedback অনুযায়ী {providers.PROVIDERS[best]['label']}"
+    try:
+        from . import bandit
+        if bandit.enabled() and len(scored) > 1 and task_type not in bandit.NEVER:
+            pick = bandit.pick(task_type, [p for _, p in scored])
+            if pick and pick != best:
+                best, why = pick, f"task={task_type}; bandit: shikha onujayi shosta+bhalo {providers.PROVIDERS[pick]['label']}"
+    except Exception:
+        pass
     return best, why

@@ -90,13 +90,23 @@ def generate(ctx, name, brief, llm=None):
             f"Sign off as {OWNER}, {BRAND}, {EMAIL}. Keep the tone confident and warm. Match the brief's language (Banglish ok).")
     usr = f"{cblock}\n\nBRIEF:\n{brief}"
     try:
-        from . import quality
-        if quality.strong_ready(ws_id):
-            text = quality.ask_strong(ws_id, sys_, usr, "proposal") or ""
-        else:
+        n = int(db.get_setting("best_of_n") or 1)
+    except ValueError:
+        n = 1
+    text = ""
+    if n >= 2:
+        from . import bestofn
+        text, _info = bestofn.generate(ws_id, sys_, usr, "write", n, llm)
+    if not text:
+        try:
+            from . import quality
+            strong = quality.strong_ready(ws_id)
+        except Exception:
+            strong = None
+        try:
+            text = (quality.ask_strong(ws_id, sys_, usr, "proposal") if strong else llm(ws_id, sys_, usr, "write")) or ""
+        except Exception:
             text = llm(ws_id, sys_, usr, "write") or ""
-    except Exception:
-        text = llm(ws_id, sys_, usr, "write") or ""
     text = (text or "").strip()
     if not text:
         return "Proposal banate parlam na — abar try koro ba brief-ta aro detail dao."
