@@ -258,6 +258,10 @@ def detect(text):
     rcpi = _rcp.detect(text)                # "recipe add <name>: <steps>", "recipe <name>", "recipes"
     if rcpi:
         return rcpi
+    from . import market as _mkt
+    mkti = _mkt.detect(text)                # "rank track <site>: <kw>", "rank check", "nojor <url>", "nojor check"
+    if mkti:
+        return mkti
     import re as _re
     mvb = _re.match(r"^\s*voice\s+bangla\s*(\S+)?\s*$", text, _re.I)
     if mvb:
@@ -985,6 +989,30 @@ def dispatch(run, intent):
         elif k == "recipe_del":
             from . import recipes
             res = recipes.remove(run.ws_id, intent[1])
+        elif k == "rank_track":
+            from . import market
+            res = market.track(run.ws_id, intent[1], intent[2])
+        elif k == "rank_check":
+            from . import market
+            res = market.check(run)
+        elif k == "rank_report":
+            from . import market
+            res = market.rank_report(run.ws_id, intent[1])
+        elif k == "rank_untrack":
+            from . import market
+            res = market.untrack(run.ws_id, intent[1])
+        elif k == "nojor_add":
+            from . import market
+            res = market.nojor_add(run, intent[1], intent[2])
+        elif k == "nojor_check":
+            from . import market
+            res = market.nojor_check(run)
+        elif k == "nojor_list":
+            from . import market
+            res = market.nojor_list(run.ws_id)
+        elif k == "nojor_del":
+            from . import market
+            res = market.nojor_del(run.ws_id, intent[1])
         elif k == "voice_bn":
             from . import voice as _v
             res = _v.set_bn_voice(intent[1]) if intent[1] else _v.bn_voices_list()

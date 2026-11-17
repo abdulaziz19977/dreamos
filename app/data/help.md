@@ -112,6 +112,14 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `recipe <nam>` (ba `recipe run <nam>`) — save kora kaj-ta abar hubohu chaliye dey (web task hole browse kore)।
 - `recipes` — list · `recipe del <nam>` — muche fela.
 
+## 0x. Marketing intelligence — rank tracker + competitor-e nojor
+- `rank track <site>: <keyword>` — kon keyword-e tomar site Google-e koto number-e ache ta track korbe. Jemon `rank track shikhoarabic.com: arabic course bangla`.
+- `rank check` — shob tracked keyword-er ekhonkar position mepe rakhe (🔼 upore uthlo / 🔽 neme gelo / ⏺ same)। Google scrape Noman-er PC theke ba browser diye cholbe.
+- `rank <site>` — oi site-er keyword-gular rank trend (last 5 check) · `rank untrack <site>` — off.
+- `nojor <competitor-url> [: naam]` — competitor-er ekta page snapshot kore rakhe (text + price/number)। Jemon `nojor probashishop.com: Rival`.
+- `nojor check` — protita page abar dekhe, change dhore bole: price komlo/barlo, notun content, follower count change — competitor change alert.
+- `nojor` — list · `nojor del <#>` — baad dewa.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.
