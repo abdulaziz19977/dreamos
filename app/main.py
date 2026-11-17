@@ -32,7 +32,7 @@ app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
 FAILS = {}  # ip -> [count, window_start]
 ADMIN_ONLY = ("/api/settings", "/api/passphrase", "/api/users", "/api/grants", "/api/backup", "/api/export/finetune",
-              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth", "/api/guideline", "/api/siteguard", "/api/pcdoctor")
+              "/api/logs", "/api/control", "/api/ollama", "/api/learn", "/api/connectors", "/api/voice/install", "/api/voice/check", "/api/ext", "/api/approval", "/api/workspace", "/api/deploy", "/api/telegram", "/api/doctor", "/api/cloud", "/api/profile", "/api/models", "/api/oauth", "/api/guideline", "/api/siteguard", "/api/pcdoctor", "/api/dashboard")
 
 
 def hash_tok(t):
@@ -1142,6 +1142,12 @@ def siteguard_del(name: str):
     from . import siteguard
     siteguard.remove_site(name)
     return {"ok": True}
+
+
+@app.get("/api/dashboard")
+def dashboard_get():
+    from . import dashboard
+    return dashboard.data()
 
 
 @app.get("/api/pcdoctor")

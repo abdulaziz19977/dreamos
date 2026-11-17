@@ -65,6 +65,9 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `wordpress: <kaj>` (ba agent) — site-er content audit, blog **draft**, post optimize (SEO on-page), plugin dekha — nijei kore. Jemon `wordpress: shopnow site-e Gulf Arabic niye ekta SEO blog draft koro`.
 - **Draft/edit** korte tomar approval chay; **publish/delete** tumi nijei: `wp <naam> publish <post-id>`. Agent nije kokhono live publish ba delete kore na.
 
+## 0m. Dashboard — shob ek nojore
+- `dashboard` (ba `overview`) — tomar shob project (nijer + client), WordPress + Site Guard site, autonomous queue, ar PC health ek jaygay. Control center → **Dashboard** tab-eo ache (project-onujayi koto run, shesh kobe, queue baki)। Read-only.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

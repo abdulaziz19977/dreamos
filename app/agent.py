@@ -241,6 +241,10 @@ def detect(text):
     wpi = _wp.detect(text)                  # "wp add ...", "wp <name> info/posts/plugins", "wp <name> publish <id>"
     if wpi:
         return wpi
+    from . import dashboard as _dash
+    di = _dash.detect(text)                 # "dashboard", "overview"
+    if di:
+        return di
     if re.match(r"^\s*(plugins?|agent plugins?|tool plugins?)\s*$", text, re.I):
         return ("plugins",)
     m = re.match(r"^\s*(code|build|fix)\s+(\S+)\s*[:\-]\s*(.+)$", text, re.I | re.S)
@@ -919,6 +923,9 @@ def dispatch(run, intent):
         elif k == "wp_publish":
             from . import wpagent
             res = wpagent.publish_post(run, intent[1], intent[2])
+        elif k == "dashboard":
+            from . import dashboard
+            res = dashboard.text(run.ws_id)
         elif k == "agent_runs":
             from . import agenttrace
             res = agenttrace.recent(run.ws_id)
