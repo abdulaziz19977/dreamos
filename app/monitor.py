@@ -50,8 +50,16 @@ def check(m):
     try:
         r = httpx.get(m["url"], timeout=20, follow_redirects=True, headers={"User-Agent": "DreamOS-monitor"})
         ms = int((time.time() - t) * 1000)
-        ok = r.status_code < 400 and (not m["keyword"] or m["keyword"].lower() in r.text.lower())
-        st = f"HTTP {r.status_code}" + ("" if ok or r.status_code >= 400 else f" (keyword '{m['keyword']}' nai)")
+        body_err = bool(re.search(r"(fatal error|uncaught|stack trace|database error|call to a member function|"
+                                  r"whoops, looks like something went wrong|error establishing a database connection|500 internal server)", r.text[:6000], re.I))
+        ok = r.status_code < 400 and (not m["keyword"] or m["keyword"].lower() in r.text.lower()) and not body_err
+        st = f"HTTP {r.status_code}"
+        if r.status_code >= 500:
+            st = f"HTTP {r.status_code} (server error)"
+        elif body_err:
+            st = f"HTTP {r.status_code} kintu page-e ERROR dekhacche (app/DB error)"
+        elif not ok and m["keyword"]:
+            st += f" (keyword '{m['keyword']}' nai)"
     except Exception as e:
         ms, ok, st = int((time.time() - t) * 1000), False, f"{type(e).__name__}"
     sd = ssl_days(urlparse(m["url"]).hostname) if m["url"].startswith("https") else None

@@ -927,6 +927,9 @@ def dispatch(run, intent):
         elif k == "q_run":
             from . import queue_work
             res = queue_work.run_all(run, llm)
+        elif k == "q_run_par":
+            from . import queue_work
+            res = queue_work.run_all(run, llm, parallel=True)
         elif k == "q_clear":
             from . import queue_work
             res = queue_work.clear(run.ws_id, intent[1])

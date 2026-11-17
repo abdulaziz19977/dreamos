@@ -86,6 +86,10 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - **Quotation draft:** `quote <customer> <amount> for <ja>` — DreamLance IT branding-e ekta DRAFT quotation banay; pathano tumi nijei koro. (Invoice tracking tomar aager `invoice ...` / `invoices` command-eo ache।)
 - Shob-i Dashboard-e count hishebe-o dekhabe.
 
+## 0r. Error monitor + parallel agent
+- **Live error monitor:** `monitor add <url>` kora site gula DreamOS proti koyek min check kore — ekhon shudhu down na, **page-e app/DB error (500, PHP fatal, "database error")** dhorleo alert dey + fix plan. `monitors` list.
+- **Parallel agent:** boro fan-out kaj ek shathe cholte pare — `q run parallel` (queue-r shob kaj ekshathe), ar `self audit`-o ekhon shob project/site **parallel** check kore (druto). Ja kichu bodlay / approval lage ta aager motoi ekta ekta kore niyom mene.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

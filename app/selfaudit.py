@@ -40,49 +40,55 @@ def audit(ws_id, deep=False):
     findings = []
     lines = []
 
-    # 1) code projects: lint + dependency CVEs + raw-code-on-page
+    # 1) code projects + 2) live sites — all checks run in PARALLEL (read-only, safe) so a big audit is fast
     projects, sites = _targets(ws_id)
-    for folder in projects:
-        name = Path(folder).name
+    from . import parallel, db
+
+    def _project(folder):
+        name, out = Path(folder).name, []
         try:
             ds = agentskills.dep_scan(folder)
             if ds.startswith("🔴"):
-                findings.append(("high", "dependency", f"{name}: {ds.splitlines()[0]}"))
+                out.append(("high", "dependency", f"{name}: {ds.splitlines()[0]}"))
         except Exception:
             pass
         try:
             lt = agentskills.lint(folder)
             if lt.startswith("🟠"):
-                findings.append(("medium", "code", f"{name}: {lt.splitlines()[0]}"))
+                out.append(("medium", "code", f"{name}: {lt.splitlines()[0]}"))
         except Exception:
             pass
         try:
             from .tools import sitecheck
             if any(Path(folder).glob("*.html")):
                 issues, _ = sitecheck.static_check(folder)
-                raw = [i for i in issues if "code / object" in i]
-                if raw:
-                    findings.append(("high", "page", f"{name}: page-e kacha code/object dekhacche"))
+                if [i for i in issues if "code / object" in i]:
+                    out.append(("high", "page", f"{name}: page-e kacha code/object dekhacche"))
         except Exception:
             pass
+        return out
 
-    # 2) live sites: security headers (+ PageSpeed only in deep mode)
-    for name, url in sites:
+    def _site(ns):
+        name, url = ns
+        out = []
         try:
             sh = agentskills.security_headers(url)
             if sh.startswith("🟠"):
-                miss = sh.splitlines()[0].replace("🟠 ", "")
-                findings.append(("medium", "security", f"{name}: {miss}"))
+                out.append(("medium", "security", f"{name}: {sh.splitlines()[0].replace('🟠 ', '')}"))
         except Exception:
             pass
         if deep:
             try:
-                from . import db
                 ps = agentskills.pagespeed(url, db.get_setting("key_pagespeed"))
                 if ps.startswith("🔴"):
-                    findings.append(("medium", "speed", f"{name}: {ps.splitlines()[0].replace('🔴 ', '')}"))
+                    out.append(("medium", "speed", f"{name}: {ps.splitlines()[0].replace('🔴 ', '')}"))
             except Exception:
                 pass
+        return out
+
+    for _it, res in parallel.pmap(_project, projects) + parallel.pmap(_site, sites):
+        if isinstance(res, list):
+            findings.extend(res)
 
     # 3) computer health
     try:

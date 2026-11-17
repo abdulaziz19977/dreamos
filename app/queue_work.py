@@ -55,7 +55,7 @@ def clear(ws_id, which="done"):
     return "Sesh howa kaj gula queue theke muchechi."
 
 
-def run_all(run, llm=None, limit=20):
+def run_all(run, llm=None, limit=20, parallel=False):
     """Work through every pending task in order, each as a full agent run with the perfect loop. Returns a summary. In an unattended
     run, steps that need approval are held (ctx.need returns False) and reported — nothing side-effectful happens silently."""
     from . import agent
@@ -64,9 +64,9 @@ def run_all(run, llm=None, limit=20):
     if not items:
         return "Queue-te pending kaj nei."
     heads, done, held = [], 0, 0
-    for it in items:
+
+    def _one(it):
         db.x("UPDATE agent_queue SET status='running' WHERE id=?", (it["id"],))
-        getattr(run, "log", lambda *a, **k: None)(f"📋 Queue #{it['id']}: {it['task'][:80]}")
         try:
             intent = agent.detect(it["task"]) or ("agent", it["task"])
             res = str(agent.dispatch(run, intent))
@@ -74,11 +74,22 @@ def run_all(run, llm=None, limit=20):
             res = f"❌ {str(ex)[:200]}"
         head = next((l for l in res.split("[[details]]")[0].strip().splitlines() if l.strip()), "")[:200]
         status = "held" if ("permission" in res.lower() or "DENIED" in res or "scheduled run e ask" in res) else ("error" if head.startswith("❌") else "done")
+        db.x("UPDATE agent_queue SET status=?, result=?, done_ts=? WHERE id=?", (status, head, time.time(), it["id"]))
+        return it, status, head
+
+    if parallel:
+        from . import parallel as _par
+        results = [r for _it, r in _par.pmap(_one, items, workers=3) if isinstance(r, tuple)]
+    else:
+        results = []
+        for it in items:
+            getattr(run, "log", lambda *a, **k: None)(f"📋 Queue #{it['id']}: {it['task'][:80]}")
+            results.append(_one(it))
+    for it, status, head in results:
         if status == "held":
             held += 1
         elif status == "done":
             done += 1
-        db.x("UPDATE agent_queue SET status=?, result=?, done_ts=? WHERE id=?", (status, head, time.time(), it["id"]))
         heads.append(f"{'✅' if status == 'done' else '🔐' if status == 'held' else '❌'} #{it['id']} {it['task'][:60]} — {head}")
     summary = f"📋 Queue sesh: {done} kaj hoyeche" + (f", {held} ta tomar approval-er opekkhay (unattended-e deya jay ni)" if held else "") + "."
     return summary + "\n\n[[details]]\n" + "\n".join(heads)
@@ -104,6 +115,8 @@ def detect(text):
         return ("q_add", m.group(1).strip())
     if re.match(r"^\s*(?:q|queue)\s*(?:list)?\s*$", text, re.I):
         return ("q_list",)
+    if re.match(r"^\s*(?:q|queue)\s+run\s+parallel\s*$", text, re.I):
+        return ("q_run_par",)
     if re.match(r"^\s*(?:q|queue)\s+run\s*$", text, re.I) or re.match(r"^\s*kaj\s*gula\s*(koro|kore\s*felo|sesh\s*koro)\s*$", text, re.I):
         return ("q_run",)
     if re.match(r"^\s*(?:q|queue)\s+clear\s*$", text, re.I):
