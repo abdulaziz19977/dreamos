@@ -238,6 +238,10 @@ def detect(text):
     sai = _sa.detect(text)                  # "self audit", "problem khojo"
     if sai:
         return sai
+    from . import videounderstand as _vu
+    vui = _vu.detect(text)                  # "watch <video>"
+    if vui:
+        return vui
     from . import queue_work as _qw
     qwi = _qw.detect(text)                  # "q add: ...", "q run", "q", "q clear"
     if qwi:
@@ -917,6 +921,9 @@ def dispatch(run, intent):
         elif k == "self_audit":
             from . import selfaudit
             res = selfaudit.scheduled(run.ws_id, notify) if getattr(run, "unattended", False) else selfaudit.run(run, deep=True)
+        elif k == "watch_video":
+            from . import videounderstand
+            res = videounderstand.explain(run, intent[1], "", llm)
         elif k == "q_add":
             from . import queue_work
             qid = queue_work.add(run.ws_id, intent[1])

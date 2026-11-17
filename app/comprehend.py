@@ -143,6 +143,9 @@ def explain(ctx, target, llm=None, imgs=None):
                "kivabe chalay (run/build), ar kichu problem ba odd jinish chokhe porle bolo.\n\n" + info)
         return (llm(ws_id, sys_, usr[:16000], "code") or "").strip() or "Project ta bujhte parlam na."
 
+    if p.suffix.lower() in {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}:
+        from . import videounderstand
+        return videounderstand.explain(ctx, str(p), "", llm)
     kind, content = file_content(p)
     if kind == "image":
         return "Image file — attach kore dao (ba path-er bodole chat-e chobi ta dao), ami dekhe bujhiye debo."
