@@ -50,6 +50,10 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `self audit` (ba `problem khojo`, `shob thik ache ki`) — DreamOS nijei tomar shesh project + registered site + computer check kore ar ki ki thik korar dorkar bole dey: dependency-r CVE, code lint, page-e kacha code, site-er security header + PageSpeed, PC-r health — ek jaygay.
 - `routine on audit` — proti shombar 10:00 nijei audit kore, **boro problem pele** phone/Telegram-e age theke alert dey (clean thakle chup thake). Kichu nijei bodlay na.
 
+## 0j. Bananan vul (typo) thakleo bujhe + kaj perfect kore tobe sesh
+- **Typo tolerance:** command-e bananan vul thakleo DreamOS bujhe ney (jemon `pc chek`, `self adit`, `instal: vlc`, `secrity ~/app: full check`, `bujao ~/x`) — thik command-ta dhore kaj kore. Bananan thik na hole-o AI nijei bujhe ney.
+- **Perfect na howa porjonto chalay:** kono kaj kore DreamOS nijei dekhe → vul/baki ber kore → thik kore → abar dekhe → abar thik kore … **perfect hole tobe** sesh kore (ekta strong model thakle sei grade kore). Bondho/komate: Settings → `perfect_mode` off, ba `perfect_rounds` (koto bar, default 3)।
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

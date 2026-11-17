@@ -404,7 +404,7 @@ def run(ctx, goal, folder=None, test_cmd=None, mode="general", provider=None, st
         job.ev("project", path=str(job.project))
     job.log(f"🤖 Agent kaj shuru ({providers.PROVIDERS.get(p, {}).get('label', p) if p else 'test'}{'' if native else ', JSON mode'})")
     max_steps = max_steps or int(db.get_setting("agent_max_steps", str(MAX_STEPS)) or MAX_STEPS)
-    rejects, final, model_label, fails = 0, "", "", 0
+    rejects, final, model_label, fails, reviews = 0, "", "", 0, 0
     for n in range(max_steps):
         msgs = trim(msgs)
         try:
@@ -439,13 +439,25 @@ def run(ctx, goal, folder=None, test_cmd=None, mode="general", provider=None, st
         msgs.append(am)
         if not calls:
             problems = done_check(job)
-            job.ev("check", ok=not problems, problems=problems[:8])
             if problems and rejects < 2 and n < max_steps - 3:
+                job.ev("check", ok=False, problems=problems[:8])
                 rejects += 1
                 job.log(f"🔎 Shesh check-e {len(problems)} ta shomossa — agent abar kaj korbe")
                 msgs.append({"role": "user", "content": "DreamOS CHECKED YOUR WORK — NOT DONE yet. Fix these, verify with tools, then answer again:\n- "
                                                         + "\n- ".join(problems[:8])})
                 continue
+            if not problems and _perfect_on() and reviews < _perfect_rounds() and n < max_steps - 3 and _worth_reviewing(job):
+                issues = quality_review(job, (text or "").strip())    # do → review → fix → review … until perfect
+                if issues:
+                    job.ev("check", ok=False, problems=issues[:8])
+                    reviews += 1
+                    job.log(f"🔬 Review {reviews}: {len(issues)} ta bhul/baki — agent thik korbe")
+                    msgs.append({"role": "user", "content": f"DEEP REVIEW (round {reviews}) — the work is NOT perfect yet. Fix every point below, "
+                                                            "verify each with a tool, and do not say done until it is correct and complete:\n- " + "\n- ".join(issues[:8])})
+                    continue
+            job.ev("check", ok=not problems, problems=problems[:8])
+            if reviews and not problems:
+                job.log(f"✅ Review pass — kaj perfect ({reviews} round-er por)")
             final = (text or "").strip() or "(agent kichu likhlo na)"
             if problems:
                 job.outcome, job.issue = "partial", problems[0]
@@ -480,6 +492,59 @@ def run(ctx, goal, folder=None, test_cmd=None, mode="general", provider=None, st
         job.outcome, job.issue = "fail", "onek step lege gelo, kaj shesh hoy ni"
         final = "Step limit-e pouchalam, kaj puro shesh hoy ni. Workspace-e ki holo dekho, ba 'aro koro' bolo."
     return report(job, final, model_label)
+
+
+def _perfect_on():
+    return (db.get_setting("perfect_mode") or "on") == "on"
+
+
+def _perfect_rounds():
+    try:
+        return max(0, min(int(db.get_setting("perfect_rounds") or 3), 6))
+    except ValueError:
+        return 3
+
+
+def _worth_reviewing(job):
+    """Only run the deep review for real work (built/changed something, a project, or a specialist persona) — not trivial answers."""
+    return bool(job.changed or job.created or job.project or getattr(job, "persona", None) or job.mode in ("code", "fix"))
+
+
+_REVIEW_SYS = ("You are a STRICT senior reviewer. The agent was given a task and says it is finished. Find real mistakes, bugs, missing pieces, "
+               "or ways it does not fully meet the task — only things that genuinely must be fixed. If a checklist is given, hold the work to it. "
+               "Reply with ONE JSON object only: {\"ok\": true|false, \"issues\": [\"precise thing to fix, specific\"]}. "
+               "Max 6 issues, most important first. If the work is correct and complete, return {\"ok\": true, \"issues\": []}. Do not invent problems.")
+
+
+def quality_review(job, final):
+    """A strong (or normal) model reviews the finished work against the goal + checklist; returns a list of real issues ('' = perfect)."""
+    checklist = ""
+    if getattr(job, "persona", None) and "CHECKLIST" in job.persona:
+        checklist = job.persona.split("CHECKLIST", 1)[1][:2000]
+    changed = ", ".join(sorted(job.changed)[:20]) if job.changed else ("files: " + ", ".join(str(c) for c in job.created[:10]) if job.created else "(no files changed)")
+    usr = (f"TASK:\n{job.goal[:1500]}\n\nCHANGED: {changed}\n\nTHE AGENT'S FINAL ANSWER:\n{(final or '')[:4000]}"
+           + (f"\n\nCHECKLIST:\n{checklist}" if checklist else ""))
+    raw = ""
+    try:
+        from . import quality
+        raw = quality.ask_strong(job.ws_id, _REVIEW_SYS, usr, "strategy") or ""
+    except Exception:
+        raw = ""
+    if not raw:
+        try:
+            from . import agent
+            raw = agent.llm(job.ws_id, _REVIEW_SYS, usr, "strategy") or ""
+        except Exception:
+            return []
+    import json as _j
+    try:
+        m = re.search(r"\{.*\}", raw, re.S)
+        d = _j.loads(m.group(0)) if m else {}
+    except Exception:
+        return []
+    if d.get("ok"):
+        return []
+    return [str(i).strip() for i in (d.get("issues") or []) if str(i).strip()][:6]
 
 
 def done_check(job):
