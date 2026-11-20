@@ -1,4 +1,4 @@
-"""Read-only connectors — GitHub, Notion, Google Drive. Ask in chat, DreamOS READS and shows; it never writes, comments, merges or edits.
+"""Read-only connectors — GitHub, Notion, Google Drive. Ask in chat, DreamOS READS and shows (this module never writes). GitHub writes live in ghwrite.py, behind a permission prompt.
 
   github repos                          your newest repositories
   github issues owner/repo              open issues        github prs owner/repo     open pull requests
