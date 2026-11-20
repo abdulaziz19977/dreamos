@@ -179,6 +179,29 @@ def nojor_check(ctx, fetcher=None):
     return head + ("\n".join(changed) if changed else "Kono competitor change nei — shob same.")
 
 
+def tick(notify, now=None):
+    """Once a day: re-check every watched competitor page by itself and notify ONLY when something changed (price / content).
+    Setting nojor_auto = 0 turns it off. Read-only fetches, same as `nojor check`."""
+    now = now or time.time()
+    if db.get_setting("nojor_auto", "1") == "0" or now - float(db.get_setting("nojor_last_tick", "0") or 0) < 20 * 3600:
+        return 0
+    db.set_setting("nojor_last_tick", str(now))
+    ensure()
+    n = 0
+    for w in db.q("SELECT DISTINCT ws_id FROM pagewatch"):
+        class _C:
+            ws_id = w["ws_id"]
+        out = nojor_check(_C())
+        changes = [ln for ln in out.splitlines() if ln.startswith("🔔")]
+        if changes:
+            n += len(changes)
+            try:
+                notify("DreamOS — competitor bodleche", "\n".join(changes)[:900])
+            except Exception:
+                pass
+    return n
+
+
 def nojor_list(ws_id):
     ensure()
     rows = db.q("SELECT id, url, label, ts FROM pagewatch WHERE ws_id=? ORDER BY id", (ws_id,))

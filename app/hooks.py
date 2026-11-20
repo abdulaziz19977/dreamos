@@ -74,7 +74,7 @@ def add(ws_id, name, kind, template):
     from . import vault
     db.x("DELETE FROM hooks WHERE name=?", (name,))
     db.x("INSERT INTO hooks(ws_id,name,kind,template,secret_hash,secret_enc,ts) VALUES(?,?,?,?,?,?,?)", (ws_id, name, kind, template.strip()[:600], _h(sec), vault.enc(sec), time.time()))
-    base = (db.get_setting("public_url", "") or "http://<ei-PC-r-IP>:8765").rstrip("/")
+    base = (db.get_setting("public_url", "") or f"http://<ei-PC-r-IP>:{__import__('os').environ.get('DREAMOS_PORT', '8000')}").rstrip("/")
     return (f"✅ Hook `{name}` ({kind}) ready.\nURL: `{base}/hook/{name}`\nSecret (EKBAR-i dekhacchi, ekhon-i copy koro): `{sec}`\n\n"
             f"Pathano: POST JSON, header `X-Hook-Secret: <secret>` (ba `X-Hook-Signature: sha256=<HMAC>`).\n"
             f"Example: `curl -X POST {base}/hook/{name} -H \"X-Hook-Secret: …\" -H \"Content-Type: application/json\" -d '{{\"order_id\": 5}}'`\n"

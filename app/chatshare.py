@@ -114,7 +114,7 @@ def revoke(ws_id, ref):
         n = db.q("SELECT COUNT(*) n FROM shares WHERE ws_id=? AND revoked=0", (int(ws_id),), one=True)["n"]
         db.x("UPDATE shares SET revoked=1 WHERE ws_id=? AND revoked=0", (int(ws_id),))
         return n
-    rows = db.q("SELECT id FROM shares WHERE ws_id=? AND id LIKE ? AND revoked=0", (int(ws_id), ref.replace("%", "").replace("_", "") + "%"))
+    rows = [r for r in db.q("SELECT id FROM shares WHERE ws_id=? AND revoked=0", (int(ws_id),)) if r["id"].startswith(ref)]   # plain prefix match: ids contain _ and -, which LIKE would treat as wildcards
     if len(rows) != 1 or len(ref) < 4:
         return -1 if len(rows) > 1 else 0
     db.x("UPDATE shares SET revoked=1 WHERE id=?", (rows[0]["id"],))

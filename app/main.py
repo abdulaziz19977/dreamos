@@ -312,6 +312,49 @@ async def auth_otp(request: Request):
     return {"session": totp.new_session()}
 
 
+@app.get("/fb/webhook")
+def fb_verify(request: Request):
+    from . import messenger
+    q = request.query_params
+    ch = messenger.handshake(q.get("hub.mode"), q.get("hub.verify_token"), q.get("hub.challenge", ""))
+    return PlainTextResponse(ch) if ch is not None else PlainTextResponse("forbidden", status_code=403)
+
+
+@app.post("/fb/webhook")
+async def fb_receive(request: Request):
+    """Messages to your Facebook Page. Accepted ONLY with a valid X-Hub-Signature-256. Stores text, notifies, never replies."""
+    from . import messenger
+    body = await request.body()
+    if len(body) > messenger.MAX_BODY:
+        return PlainTextResponse("too large", status_code=413)
+    if not messenger.valid_signature(body, request.headers.get("x-hub-signature-256", "")):
+        return PlainTextResponse("bad signature", status_code=403)
+    try:
+        payload = json.loads(body)
+    except Exception:
+        return PlainTextResponse("bad json", status_code=400)
+    n = messenger.ingest(payload)
+    if n:
+        agent.notify("💬 Messenger", f"{n} ta notun message — `fb inbox` e dekho, `fb draft latest` e reply draft")
+    return {"ok": True, "new": n}
+
+
+@app.get("/api/push/key")
+def push_key():
+    from . import webpush
+    return {"key": webpush.public_key()}
+
+
+@app.post("/api/push/subscribe")
+async def push_subscribe(req: Request):
+    from . import webpush
+    d = await req.json()
+    ok = webpush.subscribe(d.get("sub") or {}, req.state.user["name"], req.headers.get("user-agent", ""))
+    if not ok:
+        raise HTTPException(400, "subscription thik na")
+    return {"ok": True}
+
+
 @app.post("/hook/{name}")
 async def hook_in(name: str, request: Request):
     """Incoming webhook from your other systems. No login: the hook's own secret / HMAC signature is checked."""

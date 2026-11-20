@@ -4,7 +4,7 @@
   mcp server key                      make a NEW access key (shown once; the old one stops working)
 
 Endpoint: POST <DreamOS url>/mcp  with header  Authorization: Bearer <key>   (Streamable HTTP, JSON responses).
-Example (Claude Code):  claude mcp add --transport http dreamos http://127.0.0.1:8765/mcp --header "Authorization: Bearer <key>"
+Example (Claude Code):  claude mcp add --transport http dreamos http://127.0.0.1:8000/mcp --header "Authorization: Bearer <key>"
 Tools (ALL read-only):
   atlas_list            your systems (name, stack, path)
   atlas_system(name)    one system's card + the learned architecture note
@@ -144,7 +144,7 @@ def detect(text):
 def run(ctx, sub):
     if getattr(ctx, "unattended", False) and sub != "status":
         return "⛔ Background kaje eta bodlai na."
-    base = (db.get_setting("public_url", "") or "http://127.0.0.1:8765").rstrip("/")
+    base = (db.get_setting("public_url", "") or f"http://127.0.0.1:{__import__('os').environ.get('DREAMOS_PORT', '8000')}").rstrip("/")
     if sub in ("on", "key"):
         k = new_key()
         db.set_setting("mcp_server", "1")

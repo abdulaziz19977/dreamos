@@ -539,7 +539,11 @@ async function meetToggle(){
 async function ntfToggle(on){if(!on){try{localStorage.ntf='0'}catch(e){}return}
   if(!('Notification' in window)){uiAlert('Ei browser-e notification nai.');$('ntf').checked=false;return}
   const p=await Notification.requestPermission();if(p!='granted'){uiAlert('Notification allow koro (browser-er address bar-e 🔒).');$('ntf').checked=false;return}
-  try{localStorage.ntf='1'}catch(e){}notify2('DreamOS','Reminder ekhane ashbe ✅')}
+  try{localStorage.ntf='1'}catch(e){}notify2('DreamOS','Reminder ekhane ashbe ✅');pushSub()}
+async function pushSub(){try{const reg=await navigator.serviceWorker.ready;if(!reg.pushManager)return;const k=(await api('/api/push/key')).key;if(!k)return;
+  const raw=atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4));const key=Uint8Array.from(raw,c=>c.charCodeAt(0));
+  let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  await api('/api/push/subscribe',{sub:sub.toJSON()})}catch(e){}}
 async function notify2(title,body){try{if(localStorage.ntf!='1'||Notification.permission!='granted')return;const reg=await navigator.serviceWorker.getRegistration();
   if(reg)reg.showNotification(title,{body,icon:'/static/icon-192.png',tag:'dreamos-'+Date.now()});else new Notification(title,{body})}catch(e){}}
 try{if(localStorage.ntf=='1'&&window.Notification&&Notification.permission=='granted')setTimeout(()=>{$('ntf').checked=true},0)}catch(e){}
@@ -1546,6 +1550,8 @@ setInterval(async()=>{if(!S||S.me.role!='admin')return;try{const w=await api('/a
   $('wait').innerHTML=w.map(r=>`<div class="appr"><b>${esc(r.user)}</b>: ${esc(r.text.slice(0,70))}<br>${esc(r.pending?r.pending.label:'')} — <small>${esc(r.pending?r.pending.why:'')}</small><div class="btns"><button class="btn go" onclick="decideOther('${r.id}',true)">Allow once</button><button class="btn no" onclick="decideOther('${r.id}',false)">Deny</button></div></div>`).join('');syncAppr()}catch(e){}},3000);
 async function decideOther(id,a){await api('/api/run/'+id+'/decide',{allow:a,level:'once',via:'tap'})}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+/* tray hotkey / links: ?q=… only FILLS the box — you still press Enter yourself */
+try{const q=new URLSearchParams(location.search).get('q');if(q){$('inp').value=q.slice(0,2000);history.replaceState(null,'','/');setTimeout(()=>$('inp').focus(),300)}}catch(e){}
 refresh().catch(e=>{$('caption').textContent=e.message});
 </script>
 <div id="wsv" hidden>
