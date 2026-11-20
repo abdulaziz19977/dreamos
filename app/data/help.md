@@ -174,6 +174,15 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `skills` — shob skill-er list; `skill replica-recon` — ekta skill-er pura method dekho.
 - Skill-er Python tool (imgdiff, parity, sweep…) DreamOS chalay na (DreamOS kokhono skill code run kore na) — oi gulo chaile nijer PC-te repo theke chalaite paro. Clean-room niyom: feature/flow baniye, onner code/logo/copy na.
 
+## 0I. Kaj-er memory, live web, document, chat button (1.0.88)
+- **Ager kaj mone rakhe**: proti shesh howa kaj (build, audit, report, export, fix…) ekta line-e jomay — tarikh, ki bolechile, ki holo, kon file. Shob chat-e ei history nijei prompt-e dhuke, tai "oi site-er ki korechilam?" bollei uttor pay.
+  - `worklog` (ba `ki ki kaj hoyeche`) — ei project-er kaj; `worklog today` / `worklog week` / `worklog 30` / `worklog <keyword>` / `worklog all <keyword>` (shob project)
+  - `chat search <keyword>` — ei project-er purano chat-e khuje dey
+  - Auto-memory ekhon default chalu: tumi je kaj-er niyom/pochhondo/client tottho bolo seta nijei mone rakhe (secret mask kore). Bondho: Control center → Memory.
+- **Chat-e live web**: `web: dollar rate aj koto` — net-e khuje source shoho uttor; "latest / price / dam / news / version" er proshno-e auto khuje (Settings → Chat-e live web: Auto/Off). Shudhu proshno-ta bahire jay, tomar memory/file na.
+- **Document attach** (📎): PDF, Word, Excel, CSV, text, code — attach kore "eta theke total koto / bujhiye bolo / summary dao" bolo (max 8 MB, 3 ta).
+- **Chat button**: ⧉ Copy · ↻ notun kore abar likho · ⏹ Stop (uttor lekha thamao) · uttorer niche ✂ Choto / 📖 Aro details / ✅ Checklist / 🌐 English / 🇧🇩 Bangla · code block-e Copy.
+
 ## 0H. Smart chat, kotha bola on/off, Fleet Watch (1.0.87)
 - **Kotha bola control** (upore toggle: 🔊 Kotha bole · 🔇 Shudhu lekha · 🤫 Chup, PC-te save thake):
   - `kotha bolo na` / `voice off` / `mute` — shudhu lekha, kono awaz na

@@ -275,6 +275,9 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
   .tabs{display:flex;gap:6px}
 }
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:12px}.seg button{background:transparent;border:0;color:var(--mut);padding:5px 9px;cursor:pointer;font:inherit}.seg button.on{background:var(--c1,#38e8ff);color:#04121a;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px 4px}.chips button{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}.chips button:hover{color:var(--tx);border-color:var(--c1,#38e8ff)}
+pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;padding:10px;overflow:auto;font-size:12px;margin:6px 0}pre.code .cpy{position:absolute;top:4px;right:4px;font-size:11px;background:var(--panel,#222);border:1px solid var(--line);color:var(--mut);border-radius:6px;cursor:pointer}
+.fchip{display:inline-flex;gap:6px;align-items:center;background:var(--inp);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px}.fchip b{cursor:pointer;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -318,7 +321,8 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
   <div class="bar">
     <button id="mic" onclick="toggleMic()" title="Bolo (mic)"><svg class="ic lg"><use href="#i-mic"/></svg></button>
     <button id="meetBtn" class="rb" title="Meeting / call record: notes, decision ar kaj-er list" onclick="meetToggle()"><svg class="ic "><use href="#i-notes"/></svg></button>
-    <button id="att" class="rb" title="Chobi attach (ba paste koro)" onclick="$('fileIn').click()"><svg class="ic "><use href="#i-clip"/></svg></button><input type="file" id="fileIn" accept="image/*" multiple hidden onchange="addFiles(this.files)">
+    <button id="stopBtn" class="rb" style="display:none;color:var(--bad)" title="Uttor lekha thamao" onclick="stopGen()">⏹</button>
+    <button id="att" class="rb" title="Chobi ba document (PDF, Word, Excel, CSV, code) attach koro" onclick="$('fileIn').click()"><svg class="ic "><use href="#i-clip"/></svg></button><input type="file" id="fileIn" accept="image/*,.pdf,.docx,.xlsx,.xlsm,.csv,.txt,.md,.json,.html,.css,.js,.py,.php,.sql,.xml,.yml,.yaml" multiple hidden onchange="addFiles(this.files)">
     <input id="inp" placeholder="Command dao… (e.g. notun client er jonno Meta ad plan koro)" autocomplete="off">
     <select class="lang" id="lang"><option value="bn-BD">বাংলা</option><option value="en-US">English</option><option value="hi-IN">हिन्दी</option><option value="ar-QA">العربية</option></select>
   </div>
@@ -380,7 +384,7 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
           <div class="frow"><label>Atke gele teacher AI</label><select id="s_teach" class="fsel"><option value="">(bodlabo na)</option><option value="auto">auto</option><option value="claude">Claude</option><option value="openai">GPT</option><option value="gemini">Gemini</option><option value="off">off</option></select></div>
           <div class="frow"><label>Daily brief-er shomoy</label><input id="s_brief" placeholder="09:00 ba off"></div>
           <div class="frow"><label>Ek shathe koyta kaj</label><input id="s_par" placeholder="3"></div>
-          <div class="frow"><label>Chat-er uttor kemon hobe</label><select id="s_depth" class="fsel"><option value="smart">Smart — choto proshno-e choto, kothin proshno-e gobhir (recommended)</option><option value="short">Shob shomoy choto (1-3 line)</option><option value="full">Shob shomoy khola (kono limit nai)</option></select></div><div class="frow"><label>Kaj shesh-e reply</label><select id="s_reply" class="fsel"><option value="short">Choto — shudhu joruri kotha (recommended)</option><option value="full">Puro report</option></select></div>
+          <div class="frow"><label>Chat-e live web (daam, latest, news)</label><select id="s_web" class="fsel"><option value="auto">Auto — ajker/latest/daam-er proshno-e nijei net-e dekhe, source dey</option><option value="off">Off — shudhu `web: proshno` likhle</option></select></div><div class="frow"><label>Chat-er uttor kemon hobe</label><select id="s_depth" class="fsel"><option value="smart">Smart — choto proshno-e choto, kothin proshno-e gobhir (recommended)</option><option value="short">Shob shomoy choto (1-3 line)</option><option value="full">Shob shomoy khola (kono limit nai)</option></select></div><div class="frow"><label>Kaj shesh-e reply</label><select id="s_reply" class="fsel"><option value="short">Choto — shudhu joruri kotha (recommended)</option><option value="full">Puro report</option></select></div>
           <div class="frow"><label>Code shesh hole</label><select id="s_git" class="fsel"><option value="">(bodlabo na)</option><option value="commit">commit</option><option value="pr">GitHub Pull Request</option></select></div></div>
           <label class="chk"><input type="checkbox" id="s_und" checked> Sadharon kotha theke nije kaj bujhbe</label></div>
       </section>
@@ -494,7 +498,7 @@ async function openSettings(){setSec('ai');$('setMsg').textContent='';$('dlgSet'
   const put=(id,val)=>{if($(id)&&val!==undefined&&val!==null)$(id).value=val};
   put('m_c',v.model_claude);put('m_o',v.model_openai);put('m_g',v.model_gemini);put('s_cb',v.cloud_base);put('s_cm',v.model_cloud);put('s_mc_code',v.model_cloud_code);put('s_mc_ads',v.model_cloud_ads);
   put('s_mc_research',v.model_cloud_research);put('s_mc_write',v.model_cloud_write);put('s_lm',v.model_local);put('s_an',v.assistant_name);put('s_vo',v.tts_voice_bn||'');put('s_bne',v.tts_bn_convert||'fast');put('s_ve',v.tts_engine_bn||'edge');put('s_vr',v.tts_rate_bn||'-6%');put('s_plan',v.plan_mode||'');
-  put('s_teach',v.teacher_provider||'');put('s_brief',v.brief_time);put('s_par',v.max_parallel);put('s_git',v.git_mode||'');put('s_reply',v.reply_style||'short');put('s_depth',v.chat_depth||'smart');put('s_gcid',v.gads_customer_id);put('s_gmax',v.gads_max_daily);
+  put('s_teach',v.teacher_provider||'');put('s_brief',v.brief_time);put('s_par',v.max_parallel);put('s_git',v.git_mode||'');put('s_reply',v.reply_style||'short');put('s_depth',v.chat_depth||'smart');put('s_web',v.chat_web||'auto');put('s_gcid',v.gads_customer_id);put('s_gmax',v.gads_max_daily);
   $('s_l').value=v.local_enabled==='1'?'1':v.local_enabled==='0'?'0':'';$('s_cf').checked=v.cloud_first==='1';$('s_und').checked=v.auto_understand!=='0';$('s_hello').checked=v.don_auto_hello!=='0';$('s_guard').checked=v.privacy_guard!=='0';$('s_gpaid').checked=v.gemini_paid==='1';
   for(const [k,on] of Object.entries(r.keys_set)){const el=$('k_'+k.replace('key_',''));if(el){el.textContent=on?'● set':'nai';el.classList.toggle('set',on)}}}catch(e){}}
 // ---------- model chip (top bar) ----------
@@ -625,32 +629,46 @@ async function hydrateImages(){
 }
 function bubble(m){
   const fb=m.role=='assistant'&&m.id?`<button onclick="fb(${m.id},1)" title="Bhalo"><svg class="ic sm"><use href="#i-up"/></svg></button><button onclick="fb(${m.id},-1)" title="Bhul — shekhao"><svg class="ic sm"><use href="#i-down"/></svg></button>`:'';
-  const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}${m.id&&m.content.length>120?` <button onclick="exportMsg(${m.id},'pdf')" title="PDF download"><svg class="ic sm"><use href="#i-pdf"/></svg><small>PDF</small></button><button onclick="exportMsg(${m.id},'docx')" title="Word download"><svg class="ic sm"><use href="#i-pdf"/></svg><small>Word</small></button>`:''}</div>`:'';
+  const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}${m.id?`<button onclick="copyMsg(${m.id})" title="Copy">⧉</button>`:''}${m.id&&m.id==LASTA()?`<button onclick="regen()" title="Notun kore abar likho">↻</button>`:''}${m.id&&m.content.length>120?` <button onclick="exportMsg(${m.id},'pdf')" title="PDF download"><svg class="ic sm"><use href="#i-pdf"/></svg><small>PDF</small></button><button onclick="exportMsg(${m.id},'docx')" title="Word download"><svg class="ic sm"><use href="#i-pdf"/></svg><small>Word</small></button>`:''}</div>`:'';
   const parts=String(m.content||'').split('[[details]]');
   const mdx=t=>md(t).replace(/\[\[open:([^\]\n]+)\]\]/g,(x,p)=>`<button class="btn go" data-p="${encodeURIComponent(unesc(p))}" onclick="openWSPath(decodeURIComponent(this.dataset.p))">👁 Dekho</button>`);
   if(parts.length>1&&m.role=='assistant'){m={...m,content:parts[0]};m._more=parts.slice(1).join('')}
   return `<div class="msg ${m.role}"><div class="b">${mdx(m.content).replace(/\[\[file:([\w.\-]+)\]\]/g,(x,f)=>`<button class="btn" onclick="dlFile('${f}')">⬇ ${f}</button>`)
     .replace(/\[\[link:(https:\/\/[^\]\s|]+)\|([^\]\n]+)\]\]/g,(x,u,l)=>`<a class="btn go" style="display:inline-block;text-decoration:none;margin:4px 0" href="${unesc(u).replace(/"/g,'%22')}" target="_blank" rel="noopener">💬 ${l}</a>`)
-    .replace(/\[\[path:([^\]\n]+)\]\]/g,(x,p)=>{const raw=unesc(p);const nm=raw.split(/[\\/]/).filter(Boolean).pop()||raw;return `<button class="btn dlp" data-p="${encodeURIComponent(raw)}" onclick="dlPath(decodeURIComponent(this.dataset.p))">⬇ ${esc(nm)}${/\.\w{1,5}$/.test(nm)?'':'.zip'}</button>`})}${m._more?`<details class="more"><summary>Details</summary><div class="morebody">${wsRes(m._more)}</div></details>`:''}</div>${meta}</div>`;
+    .replace(/\[\[path:([^\]\n]+)\]\]/g,(x,p)=>{const raw=unesc(p);const nm=raw.split(/[\\/]/).filter(Boolean).pop()||raw;return `<button class="btn dlp" data-p="${encodeURIComponent(raw)}" onclick="dlPath(decodeURIComponent(this.dataset.p))">⬇ ${esc(nm)}${/\.\w{1,5}$/.test(nm)?'':'.zip'}</button>`})}${m._more?`<details class="more"><summary>Details</summary><div class="morebody">${wsRes(m._more)}</div></details>`:''}</div>${meta}</div>${chipsFor(m)}`;
 }
+const CHIP_TASKS=['simple','strategy','write','report','research','code','ads','vision','chat'];
+function LASTA(){try{const h=S.history.filter(x=>x.role=='assistant');return h.length?h[h.length-1].id:0}catch(e){return 0}}
+function chipsFor(m){
+  if(m.role!='assistant'||!m.id||m.id!=LASTA()||!CHIP_TASKS.includes(m.task_type)||String(m.content||'').length<60)return '';
+  const C=[['✂ Choto koro','eta aro choto kore bolo'],['📖 Aro details','eta aro bistarito bujhiye bolo'],['✅ Checklist','eta theke step-by-step checklist banao'],['🌐 English-e','eta English-e likho'],['🇧🇩 Bangla-e','eta Bangla (বাংলা) script-e likho']];
+  return '<div class="chips">'+C.map(c=>`<button onclick="send('${c[1]}')">${c[0]}</button>`).join('')+'</div>'}
+function copyMsg(id){const m=S.history.find(x=>x.id==id);if(!m)return;const t=String(m.content||'').split('[[details]]')[0].replace(/\[\[[^\]]*\]\]/g,'').trim();
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('caption').textContent='✅ Copy hoyeche'}).catch(()=>{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');$('caption').textContent='✅ Copy hoyeche'}catch(e){}ta.remove()})}
+function copyCode(b){const c=b.parentElement.querySelector('code');navigator.clipboard&&navigator.clipboard.writeText(c.textContent).then(()=>{b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy',1500)})}
+function regen(){const h=S.history.filter(x=>x.role=='user');if(!h.length)return;const t=h[h.length-1].content.replace(/\s+\[📎[^\]]*\]$/,'').replace(/\s+📎 .*$/,'');send.fresh=true;send(t)}
 // light markdown (after escaping, so no HTML from the AI ever runs)
-function md(t){return esc(t).replace(/^#{1,6}\s+(.+)$/gm,'<b style="font-size:1.05em">$1</b>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>')
+function md(t){return esc(t).replace(/```(\w*)\n([\s\S]*?)```/g,(x,l,c)=>'<pre class="code"><button class="cpy" onclick="copyCode(this)">Copy</button><code>'+c.replace(/`/g,'&#96;').replace(/\*/g,'&#42;')+'</code></pre>').replace(/^#{1,6}\s+(.+)$/gm,'<b style="font-size:1.05em">$1</b>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>')
   .replace(/`([^`\n]+)`/g,'<code style="background:rgba(127,127,127,.18);padding:0 4px;border-radius:4px">$1</code>').replace(/^(\s*)[-*]\s+/gm,'$1• ').replace(/^---+$/gm,'')}
 function setWs(id){WS=id;localStorage.setItem('dos_ws',id);refresh()}
 function tog(s){$(s).classList.toggle('show')}
-let ATT=[];
-function addFiles(fl){for(const f of [...fl].slice(0,4-ATT.length)){if(!f.type.startsWith('image/'))continue;const rd=new FileReader();rd.onload=()=>{ATT.push({mime:f.type,b64:rd.result.split(',')[1],url:rd.result});drawAtt()};rd.readAsDataURL(f)}$('fileIn').value=''}
-function drawAtt(){$('atts').innerHTML=ATT.map((a,i)=>`<span style="position:relative"><img src="${a.url}" style="height:42px;border-radius:6px"><b onclick="ATT.splice(${i},1);drawAtt()" style="position:absolute;top:-6px;right:-6px;background:#000;border-radius:50%;width:16px;height:16px;text-align:center;font-size:11px;cursor:pointer">✕</b></span>`).join('')}
+let ATT=[],FILES=[];
+function addFiles(fl){for(const f of [...fl]){
+  if(f.type.startsWith('image/')){if(ATT.length>=4)continue;const rd=new FileReader();rd.onload=()=>{ATT.push({mime:f.type,b64:rd.result.split(',')[1],url:rd.result});drawAtt()};rd.readAsDataURL(f)}
+  else{if(FILES.length>=3)continue;if(f.size>8e6){uiAlert(f.name+' khub boro (max 8 MB)');continue}const rd=new FileReader();rd.onload=()=>{FILES.push({name:f.name,b64:rd.result.split(',')[1]});drawAtt()};rd.readAsDataURL(f)}}
+  $('fileIn').value=''}
+function drawAtt(){$('atts').innerHTML=ATT.map((a,i)=>`<span style="position:relative"><img src="${a.url}" style="height:42px;border-radius:6px"><b onclick="ATT.splice(${i},1);drawAtt()" style="position:absolute;top:-6px;right:-6px;background:#000;border-radius:50%;width:16px;height:16px;text-align:center;font-size:11px;cursor:pointer">✕</b></span>`).join('')
+  +FILES.map((f,i)=>`<span class="fchip">📄 ${esc(f.name.slice(0,26))} <b onclick="FILES.splice(${i},1);drawAtt()">✕</b></span>`).join('')}
 addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith('image/'));if(fs.length)addFiles(fs)});
 async function send(text){
-  text=text.trim();if(!text&&!ATT.length)return;$('inp').value='';
-  const imgs=ATT.map(a=>({mime:a.mime,b64:a.b64}));if(imgs.length)text=(text||'Ei image ta dekhe bolo ki ase / ki korte hobe.');ATT=[];drawAtt();
+  text=text.trim();if(!text&&!ATT.length&&!FILES.length)return;$('inp').value='';
+  const imgs=ATT.map(a=>({mime:a.mime,b64:a.b64}));if(imgs.length)text=(text||'Ei image ta dekhe bolo ki ase / ki korte hobe.');const files=FILES.map(f=>({name:f.name,b64:f.b64}));if(files.length)text=(text||'Ei file ta porhe bujhiye bolo ki ache ar ki korte hobe.')+'  📎 '+files.map(f=>f.name).join(', ');ATT=[];FILES=[];drawAtt();
   setMode('thinking');$('caption').textContent='…';
   $('log').insertAdjacentHTML('beforeend',bubble({role:'user',content:text}));$('log').scrollTop=1e9;
-  const vm=fromMic;fromMic=false;const body={ws:WS,text,images:imgs,voice:vm,lang:$('lang').value};
+  const vm=fromMic;fromMic=false;const body={ws:WS,text,images:imgs,files,voice:vm,lang:$('lang').value,fresh:!!send.fresh};send.fresh=false;STOP=new AbortController();$('stopBtn').style.display='';
   try{
     // words appear while the AI is still writing (like ChatGPT/Gemini)
-    const res=await fetch('/api/chat/stream',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify(body)});
+    const res=await fetch('/api/chat/stream',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify(body),signal:STOP.signal});
     if(res.status==401){localStorage.removeItem('dos_token');TOKEN='';throw new Error('token bhul')}
     if(!res.ok||!res.body)throw new Error('HTTP '+res.status);
     $('log').insertAdjacentHTML('beforeend','<div class="msg assistant"><div class="b" id="liveB">…</div><div class="meta" id="liveM">lekhchhi…</div></div>');
@@ -678,13 +696,17 @@ async function send(text){
     if(live){vqAdd(full.slice(said));VQ.done=after;VQ.open=false;if(!VQ.busy&&!VQ.q.length&&!curAudio){VQ.done=null;after&&after()}}
     else speak(r.speak||plain,after);await refresh();
   }catch(e){VQ.open=false;setMode('idle');
+    if(e&&e.name=='AbortError'){$('liveM')?.removeAttribute('id');$('liveB')?.removeAttribute('id');$('caption').textContent='⏹ Thamano holo.';await refresh();return}
     if(e instanceof TypeError&&!send.retry){           // "Failed to fetch": the DreamOS server stopped — wait for it to come back, then send again
       $('caption').textContent='DreamOS-er bhitorer server bondho hoye gechhe — abar chalu hochhe, ektu opekkha koro…';
       if(await waitServer(40)){send.retry=true;$('log').lastElementChild?.remove();try{await send(text)}finally{send.retry=false}}
       else $('caption').textContent='Server chalu holo na. Ghorir pashe DreamOS icon → Restart chapo (ba DreamOS abar kholo).';
       return}
     $('caption').textContent='Error: '+(e instanceof TypeError?'DreamOS server-e pouchate parlam na':e.message)}
+  finally{$('stopBtn').style.display='none'}
 }
+let STOP=null;
+function stopGen(){try{STOP&&STOP.abort()}catch(e){}vqStop();setMode('idle')}
 async function waitServer(sec){for(let i=0;i<sec;i++){try{const r=await fetch('/healthz',{cache:'no-store'});if(r.ok)return true}catch(e){}await new Promise(r=>setTimeout(r,1000))}return false}
 $('inp').addEventListener('keydown',e=>{if(e.key=='Enter')send($('inp').value)});
 async function fb(id,s){let note='';if(s<0)note=await uiPrompt('Ki bhul chilo? (eta rule hishebe mone thakbe, khali rakhte paro)')||'';await api('/api/feedback',{msg_id:id,score:s,note});refresh()}
@@ -697,7 +719,7 @@ async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh
 async function addMem(){const t=await uiPrompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
-  await api('/api/settings',{reply_style:$('s_reply').value,chat_depth:$('s_depth').value,privacy_guard:$('s_guard').checked?'1':'0',gemini_paid:$('s_gpaid').checked?'1':'0',assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,tts_bn_convert:$('s_bne').value,tts_engine_bn:$('s_ve').value,tts_rate_bn:$('s_vr').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
+  await api('/api/settings',{reply_style:$('s_reply').value,chat_depth:$('s_depth').value,chat_web:$('s_web').value,privacy_guard:$('s_guard').checked?'1':'0',gemini_paid:$('s_gpaid').checked?'1':'0',assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,tts_bn_convert:$('s_bne').value,tts_engine_bn:$('s_ve').value,tts_rate_bn:$('s_vr').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
   ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('setMsg').textContent='✓ Save hoyeche';setTimeout(()=>$('dlgSet').close(),700);refresh();loadModelChip()}
 let WSNEW=false;
 function fillWs(w){$('w_p').checked=!!w.private;$('w_n').value=w.name||'';$('w_k').value=w.kind||'own';$('w_c').value=w.client||'';$('w_f').value=w.folder||'';$('w_o').value=w.notes||'';

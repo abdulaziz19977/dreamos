@@ -1519,6 +1519,13 @@ def _execute(run, intent):
     db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
          (run.ws_id, "assistant", run.result, "agent", "run", time.time()))
     db.x("UPDATE runs SET status=?, result=? WHERE id=?", (run.status, run.result[:4000], run.id))
+    try:                                     # work memory: one ledger line per finished job (skips tiny read-only commands)
+        _k = intent[0] if intent else ""
+        if not (_k.startswith(("task_", "routine", "recall", "skills", "benchmark_history", "arabic_seen")) or _k.endswith("_list")):
+            from . import workmemory
+            workmemory.record(run.ws_id, run.id, run.text, run.status, run.result, _k)
+    except Exception:
+        pass
     log.info("run %s (%s) %s", run.id, run.user, run.status)
     if run.unattended:
         from . import replies as _rp

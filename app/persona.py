@@ -81,8 +81,8 @@ def followup(ws_id, text):
         return None
     if not mood_words:                          # a short COMMAND ("pc check", "install: vlc") is not a reply to "kemon acho"
         try:
-            from . import agent
-            if agent.detect(text):
+            from . import agent, chatweb, workmemory, talk
+            if agent.detect(text) or chatweb.explicit(text) or workmemory.detect(text) or talk.detect(text):
                 return None
         except Exception:
             pass

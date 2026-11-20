@@ -87,11 +87,18 @@ def _norm(t):
     return re.sub(r"\W+", " ", t.lower()).strip()
 
 
+def auto_on():
+    """Auto-memory is ON by default now (Noman wants DreamOS to remember); turn off with auto_learn=0."""
+    return db.get_setting("auto_learn", "1") != "0"
+
+
 def extract_and_save(ws_id, user_text, llm):
     """Ask a (cheap/local) model for durable facts in the USER's own message. Never learns from web pages/tool output."""
-    if db.get_setting("auto_learn", "0") != "1" or len(user_text) < 25:
+    if not auto_on() or len(user_text) < 25:
         return []
     try:
+        from . import privacy
+        user_text, _m = privacy.mask(user_text)          # secrets/numbers never reach the model that extracts facts
         out = llm(ws_id, "Extract at most 3 DURABLE facts, preferences or rules the user states about themselves, their business, clients or how they want work done. "
                          "Ignore one-off requests and questions. Reply with a JSON array of short strings, or [] if none. Use the user's own words/language.",
                   user_text[:1500], "simple")
@@ -103,7 +110,7 @@ def extract_and_save(ws_id, user_text, llm):
     have = {_norm(r["text"]) for r in db.q("SELECT text FROM memories WHERE ws_id=? OR ws_id=0", (ws_id,))}
     saved = []
     for f in facts:
-        if _norm(f) in have:
+        if re.search(r"\[[A-Za-z_]+-\d+\]", f) or _norm(f) in have:
             continue
         v = embed(f)
         db.x("INSERT INTO memories(ws_id,kind,text,ts,emb) VALUES(?,?,?,?,?)", (ws_id, "learned", f, time.time(), json.dumps(v) if v else None))
@@ -143,7 +150,7 @@ def examples(ws_id, task, text, k=2):
 # ---------- training kit ----------
 def status():
     n = len(pairs())
-    return {"pairs": n, "threshold": THRESHOLD, "ready": n >= THRESHOLD, "auto_learn": db.get_setting("auto_learn", "0") == "1",
+    return {"pairs": n, "threshold": THRESHOLD, "ready": n >= THRESHOLD, "auto_learn": auto_on(),
             "learned": db.q("SELECT COUNT(*) n FROM memories WHERE kind='learned'", one=True)["n"],
             "embed_model": db.get_setting("embed_model", "nomic-embed-text"), "embeddings_on": embed("test") is not None,
             "trained_model": db.get_setting("trained_model", "")}
