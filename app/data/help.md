@@ -174,6 +174,19 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `skills` — shob skill-er list; `skill replica-recon` — ekta skill-er pura method dekho.
 - Skill-er Python tool (imgdiff, parity, sweep…) DreamOS chalay na (DreamOS kokhono skill code run kore na) — oi gulo chaile nijer PC-te repo theke chalaite paro. Clean-room niyom: feature/flow baniye, onner code/logo/copy na.
 
+## 0H. Smart chat, kotha bola on/off, Fleet Watch (1.0.87)
+- **Kotha bola control** (upore toggle: 🔊 Kotha bole · 🔇 Shudhu lekha · 🤫 Chup, PC-te save thake):
+  - `kotha bolo na` / `voice off` / `mute` — shudhu lekha, kono awaz na
+  - `chup thako` / `quiet mode` / `disturb korba na` — awaz-o na, nijer theke hello/reminder voice-o na (reminder lekha hishebe dekhay)
+  - `kotha bolo` / `voice on` / `unmute` — abar kotha bolbe; `talk status` — ekhon kon mode
+- **Smart chat**: choto proshno-e choto uttor, kothin proshno-e (keno/kivabe/compare/plan/error) gobhir structured uttor; "nishchit na" bole, bhul tottho banay na; ajker tarikh jane. Settings → "Chat-er uttor kemon hobe" (Smart / shob choto / shob khola).
+  - `abar koro` / `again` / `ager ta abar` — ager command abar chalay
+  - 24+ message-er por purano kotha nijei songkhep kore mone rakhe (chat lomba hole-o context hariye jay na)
+  - `think: <proshno>` (ba `bhebe bolo: ...`) — draft → nijer bhul khuje → final uttor (3 bar AI call, boro proshno-er jonno)
+- **Fleet Watch**: `fleet watch` (site health + SSL + update + domain expiry ek report), `domain add example.com 2027-03-01`, `domains`, `domain check`, `domain remove x.com`; `routine on fleetwatch` — proti shokal 8:00 nijei dekhe, shomossha/expiry-r 30/14/7/3 din age phone-e alert. DreamOS renew kore na.
+- **Arabic Reel pack**: `arabic reel food` (ba `arabic reel travel 7`) — hook + scene + voice-over + caption + hashtag ekshathe, word repeat hoy na.
+- **Lead follow-up**: `lead due 3 kal` (kal/aj/porshu/3d/2026-12-01), `leads due` (ba `follow-ups`) — kon lead-er follow-up deri/aj/agami 3 din; `routine on leadfollow` — proti shokal 9:30 dekhay. Kono message nijer theke pathay na.
+
 ## 0h. Je kono kisu bujhe nao (understand anything)
 - `bujhao <file / folder / URL>` (ba `explain <x>`) — DreamOS oita pore clear Banglish-e bujhiye dey: eta ki, ki ache, mul part, ar kichu odd/problem thakle. File (PDF, Word, Excel, CSV, code, text), puro **project/codebase folder** (kon stack, kivabe organized, kivabe chalay), ba website — shob.
 - Ekta **chobi/screenshot attach** kore "eta ki" / "eta bujhao" likhle DreamOS dekhe bole dey.

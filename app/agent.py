@@ -303,8 +303,8 @@ def detect(text):
         return propi
     from . import baseline as _bl, plugintest as _pt, wpbulk as _wb
     from . import arabic as _ar, changelog as _cl, invoicepdf as _ip, reconcile as _rc
-    from . import exporter as _ex, replydraft as _rd, benchmark as _bm
-    for _m in (_ex, _rd, _bm):              # export <what> / draft reply: <msg> / benchmark
+    from . import exporter as _ex, replydraft as _rd, benchmark as _bm, smartchat as _sc, domains as _dm
+    for _m in (_sc, _ex, _rd, _bm, _dm):         # think: <q> / export <what> / draft reply: <msg> / benchmark
         _i = _m.detect(text)
         if _i:
             return _i
@@ -1125,6 +1125,33 @@ def dispatch(run, intent):
         elif k == "reply_draft":
             from . import replydraft
             res = replydraft.draft(run, intent[1], intent[2], llm)
+        elif k == "domain_add":
+            from . import domains
+            res = domains.add(run.ws_id, intent[1], intent[2])
+        elif k == "domain_rm":
+            from . import domains
+            res = domains.remove(run.ws_id, intent[1])
+        elif k == "domain_list":
+            from . import domains
+            res = domains.listing(run.ws_id)
+        elif k == "domain_check":
+            from . import domains
+            res = domains.run_check(run)
+        elif k == "fleet_watch":
+            from . import domains
+            res = domains.watch(run)
+        elif k == "lead_due":
+            from . import trackers
+            res = trackers.lead_due(run.ws_id, intent[1], intent[2])
+        elif k == "leads_due":
+            from . import trackers
+            res = trackers.leads_due(run.ws_id)[0]
+        elif k == "arabic_reel":
+            from . import arabic
+            res = arabic.run_reel(run, intent[1], intent[2], llm, intent[3])
+        elif k == "think":
+            from . import smartchat
+            res = smartchat.run_think(run, intent[1], llm)
         elif k == "benchmark":
             from . import benchmark
             res = benchmark.run(run)

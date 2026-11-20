@@ -242,17 +242,64 @@ def run(ctx, topic, n, llm, use_ai=True):
     return text + f"\n\n[[details]]\n[[path:{f}]]"
 
 
+# ------------------------------------------------------------------ Reel pack
+HASHTAGS = ["#gulfarabic", "#learnarabic", "#arabiclanguage", "#arabicwords", "#qatar", "#dubai", "#abroadlife", "#probashi", "#banglaarabic", "#reelsbangladesh"]
+
+
+def reel_pack(topic, items):
+    """One ready-to-post Reel package from the chosen words: hook, on-screen text per word, voice-over, caption, hashtags."""
+    tp = (topic or "everyday").strip()
+    n = len(items)
+    hook = f"{n} ta Gulf Arabic word — {tp} niye, 30 second-e shikho! 🔥"
+    scenes = [f"🎬 Scene 0 (0-3s): text \"{hook}\" — nijer mukh/voice-e hook"]
+    for i, it in enumerate(items, 1):
+        scenes.append(f"🎬 Scene {i}: screen-e boro {it['ar']} → niche {it['roman']} → {it['en']}   (voice: \"{it['roman']} — mane {it['en']}\")")
+    scenes.append("🎬 Last scene: \"Aro shikhte follow koro, save kore rakho!\" + pura list ek screen-e")
+    voice = " ".join([f"Ajker {tp}-er {n} ta Arabic word."] + [f"{i}. {it['roman']} — {it['en']}." for i, it in enumerate(items, 1)] + ["Follow koro, aro shikhbo."])
+    caption = (f"🗣️ Gulf Arabic — {tp}\n" + "\n".join(f"{it['emoji']} {it['ar']} = {it['roman']} ({it['en']})" for it in items)
+               + "\n\n💾 Save koro, bondhu-ke share koro. Kon word-ta notun chhilo? Comment-e bolo 👇")
+    tags = " ".join(HASHTAGS[:8] + [f"#{re.sub(r'[^a-z0-9]', '', tp.lower())}"] if re.sub(r"[^a-z0-9]", "", tp.lower()) else HASHTAGS[:8])
+    return {"hook": hook, "scenes": scenes, "voice": voice, "caption": caption, "tags": tags}
+
+
+def render_reel(topic, items, notes=()):
+    k = reel_pack(topic, items)
+    out = [f"🎞️ Reel pack — Gulf Arabic: {topic or 'everyday'} ({len(items)} ta notun word)\n", "🪝 HOOK\n" + k["hook"], "\n🎬 SCENES"] + k["scenes"]
+    out += ["\n🎙️ VOICE-OVER\n" + k["voice"], "\n📝 CAPTION\n" + k["caption"], "\n#️⃣ HASHTAGS\n" + k["tags"], "\n(3 = ع, 7 = ح)"]
+    out += [f"ℹ️ {x}" for x in notes]
+    out.append("⚠️ AI-made Arabic post-er age kono native Gulf speaker-ke ekbar dekhiye nao.")
+    return "\n".join(out)
+
+
+def run_reel(ctx, topic, n, llm, use_ai=True):
+    items, notes = generate(ctx.ws_id, topic, max(3, min(int(n or 5), 8)), llm, use_ai)
+    if not items:
+        return "Sob built-in word-i use hoye geche. `arabic reset` dao ba AI key connect koro (notun word anbe)."
+    mark(ctx.ws_id, items, topic)
+    slug = re.sub(r"[^a-z0-9]+", "-", (topic or "arabic").lower()).strip("-") or "arabic"
+    f = _out_dir(ctx.ws_id) / f"reel-{slug}-{time.strftime('%Y%m%d-%H%M%S')}.md"
+    text = render_reel(topic, items, notes)
+    f.write_text(text, encoding="utf-8")
+    return text + f"\n\n[[details]]\n[[path:{f}]]"
+
+
 def detect(text):
     t = text.strip()
     if re.match(r"^arabic\s+seen\s*$", t, re.I):
         return ("arabic_seen",)
     if re.match(r"^arabic\s+reset\s*$", t, re.I):
         return ("arabic_reset",)
+    m = re.match(r"^arabic\s+reel(?:\s+(.*?))?\s*(?:[x×]\s*)?(\d)?\s*$", t, re.I)
+    if m:
+        topic = (m.group(1) or "").strip()
+        if len(topic) > 40 or len(topic.split()) > 4:
+            return None
+        return ("arabic_reel", topic, int(m.group(2) or 5), True)
     m = re.match(r"^arabic\s+starter(?:\s+(\d{1,2}))?\s*$", t, re.I)
     if m:
         return ("arabic", "", int(m.group(1) or 10), False)
     m = re.match(r"^arabic(?:\s+words?)?\s*(.*?)\s*(?:[x×]\s*)?(\d{1,2})?\s*$", t, re.I)
-    if m and re.match(r"^arabic\b", t, re.I) and not re.match(r"^arabic\s+(seen|reset|starter)", t, re.I):
+    if m and re.match(r"^arabic\b", t, re.I) and not re.match(r"^arabic\s+(seen|reset|starter|reel)", t, re.I):
         topic = (m.group(1) or "").strip()
         if len(topic) > 40 or len(topic.split()) > 4:      # a long sentence about Arabic is a normal question, not this command
             return None

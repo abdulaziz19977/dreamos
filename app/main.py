@@ -146,6 +146,7 @@ def state(request: Request, ws: int = 1):
                       for p, c in providers.PROVIDERS.items()},
         "me": {"name": u["name"], "role": u["role"]},
         "assistant": __import__("app.persona", fromlist=["name"]).name(),
+        "talk": __import__("app.talk", fromlist=["mode"]).mode(),
         "pending": db.q("SELECT * FROM approvals WHERE status='pending' ORDER BY id DESC") if u["role"] == "admin" else [],
         "memories": db.q("SELECT * FROM memories WHERE ws_id=? OR ws_id=0 ORDER BY id DESC LIMIT 100", (ws,)),
         "history": db.q("SELECT * FROM messages WHERE ws_id=? ORDER BY id DESC LIMIT 40", (ws,))[::-1],
@@ -312,6 +313,9 @@ async def meeting_upload(request: Request):
 def don_hello(request: Request, ws: int = 1):
     from . import persona
     need_ws(request, ws)
+    from . import talk
+    if not talk.proactive_allowed():
+        return {}
     h = persona.hello_once(ws)
     if not h:
         return {}
@@ -338,7 +342,8 @@ async def tasks_add(request: Request):
     if not str(d.get("text", "")).strip():
         raise HTTPException(400, "kaj likho")
     t, sp = tk.handle(ws, ("task_add", str(d["text"])[:500]))
-    return {"reply": t, "speak": sp}
+    from . import talk
+    return {"reply": t, "speak": sp if talk.voice_allowed() else None}
 
 
 @app.post("/api/tasks/{tid}")
@@ -352,14 +357,16 @@ async def tasks_update(tid: int, request: Request):
     if not intent:
         raise HTTPException(400, "action?")
     t, sp = tk.handle(ws, intent)
-    return {"reply": t, "speak": sp}
+    from . import talk
+    return {"reply": t, "speak": sp if talk.voice_allowed() else None}
 
 
 @app.get("/api/tasks/announce")
 def tasks_announce(request: Request, ws: int = 1, since: float = 0):
     from . import tasks as tk
     need_ws(request, ws)
-    return {"items": [{"ts": a[0], "text": a[2], "speak": a[3]} for a in tk.ANNOUNCE if a[0] > since and a[1] == ws], "now": time.time()}
+    from . import talk
+    return {"items": [{"ts": a[0], "text": a[2], "speak": a[3] if talk.voice_allowed() else None} for a in tk.ANNOUNCE if a[0] > since and a[1] == ws], "now": time.time()}
 
 
 @app.get("/api/models/targets")
@@ -373,7 +380,7 @@ def models_targets(ws: int = 1):
 VIEW_KEYS = ("gemini_paid", "privacy_guard", "assistant_name", "tts_voice_bn", "tts_bn_convert", "tts_engine_bn", "tts_rate_bn", "local_enabled", "model_local", "model_claude", "model_openai", "model_gemini", "cloud_base", "model_cloud",
              "cloud_first", "model_cloud_code", "model_cloud_ads", "model_cloud_research", "model_cloud_write", "teacher_provider", "gads_customer_id",
              "gads_max_daily", "plan_mode", "auto_understand", "brief_time", "max_parallel", "git_mode", "main_provider", "don_auto_hello", "tts_banglish",
-             "quality_mode", "strong_budget", "strong_model", "reply_style", "agent_selfcheck", "perfect_mode", "perfect_rounds", "auto_snapshot", "voice_convo", "tts_voice_bn")
+             "quality_mode", "strong_budget", "strong_model", "reply_style", "agent_selfcheck", "perfect_mode", "perfect_rounds", "auto_snapshot", "voice_convo", "tts_voice_bn", "talk_mode", "chat_depth")
 
 
 @app.get("/api/settings/view")
@@ -457,7 +464,8 @@ def download(request: Request, path: str):
 def _say(ws_id, reply, model, task, why, cost=0, **extra):
     mid = db.x("INSERT INTO messages(ws_id,role,content,model,task_type,cost,ts) VALUES(?,?,?,?,?,?,?)",
                (ws_id, "assistant", reply, model, task, cost, time.time()))
-    return {"id": mid, "reply": reply, "model": model, "task_type": task, "why": why, "cost": cost, **extra}
+    from . import talk
+    return {"id": mid, "reply": reply, "model": model, "task_type": task, "why": why, "cost": cost, **talk.strip_speak(extra), "talk": talk.mode()}
 
 
 HELP_RE = re.compile(r"^\s*(help|/help|commands?|menu|\?|ki ki (kaj )?korte paro|tumi ki ki (kaj )?korte paro|tmi ki ki (kaj )?korte paro|"
@@ -489,6 +497,18 @@ def _prepare(d, user):
     if m:
         db.x("INSERT INTO memories(ws_id,kind,text,ts) VALUES(?,?,?,?)", (ws_id, "fact", m.group(2).strip(), time.time()))
         return {"done": _say(ws_id, "✅ Mone rekhe dilam (" + ws["name"] + " workspace e).", "system", "memory", "memory command")}
+
+    # talk control: "kotha bolo na" / "chup thako" / "kotha bolo" — instant, no AI call
+    from . import talk as _talk
+    ti0 = _talk.detect(text) if not imgs else None
+    if ti0:
+        t0, sp0 = _talk.handle(ti0[1])
+        return {"done": _say(ws_id, t0, "system", "talk", "talk control — AI call lage nai", speak=sp0)}
+
+    from . import smartchat
+    rep = smartchat.repeat_target(ws_id, text) if not imgs else None      # "abar koro" / "again" -> the previous request (before Don's small talk)
+    if rep:
+        text = rep
 
     # Don (persona) + tasks: instant, no AI call
     from . import persona, tasks as tk
@@ -588,11 +608,13 @@ def _prepare(d, user):
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
               "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use. "
               "Short question -> short direct answer.\n"
-              + ("LENGTH: default 1-3 short sentences. Give long answers, lists or step-by-step ONLY when the user asks for detail, an explanation, "
-                 "a document, code or a list. After doing / checking something, say the result in one line.\n" if db.get_setting("reply_style", "short") != "full" else "")
+              + smartchat.system_block(text, ws_id, voice=bool(d.get("voice")))
               + followup.chat_rule(ws_id))
     if mems:
         system += "Relevant memory:\n" + "\n".join("- " + r["text"] for r in mems)
+    sumb = smartchat.summary_block(ws_id)
+    if sumb:
+        system += "\n" + sumb
     voice_note = ""
     if d.get("voice"):
         voice_note = ("\nThe user spoke this by voice and your answer will be READ ALOUD. Reply in short natural spoken sentences (max ~4), no markdown, no lists, "
@@ -610,7 +632,7 @@ def _prepare(d, user):
     # small local model: short prompt = much faster (no skills, short profile, last 4 messages)
     short = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}. Workspace: {ws['name']}.\n" + profile.prompt_block(600)
              + "Reply in the user's language/style (Banglish/Bangla/English), short and practical.\n" + followup.chat_rule(ws_id)
-             + ("Relevant memory:\n" + "\n".join("- " + mm["text"] for mm in mems[:3]) + "\n" if mems else "") + voice_note)
+             + ("Relevant memory:\n" + "\n".join("- " + mm["text"] for mm in mems[:3]) + "\n" if mems else "") + sumb[:900] + voice_note)
 
     hist = db.q("SELECT role, content FROM messages WHERE ws_id=? AND role IN ('user','assistant') ORDER BY id DESC LIMIT 11", (ws_id,))[::-1]
     msgs = [{"role": h["role"], "content": h["content"]} for h in hist][-10:]
@@ -639,6 +661,11 @@ def _finish(c, reply, used, it, ot, notes=None):
     if c["task"] in ("report", "simple"):
         db.x("INSERT OR REPLACE INTO cache(hash,response,model,ts) VALUES(?,?,?,?)", (c["ck"], reply, used, time.time()))
     out = _say(c["ws_id"], reply, used, c["task"], why, round(cost, 5))
+    try:
+        from . import smartchat
+        smartchat.maybe_summarize_async(c["ws_id"])
+    except Exception:
+        pass
     if not c["imgs"]:
         learn.learn_async(c["ws_id"], c["text"], agent.llm)
     return out
@@ -749,7 +776,7 @@ async def settings(req: Request):
     if "local_enabled" in d and str(d["local_enabled"]).strip() != "":
         d["local_enabled"] = "1" if str(d["local_enabled"]).strip().lower() in ("1", "on", "true", "yes", "hae", "ha") else "0"
     for k, v in d.items():
-        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "cloud_auto_order", "gemini_paid", "privacy_guard", "groq_stt_model", "tts_engine", "tts_rate", "whisper_model", "main_provider", "don_auto_hello", "assistant_name", "tts_voice_bn", "tts_bn_convert", "tts_engine_bn", "tts_rate_bn", "tts_gemini_voice", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine", "reply_style", "agent_selfcheck", "perfect_mode", "perfect_rounds", "auto_snapshot", "voice_convo"} and v is not None and v != "":
+        if k in allowed | {"meta_page_id", "meta_ad_account", "router_ai", "model_local_vision", "price_claude", "price_openai", "price_gemini", "auto_learn", "embed_model", "local_kind", "planner_steps", "key_zep", "browser_path", "stt_engine", "cloud_auto_order", "gemini_paid", "privacy_guard", "groq_stt_model", "tts_engine", "tts_rate", "whisper_model", "main_provider", "don_auto_hello", "assistant_name", "tts_voice_bn", "tts_bn_convert", "tts_engine_bn", "tts_rate_bn", "tts_gemini_voice", "tts_banglish", "quality_mode", "strong_provider", "strong_model", "strong_budget", "price_strong", "ship_engine", "reply_style", "agent_selfcheck", "perfect_mode", "perfect_rounds", "auto_snapshot", "voice_convo", "talk_mode", "chat_depth"} and v is not None and v != "":
             if ws and k in scoped:
                 db.set_setting_ws(ws, k, str(v))
             elif not ws:

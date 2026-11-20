@@ -29,6 +29,10 @@ TEMPLATES = {
               "jobs": [("Queue run", "q run", "daily 02:00")]},
     "audit": {"label": "Self-audit (problem pahara)", "desc": "proti shombar 10:00 nijer project + site + computer check kore; problem pele phone-e alert (nijer theke kichu bodlay na)",
               "jobs": [("Self audit", "self audit", "weekly mon 10:00")]},
+    "fleetwatch": {"label": "Fleet Watch (site + domain pahara)", "desc": "proti shokal 8:00 shob site-er HTTP/SSL/update ar domain expiry dekhe; shomossha thakle phone-e alert (kichu bodlay na, renew kore na)",
+                   "jobs": [("Fleet watch", "fleet watch", "daily 08:00")]},
+    "leadfollow": {"label": "Lead follow-up", "desc": "proti shokal 9:30 kon lead-er follow-up baki ta dekhay (kono message pathay na)",
+                   "jobs": [("Lead due", "leads due", "daily 09:30")]},
     "youtube": {"label": "YouTube weekly", "desc": "proti shukrobar 20:00 channel stats",
                 "jobs": [("YouTube stats", "youtube", "weekly fri 20:00")]},
 }

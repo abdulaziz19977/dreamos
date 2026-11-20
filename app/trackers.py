@@ -108,7 +108,71 @@ def lead_show(ws_id, rid):
     if not r or r["kind"] != "lead":
         return f"Lead #{rid} nei."
     d = r["d"]
-    return f"👤 Lead #{rid}: {d.get('name')} [{d.get('stage')}]\n" + "\n".join("  • " + n for n in d.get("notes", [])[-15:])
+    return f"👤 Lead #{rid}: {d.get('name')} [{d.get('stage')}]" + (f" · follow-up {d['due']}" if d.get("due") else "") + "\n" + "\n".join("  • " + n for n in d.get("notes", [])[-15:])
+
+
+# ---------------- lead follow-up dates ----------------
+def _parse_when(w, today=None):
+    """'kal' / 'aj' / 'porshu' / '3d' / '2 din' / '2026-12-01' / '01-12-2026' -> 'YYYY-MM-DD' or ''."""
+    import datetime as dt
+    today = today or dt.date.today()
+    w = (w or "").strip().lower()
+    if w in ("aj", "ajke", "today"):
+        return today.isoformat()
+    if w in ("kal", "kalke", "tomorrow"):
+        return (today + dt.timedelta(days=1)).isoformat()
+    if w in ("porshu", "porsu"):
+        return (today + dt.timedelta(days=2)).isoformat()
+    m = re.match(r"^\+?(\d{1,3})\s*(?:d|din|days?)$", w)
+    if m:
+        return (today + dt.timedelta(days=int(m.group(1)))).isoformat()
+    m = re.match(r"^(?:next\s+week|shamne\s+shoptah)$", w)
+    if m:
+        return (today + dt.timedelta(days=7)).isoformat()
+    for f in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y"):
+        try:
+            return dt.datetime.strptime(w, f).date().isoformat()
+        except ValueError:
+            pass
+    return ""
+
+
+def lead_due(ws_id, rid, when, today=None):
+    r = _get(ws_id, rid)
+    if not r or r["kind"] != "lead":
+        return f"Lead #{rid} nei."
+    day = _parse_when(when, today)
+    if not day:
+        return "Tarikh bujhi ni. Jemon: `lead due 3 kal`, `lead due 3 3d`, `lead due 3 2026-12-01`."
+    d = r["d"]
+    d["due"] = day
+    db.x("UPDATE records SET data=? WHERE id=?", (json.dumps(d, ensure_ascii=False), rid))
+    return f"⏰ Lead #{rid} ({d.get('name')}) — follow-up {day}."
+
+
+def leads_due(ws_id, today=None):
+    """Open leads whose follow-up date is today or already past. -> (text, count)"""
+    import datetime as dt
+    today = today or dt.date.today()
+    rows = [r for r in _list(ws_id, "lead") if r["status"] == "open" and r["d"].get("due")]
+    late, now_, soon = [], [], []
+    for r in rows:
+        try:
+            n = (dt.date.fromisoformat(r["d"]["due"]) - today).days
+        except ValueError:
+            continue
+        (late if n < 0 else now_ if n == 0 else soon if n <= 3 else []).append((n, r))
+    if not (late or now_ or soon):
+        return "✅ Ajker moto kono lead follow-up baki nei. (`lead due <id> kal` diye tarikh dao)", 0
+    out = []
+    for title, g in (("🔴 Deri hoye geche", late), ("🟠 Aj", now_), ("🟡 Agami 3 din", soon)):
+        if g:
+            out.append(f"{title}:")
+            for n, r in sorted(g, key=lambda x: x[0]):
+                d = r["d"]
+                last = f" — {d['notes'][-1][:50]}" if d.get("notes") else ""
+                out.append(f"  #{r['id']} {d.get('name')} [{d.get('stage', 'new')}] · {d['due']}{last}")
+    return "📞 Lead follow-up:\n" + "\n".join(out) + "\n\n`lead note <id>: <ki holo>` · `lead due <id> <kobe>` · `draft reply: <tar message>`", len(late) + len(now_)
 
 
 # ---------------- invoice / quotation draft ----------------
@@ -151,6 +215,11 @@ def detect(text):
     m = re.match(r"^\s*lead\s+stage\s+(\d+)\s+(\w+)\s*$", text, re.I)
     if m:
         return ("lead_stage", int(m.group(1)), m.group(2).lower())
+    m = re.match(r"^\s*lead\s+due\s+(\d+)\s+(.+?)\s*$", text, re.I)
+    if m:
+        return ("lead_due", int(m.group(1)), m.group(2).strip())
+    if re.match(r"^\s*(?:leads?\s+due|lead\s+follow-?up|follow-?ups?)\s*$", text, re.I):
+        return ("leads_due",)
     m = re.match(r"^\s*lead\s+(\d+)\s*$", text, re.I)
     if m:
         return ("lead_show", int(m.group(1)))

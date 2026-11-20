@@ -274,6 +274,7 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
   #left.show,#right.show{display:flex}
   .tabs{display:flex;gap:6px}
 }
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:12px}.seg button{background:transparent;border:0;color:var(--mut);padding:5px 9px;cursor:pointer;font:inherit}.seg button.on{background:var(--c1,#38e8ff);color:#04121a;font-weight:600}
 </style>
 </head>
 <body>
@@ -323,7 +324,8 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
   </div>
   <div id="atts" style="display:flex;gap:6px;justify-content:center;margin-top:4px"></div>
   <div class="toggles">
-    <label class="tg" title="On: uttor-er choto line kotha bole shonabe · Off: shudhu lekha, kono awaz na"><input type="checkbox" id="tts" checked onchange="ttsToggle(this.checked)"><span class="sw"></span><svg class="ic sm"><use href="#i-volume"/></svg>Voice-e bolo</label>
+    <input type="checkbox" id="tts" checked hidden onchange="ttsToggle(this.checked)">
+    <span id="talkSeg" class="seg" title="Don kotha bolbe kina — tumi thik koro"><button type="button" data-m="on" class="on" onclick="talkApply('on',true)" title="Uttor bole shonabe + nijer theke hello/reminder bolbe">🔊 Kotha bole</button><button type="button" data-m="text" onclick="talkApply('text',true)" title="Kono awaz na — shudhu lekha uttor">🔇 Shudhu lekha</button><button type="button" data-m="quiet" onclick="talkApply('quiet',true)" title="Awaz na + nijer theke kichu bolbe na (hello, reminder voice shob bondho)">🤫 Chup</button></span>
     <label class="tg" title="Kaj-er reminder computer-er notification-e ashbe (tab pichone thakleo)"><input type="checkbox" id="ntf" onchange="ntfToggle(this.checked)"><span class="sw"></span><svg class="ic sm"><use href="#i-bell"/></svg>Notification</label>
     <label class="tg" title="Mic khola thakbe; nam dhore dakle (jemon 'ok Don') shunbe"><input type="checkbox" id="hf" onchange="handsFree(this.checked)"><span class="sw"></span><svg class="ic sm"><use href="#i-headset"/></svg>Hands-free <small>(<span class="aname">Don</span>)</small></label>
   </div>
@@ -378,7 +380,7 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
           <div class="frow"><label>Atke gele teacher AI</label><select id="s_teach" class="fsel"><option value="">(bodlabo na)</option><option value="auto">auto</option><option value="claude">Claude</option><option value="openai">GPT</option><option value="gemini">Gemini</option><option value="off">off</option></select></div>
           <div class="frow"><label>Daily brief-er shomoy</label><input id="s_brief" placeholder="09:00 ba off"></div>
           <div class="frow"><label>Ek shathe koyta kaj</label><input id="s_par" placeholder="3"></div>
-          <div class="frow"><label>Kaj shesh-e reply</label><select id="s_reply" class="fsel"><option value="short">Choto — shudhu joruri kotha (recommended)</option><option value="full">Puro report</option></select></div>
+          <div class="frow"><label>Chat-er uttor kemon hobe</label><select id="s_depth" class="fsel"><option value="smart">Smart — choto proshno-e choto, kothin proshno-e gobhir (recommended)</option><option value="short">Shob shomoy choto (1-3 line)</option><option value="full">Shob shomoy khola (kono limit nai)</option></select></div><div class="frow"><label>Kaj shesh-e reply</label><select id="s_reply" class="fsel"><option value="short">Choto — shudhu joruri kotha (recommended)</option><option value="full">Puro report</option></select></div>
           <div class="frow"><label>Code shesh hole</label><select id="s_git" class="fsel"><option value="">(bodlabo na)</option><option value="commit">commit</option><option value="pr">GitHub Pull Request</option></select></div></div>
           <label class="chk"><input type="checkbox" id="s_und" checked> Sadharon kotha theke nije kaj bujhbe</label></div>
       </section>
@@ -439,6 +441,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const unesc=s=>String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&');
 async function refresh(){
   S=await api('/api/state?ws='+WS);
+  if(S.talk&&S.talk!==TALK)talkApply(S.talk,false);
   if(!S.workspaces.find(w=>w.id==WS)){WS=(S.workspaces.find(w=>!w.archived)||S.workspaces[0]).id}
   const vis=S.workspaces.filter(w=>!w.archived||w.id==WS);
   $('wsbar').innerHTML=`<select id="wsSel" title="Project bodlao" onchange="this.value=='new'?newWs():setWs(+this.value)">`+vis.map(w=>`<option value="${w.id}" ${w.id==WS?'selected':''}>${esc(w.name)}${w.kind=='client'?' · client'+(w.client?' ('+esc(w.client.split(',')[0])+')':''):''}${w.archived?' (archived)':''}</option>`).join('')+(S.me.role=='admin'?'<option value="new">＋ Notun project…</option>':'')+`</select>`;
@@ -491,7 +494,7 @@ async function openSettings(){setSec('ai');$('setMsg').textContent='';$('dlgSet'
   const put=(id,val)=>{if($(id)&&val!==undefined&&val!==null)$(id).value=val};
   put('m_c',v.model_claude);put('m_o',v.model_openai);put('m_g',v.model_gemini);put('s_cb',v.cloud_base);put('s_cm',v.model_cloud);put('s_mc_code',v.model_cloud_code);put('s_mc_ads',v.model_cloud_ads);
   put('s_mc_research',v.model_cloud_research);put('s_mc_write',v.model_cloud_write);put('s_lm',v.model_local);put('s_an',v.assistant_name);put('s_vo',v.tts_voice_bn||'');put('s_bne',v.tts_bn_convert||'fast');put('s_ve',v.tts_engine_bn||'edge');put('s_vr',v.tts_rate_bn||'-6%');put('s_plan',v.plan_mode||'');
-  put('s_teach',v.teacher_provider||'');put('s_brief',v.brief_time);put('s_par',v.max_parallel);put('s_git',v.git_mode||'');put('s_reply',v.reply_style||'short');put('s_gcid',v.gads_customer_id);put('s_gmax',v.gads_max_daily);
+  put('s_teach',v.teacher_provider||'');put('s_brief',v.brief_time);put('s_par',v.max_parallel);put('s_git',v.git_mode||'');put('s_reply',v.reply_style||'short');put('s_depth',v.chat_depth||'smart');put('s_gcid',v.gads_customer_id);put('s_gmax',v.gads_max_daily);
   $('s_l').value=v.local_enabled==='1'?'1':v.local_enabled==='0'?'0':'';$('s_cf').checked=v.cloud_first==='1';$('s_und').checked=v.auto_understand!=='0';$('s_hello').checked=v.don_auto_hello!=='0';$('s_guard').checked=v.privacy_guard!=='0';$('s_gpaid').checked=v.gemini_paid==='1';
   for(const [k,on] of Object.entries(r.keys_set)){const el=$('k_'+k.replace('key_',''));if(el){el.textContent=on?'● set':'nai';el.classList.toggle('set',on)}}}catch(e){}}
 // ---------- model chip (top bar) ----------
@@ -694,7 +697,7 @@ async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh
 async function addMem(){const t=await uiPrompt('Ki mone rakhbo?');if(t){await api('/api/memory',{ws:WS,text:t});refresh()}}
 async function delMem(id){await api('/api/memory/'+id,null,'DELETE');refresh()}
 async function saveSet(){
-  await api('/api/settings',{reply_style:$('s_reply').value,privacy_guard:$('s_guard').checked?'1':'0',gemini_paid:$('s_gpaid').checked?'1':'0',assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,tts_bn_convert:$('s_bne').value,tts_engine_bn:$('s_ve').value,tts_rate_bn:$('s_vr').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
+  await api('/api/settings',{reply_style:$('s_reply').value,chat_depth:$('s_depth').value,privacy_guard:$('s_guard').checked?'1':'0',gemini_paid:$('s_gpaid').checked?'1':'0',assistant_name:$('s_an').value,tts_voice_bn:$('s_vo').value,tts_bn_convert:$('s_bne').value,tts_engine_bn:$('s_ve').value,tts_rate_bn:$('s_vr').value,key_anthropic:$('s_a').value,key_openai:$('s_o').value,key_gemini:$('s_g').value,local_enabled:$('s_l').value,model_local:$('s_lm').value,model_claude:$('m_c').value,model_openai:$('m_o').value,model_gemini:$('m_g').value,cloud_base:$('s_cb').value,key_cloud:$('s_ck').value,model_cloud:$('s_cm').value,cloud_first:$('s_cf').checked?'1':'0',model_cloud_code:$('s_mc_code').value,model_cloud_ads:$('s_mc_ads').value,model_cloud_research:$('s_mc_research').value,model_cloud_write:$('s_mc_write').value,teacher_provider:$('s_teach').value,gads_customer_id:$('s_gcid').value.replace(/\D/g,''),gads_max_daily:$('s_gmax').value,plan_mode:$('s_plan').value,auto_understand:$('s_und').checked?'1':'0',don_auto_hello:$('s_hello').checked?'1':'0',brief_time:$('s_brief').value,max_parallel:$('s_par').value,git_mode:$('s_git').value});
   ['s_a','s_o','s_g','s_ck'].forEach(i=>$(i).value='');$('setMsg').textContent='✓ Save hoyeche';setTimeout(()=>$('dlgSet').close(),700);refresh();loadModelChip()}
 let WSNEW=false;
 function fillWs(w){$('w_p').checked=!!w.private;$('w_n').value=w.name||'';$('w_k').value=w.kind||'own';$('w_c').value=w.client||'';$('w_f').value=w.folder||'';$('w_o').value=w.notes||'';
@@ -890,8 +893,12 @@ function listenDecision(){
   listenOnce({onText:decide,onEnd:()=>{permRec=null;if(RUN&&['NEEDS_PERMISSION','NEEDS_LOGIN'].includes($('runSt').textContent))setTimeout(listenDecision,900)}});
 }
 function speakShort(t){speak(t)}
-function ttsToggle(on){try{localStorage.dos_tts=on?'1':'0'}catch(e){}$('tts').checked=on;const w=$('wsTts');if(w)w.checked=on;if(!on){vqStop();setMode('idle')}}
-try{if(localStorage.dos_tts==='0'){document.addEventListener('DOMContentLoaded',()=>ttsToggle(false));if(document.readyState!='loading')setTimeout(()=>ttsToggle(false),0)}}catch(e){}
+let TALK='on';
+function talkApply(m,save){TALK=m;const on=m=='on';const c=$('tts');if(c)c.checked=on;try{localStorage.dos_tts=on?'1':'0'}catch(e){}const w=$('wsTts');if(w)w.checked=on;if(!on){vqStop();setMode('idle')}
+  document.querySelectorAll('#talkSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m==m));
+  if(save)api('/api/settings',{talk_mode:m}).catch(()=>{})}
+function ttsToggle(on){talkApply(on?'on':'text',true)}
+try{if(localStorage.dos_tts==='0'){document.addEventListener('DOMContentLoaded',()=>talkApply('text',false));if(document.readyState!='loading')setTimeout(()=>talkApply('text',false),0)}}catch(e){}
 function sayPart(t){return String(t||'').split('[[details]]')[0].replace(/\[\[[a-z]+:[^\]]+\]\]/g,'').trim()}
 function openWSPath(p){openWS().then(()=>wsPreview(p))}
 
