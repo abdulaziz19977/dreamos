@@ -39,6 +39,12 @@ PRESETS = {
                 "note": "Channel > Edit > Integrations > Webhooks > Copy URL — oi URL ta token-e dao"},
     "figma": {"label": "Figma (design poRa)", "base_url": "https://api.figma.com/v1", "auth": "header", "header": "X-Figma-Token", "fields": ["token"],
               "note": "Figma > Settings > Security > Personal access tokens (File content: read)"},
+    "mysql": {"label": "MySQL / MariaDB database (shudhu poRa)", "base_url": "https://db.local", "auth": "bearer", "fields": ["host", "port", "user", "password", "database"],
+              "note": "URL ghor-ta bodlio na. Ekta READ-ONLY database user banao (GRANT SELECT) — oi user-er tottho dao. Naam: jemon `db-ecomsuite`."},
+    "postgres": {"label": "PostgreSQL database (shudhu poRa)", "base_url": "https://db.local", "auth": "bearer", "fields": ["host", "port", "user", "password", "database"],
+                 "note": "URL ghor-ta bodlio na. READ-ONLY role dao. Naam: jemon `db-school`."},
+    "sqlite": {"label": "SQLite file (shudhu poRa)", "base_url": "https://db.local", "auth": "bearer", "fields": ["database"],
+               "note": "database = .sqlite/.db file-er puro path. Read-only mode-e khule."},
     "custom": {"label": "Custom REST API", "base_url": "", "auth": "bearer", "fields": ["token"]},
 }
 _tok = {}  # connector id -> (access_token, expires_at)

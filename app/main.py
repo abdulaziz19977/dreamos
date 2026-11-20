@@ -2,7 +2,7 @@
 import json, re, secrets, time
 from pathlib import Path
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
@@ -127,6 +127,9 @@ async def auth(request: Request, call_next):
             FAILS.setdefault(ip, [0, time.time()])[0] += 1
             return JSONResponse({"error": "unauthorized"}, status_code=401)
         FAILS.pop(ip, None)
+        from . import totp as _totp
+        if _totp.required(ip, request.headers.get("x-otp", "")):
+            return JSONResponse({"error": "otp_required"}, status_code=401)
         if user["role"] != "admin" and admin_only(p, request.method):
             return JSONResponse({"error": "eta shudhu admin korte pare"}, status_code=403)
         request.state.user = user
@@ -287,6 +290,60 @@ async def oauth_disconnect(req: Request):
     d = await req.json()
     oauth.disconnect(str(d.get("provider", "")), int(d.get("ws", 0) or 0))
     return {"ok": True}
+
+
+@app.post("/auth/otp")
+async def auth_otp(request: Request):
+    """Second step of a remote login: token + 6-digit code -> a browser session (30 days). Wrong codes count toward the same lock as wrong tokens."""
+    from . import totp
+    ip = request.client.host if request.client else "?"
+    f = FAILS.get(ip)
+    if f and time.time() - f[1] > 600:
+        FAILS.pop(ip, None); f = None
+    if f and f[0] >= 10:
+        return JSONResponse({"error": "too many tries, 10 minute por"}, status_code=429)
+    try:
+        d = await request.json()
+    except Exception:
+        d = {}
+    if not resolve_user(request.headers.get("x-token", "")) or not totp.enabled() or not totp.verify(d.get("code")):
+        FAILS.setdefault(ip, [0, time.time()])[0] += 1
+        return JSONResponse({"error": "code bhul"}, status_code=401)
+    return {"session": totp.new_session()}
+
+
+@app.post("/hook/{name}")
+async def hook_in(name: str, request: Request):
+    """Incoming webhook from your other systems. No login: the hook's own secret / HMAC signature is checked."""
+    from . import hooks
+    raw = await request.body()
+    st, body = await run_in_threadpool(hooks.receive, name, raw, dict(request.headers), agent.notify)
+    return JSONResponse(body, status_code=st)
+
+
+@app.post("/mcp")
+async def mcp_endpoint(request: Request):
+    """DreamOS as an MCP server (read-only tools). Own key, off by default."""
+    from . import mcpserver
+    if not mcpserver.enabled():
+        return JSONResponse({"error": "mcp server off"}, status_code=404)
+    ip = request.client.host if request.client else "?"
+    f = FAILS.get(ip)
+    if f and f[0] >= 10 and time.time() - f[1] < 600:
+        return JSONResponse({"error": "locked"}, status_code=429)
+    if not mcpserver.key_ok(request.headers.get("authorization", "")):
+        FAILS.setdefault(ip, [0, time.time()])[0] += 1
+        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    try:
+        msg = json.loads(await request.body())
+    except Exception:
+        return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}}, status_code=400)
+    if isinstance(msg, list):
+        return JSONResponse({"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "batch not supported"}}, status_code=400)
+    res = await run_in_threadpool(mcpserver.handle, msg)
+    if res is None:
+        return Response(status_code=202)
+    return JSONResponse(res)
 
 
 @app.get("/auth/local")

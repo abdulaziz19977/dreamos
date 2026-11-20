@@ -479,11 +479,19 @@ const uiAlert=t=>uiAsk(t,'',false,null);
 (function(){const m=location.hash.match(/token=([A-Za-z0-9_\-]+)/);if(m){try{localStorage.setItem('dos_token',m[1])}catch(e){}history.replaceState(null,'',location.pathname)}})();
 let TOKEN=localStorage.getItem('dos_token')||'';
 let WS=+(localStorage.getItem('dos_ws')||1), S=null, mode='idle';
+/* 2FA: every same-origin request carries the remembered second-step session */
+(function(){const of=window.fetch;window.fetch=function(u,o){try{const k=localStorage.getItem('dos_otp');if(k&&typeof u=='string'&&u.startsWith('/')){o=o||{};o.headers=Object.assign({},o.headers||{},{'x-otp':k})}}catch(e){}return of.call(this,u,o)}})();
+async function otpLogin(){for(let i=0;i<3;i++){const c=await uiPrompt('2-step login','Authenticator app-er 6-digit code dao (ei browser 30 din mone rakhbe).','',false);if(!c)return false;
+  const r=await fetch('/auth/otp',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({code:c})});
+  if(r.ok){try{localStorage.setItem('dos_otp',(await r.json()).session)}catch(e){}return true}if(r.status==429){uiAlert('Onek bar bhul — 10 minute por abar.');return false}}return false}
 async function api(path,body,method){
   if(!TOKEN){try{const lr=await fetch('/auth/local');if(lr.ok){TOKEN=(await lr.json()).token||'';try{localStorage.setItem('dos_token',TOKEN)}catch(e){}}}catch(e){}}
   if(!TOKEN){TOKEN=(await (window._tokAsk=window._tokAsk||uiPrompt('DreamOS-e dhukte access token dao','Ei PC-r baire theke (phone/onno computer) khulle token lage. Token pete DreamOS-er PC-te terminal kholo ar likho: <code>dreamos token</code> — je lomba lekha ashe sheta ekhane paste koro. Ekbar dile ei browser mone rakhbe.','',true)))||'';window._tokAsk=null;try{localStorage.setItem('dos_token',TOKEN)}catch(e){}}
   const r=await fetch(path,{method:method||(body?'POST':'GET'),headers:{'x-token':TOKEN,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
-  if(r.status==401){localStorage.removeItem('dos_token');TOKEN='';throw new Error('token bhul')}
+  if(r.status==401){let e={};try{e=await r.json()}catch(x){}
+    if(e.error=='otp_required'&&!api._otp){api._otp=true;try{if(await otpLogin())return await api(path,body,method)}finally{api._otp=false}throw new Error('2FA code lagbe')}
+    if(e.error=='otp_required')throw new Error('2FA code lagbe');
+    localStorage.removeItem('dos_token');TOKEN='';throw new Error('token bhul')}
   return r.json();
 }
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

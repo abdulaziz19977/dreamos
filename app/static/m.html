@@ -55,8 +55,15 @@ async function api(path,body){
   if(!TOKEN){try{const r=await fetch('/auth/local');if(r.ok){TOKEN=(await r.json()).token||''}}catch(e){}}
   if(!TOKEN){TOKEN=(window.prompt('DreamOS token (PC-te terminal-e `dreamos token` likhle pabe):')||'').trim()}
   if(TOKEN){try{localStorage.setItem('dos_token',TOKEN)}catch(e){}}
-  const r=await fetch(path,{method:body?'POST':'GET',headers:{'x-token':TOKEN,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
-  if(r.status==401){TOKEN='';try{localStorage.removeItem('dos_token')}catch(e){}throw new Error('token bhul')}
+  let OTP='';try{OTP=localStorage.getItem('dos_otp')||''}catch(e){}
+  const r=await fetch(path,{method:body?'POST':'GET',headers:{'x-token':TOKEN,'x-otp':OTP,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(r.status==401){let e={};try{e=await r.json()}catch(x){}
+    if(e.error=='otp_required'&&!api._otp){api._otp=true;try{const c=(window.prompt('2-step login: authenticator app-er 6-digit code')||'').trim();
+      if(c){const o=await fetch('/auth/otp',{method:'POST',headers:{'x-token':TOKEN,'content-type':'application/json'},body:JSON.stringify({code:c})});
+        if(o.ok){try{localStorage.setItem('dos_otp',(await o.json()).session)}catch(x){}return await api(path,body)}}}finally{api._otp=false}
+      throw new Error('2FA code lagbe')}
+    if(e.error=='otp_required')throw new Error('2FA code lagbe');
+    TOKEN='';try{localStorage.removeItem('dos_token')}catch(e){}throw new Error('token bhul')}
   return r.json();
 }
 function clean(t){return String(t||'').replace(/\[\[(?:path|open|file|link):[^\]]*\]\]/g,'').replace(/\[\[details\]\]/g,'\n— — —\n').trim()}
