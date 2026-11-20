@@ -5,6 +5,8 @@
                               debug leftovers …) · structure checks · then an AI reads the riskiest files line by line
   bughunt <folder> tests      same + runs the project's own test command (asks `agent.shell` permission first)
   bughunt <folder> quick      no AI call (rules + syntax only)
+  bughunt <folder> deps       same + known-vulnerable packages (npm audit / composer audit / pip-audit on the lock files; asks `agent.shell`; needs internet)
+  bughunt pr <folder>         fixes the critical/high rule findings with the dev loop and, ONLY if the project's tests pass, pushes a branch + opens a Pull Request (you merge)
   bughunt last                the last report again   ·   bughunt fix <folder>   a ready `dev` command that fixes the confirmed findings
 
 Each finding: severity (critical / high / medium / low) · file:line · what · why it matters · how to fix · source (rule / syntax / AI).
@@ -332,7 +334,7 @@ def key(f):
 def dedupe(hits):
     seen, out = set(), []
     for h in sorted(hits, key=lambda h: (SEV[h["sev"]], h["path"], h["line"])):
-        k = (h["id"], h["path"], h["line"])
+        k = (h["id"], h["path"], h["line"], h["title"] if h["src"] == "deps" else "")
         if k in seen:
             continue
         seen.add(k)
@@ -420,6 +422,104 @@ def run_tests(ctx, root):
     return f"`{cmd}` → {'✅ pass' if x.returncode == 0 else '❌ FAIL'}: " + " | ".join(t.strip()[:120] for t in tail)
 
 
+# ------------------------------------------------------------------ dependency audit (known-vulnerable packages)
+def parse_npm(data):
+    out = []
+    for name, v in ((data or {}).get("vulnerabilities") or {}).items():
+        sev = {"critical": "critical", "high": "high", "moderate": "medium", "low": "low", "info": "low"}.get(str(v.get("severity")), "medium")
+        via = next((x for x in v.get("via", []) if isinstance(x, dict)), {})
+        fix = v.get("fixAvailable")
+        fx = (f"npm install {fix.get('name')}@{fix.get('version')}" + (" (major update — test koro)" if fix.get("isSemVerMajor") else "")) if isinstance(fix, dict) else ("npm audit fix" if fix else "fix nai — package bodlao / maintainer dekho")
+        out.append(F("package.json", 0, sev, "DEP-NPM", f"{name} {v.get('range', '')}: {str(via.get('title', 'known vulnerability'))[:80]}", str(via.get("url", "") or "npm advisory")[:120], fx, "deps"))
+    return out
+
+
+def parse_composer(data):
+    out = []
+    adv = (data or {}).get("advisories") or {}
+    for pkg, items in (adv.items() if isinstance(adv, dict) else []):
+        for a in (items.values() if isinstance(items, dict) else items):
+            sev = {"critical": "critical", "high": "high", "medium": "medium", "low": "low"}.get(str(a.get("severity", "")).lower(), "high")
+            out.append(F("composer.lock", 0, sev, "DEP-COMPOSER", f"{pkg}: {str(a.get('title', 'known vulnerability'))[:80]} ({a.get('cve') or a.get('advisoryId', '')})",
+                         f"affected {str(a.get('affectedVersions', ''))[:60]} · {str(a.get('link', ''))[:100]}", f"composer update {pkg}", "deps"))
+    for pkg in ((data or {}).get("abandoned") or {}):
+        out.append(F("composer.lock", 0, "low", "DEP-ABANDONED", f"{pkg} abandoned", "Ar update/security fix ashbe na.", "Replacement package-e jao.", "deps"))
+    return out
+
+
+def parse_pip(data):
+    out = []
+    deps = data.get("dependencies", []) if isinstance(data, dict) else (data or [])
+    for d in deps:
+        for v in d.get("vulns", []) or []:
+            fx = v.get("fix_versions") or []
+            out.append(F("requirements.txt", 0, "high", "DEP-PIP", f"{d.get('name')} {d.get('version')}: {v.get('id')}", str(v.get("description", ""))[:160],
+                         f"pip install -U {d.get('name')}>={fx[0]}" if fx else "fix version nai", "deps"))
+    return out
+
+
+def _json_out(cmd, cwd):
+    try:
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=180)
+        m = re.search(r"[\[{].*[\]}]", r.stdout or "", re.S)
+        return json.loads(m.group(0)) if m else None
+    except Exception:
+        return None
+
+
+def dep_plan(root):
+    """-> [(label, argv, parser)] for the audits that can run here."""
+    root = Path(root)
+    plan = []
+    if (root / "package-lock.json").is_file() and shutil.which("npm"):
+        plan.append(("npm audit", [shutil.which("npm"), "audit", "--json", "--package-lock-only"], parse_npm))
+    if (root / "composer.lock").is_file() and shutil.which("composer"):
+        plan.append(("composer audit", [shutil.which("composer"), "audit", "--locked", "--format=json", "--no-interaction"], parse_composer))
+    if (root / "requirements.txt").is_file() and shutil.which("pip-audit"):
+        plan.append(("pip-audit", [shutil.which("pip-audit"), "-r", "requirements.txt", "-f", "json", "--progress-spinner", "off"], parse_pip))
+    return plan
+
+
+def run_deps(ctx, root):
+    """-> (findings, note). Only reads lock files and asks the public advisory databases; installs nothing, runs no project code."""
+    plan = dep_plan(root)
+    root = Path(root)
+    missing = [n for n, f, tool in (("npm", "package-lock.json", "npm"), ("composer", "composer.lock", "composer"), ("pip-audit", "requirements.txt", "pip-audit")) if (root / f).is_file() and not shutil.which(tool)]
+    if not plan:
+        return [], "dependency audit: kono lock file / tool nai" + (f" ({', '.join(missing)} install nai)" if missing else "")
+    if not ctx.need("agent.shell", str(root), "Dependency audit chalabo (shudhu lock file poRe advisory database-e jiggesh kore, kichu install/bodlay na): " + ", ".join(p[0] for p in plan)):
+        return [], "dependency audit: permission pai nai"
+    out, ran = [], []
+    for label, argv, parser in plan:
+        data = _json_out(argv, root)
+        if data is None:
+            ran.append(f"{label}: uttor bujhte pari ni (internet?)")
+            continue
+        got = parser(data)
+        out += got
+        ran.append(f"{label}: {len(got)}")
+    return out, "dependency audit — " + " · ".join(ran) + (f" · install nai: {', '.join(missing)}" if missing else "")
+
+
+def make_pr(ctx, p, llm):
+    """bughunt pr <folder>: fix the confirmed findings with the dev loop, and ONLY when its tests pass open a Pull Request (you merge)."""
+    from .tools import devloop, ship
+    if not (p / ".git").exists():
+        return "Eta git repo na — PR kholar jonno git + GitHub remote lage. Shudhu fix: `bughunt fix`."
+    res = hunt(p, None, True)
+    todo = [x for x in res["findings"] if x["src"] in ("rule", "syntax") and x["sev"] in ("critical", "high")][:8]
+    if not todo:
+        return "Critical/high rule-finding nai — PR-er dorkar nai. (`bughunt` diye puro list dekho.)"
+    task = fix_task(todo)
+    out = devloop.dev_task(ctx, str(p), task, None, llm=llm)
+    if "✅ test PASS" not in out:
+        return out + "\n\n⛔ Test pass hoy ni (ba test-i nai), tai PR khuli ni. Change gulo folder-e ache — dekhe nao / `undo`."
+    note = ship.open_pr(ctx, str(p), "Fix bughunt findings: " + "; ".join(f"{x['id']} {x['path']}" for x in todo)[:200], "DreamOS bughunt: fix " + ", ".join(sorted({x["id"] for x in todo}))[:50])
+    after = hunt(p, None, True)
+    left = len([x for x in after["findings"] if x["sev"] in ("critical", "high")])
+    return out + "\n\n" + note + f"\n\n🔎 Fix-er por abar hunt: critical/high baki {left} ta."
+
+
 RX = re.compile(r"^\s*(?:bug\s*hunt|bughunt|bug\s*khoj|khuje\s*dekho|audit\s+system|deep\s*audit)\s*(.*?)\s*$", re.I | re.S)
 
 
@@ -436,11 +536,11 @@ def detect(text):
         return None
     if rest.lower() == "last":
         return ("bughunt", "last", "", "")
-    fx = re.match(r"^fix\s+(.+)$", rest, re.I)
+    fx = re.match(r"^(fix|pr)\s+(.+)$", rest, re.I)
     if fx:
-        return ("bughunt", "fix", fx.group(1).strip().strip("\"'"), "")
+        return ("bughunt", fx.group(1).lower(), fx.group(2).strip().strip("\"'"), "")
     mods = ""
-    for w in ("tests", "quick"):
+    for w in ("tests", "quick", "deps"):
         if re.search(rf"(?:^|\s)\+?{w}\s*$", rest, re.I):
             mods = w
             rest = re.sub(rf"(?:^|\s)\+?{w}\s*$", "", rest, flags=re.I).strip()
@@ -463,6 +563,8 @@ def run_cmd(ctx, sub, folder, mods, llm):
             pass
     if not p.is_dir():
         return f"Folder nai: {p} (naam dile Atlas-e khuji: `atlas scan` age chalao)"
+    if sub == "pr":
+        return make_pr(ctx, p, llm) if llm else "AI lagbe."
     if sub == "fix":
         r = db.q("SELECT keys, report FROM hunts WHERE folder=? ORDER BY id DESC LIMIT 1", (str(p),), one=True)
         if not r:
@@ -474,6 +576,9 @@ def run_cmd(ctx, sub, folder, mods, llm):
     prev = db.q("SELECT keys FROM hunts WHERE folder=? ORDER BY id DESC LIMIT 1", (str(p),), one=True)
     res = hunt(p, llm if mods != "quick" else None, mods == "quick")
     tests = run_tests(ctx, p) if mods == "tests" else None
+    if mods == "deps":
+        dfound, tests = run_deps(ctx, p)
+        res["findings"] = dedupe(res["findings"] + dfound)
     prev_keys = set(json.loads(prev["keys"])) if prev else None
     text = render(p, res, prev_keys, tests)
     full = render(p, {**res, "findings": res["findings"]}, prev_keys, tests)
@@ -482,5 +587,5 @@ def run_cmd(ctx, sub, folder, mods, llm):
     saved = save_report(p, full)
     db.x("INSERT INTO hunts(folder,ts,counts,keys,report) VALUES(?,?,?,?,?)", (str(p), time.time(), json.dumps(counts(res["findings"])), json.dumps(sorted({key(x) for x in res["findings"]})), text))
     n = len(res["findings"])
-    chips = f"\n\n[[chips:🛠 Fix koro|bughunt fix {p};;🔁 Abar hunt|bughunt {p};;🧠 System shikho|atlas learn {p.name}]]" if n else ""
+    chips = f"\n\n[[chips:🛠 Fix koro|bughunt fix {p};;🔀 Fix + PR|bughunt pr {p};;📦 Dependency audit|bughunt {p} deps;;🔁 Abar hunt|bughunt {p};;🧠 System shikho|atlas learn {p.name}]]" if n else ""
     return text + f"\n\n📄 Puro report: {saved}" + chips

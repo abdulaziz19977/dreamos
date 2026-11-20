@@ -5,7 +5,10 @@
   atlas  |  systems            the list      ·    atlas <name>   one system's card (+ what it learned)
   atlas learn <name|all|path>  the AI reads the structure + key files and writes an architecture summary (modules, routes, data, how to run/test, risks)
   atlas status                 which summaries are stale (the code changed since)   ·   atlas refresh   re-scan + re-learn stale ones
+  atlas map                    which system talks to which (a diagram): finds each system's name / repo name inside the others' code and config
   atlas forget <name>          remove a card (the folder is not touched)
+Auto: twice a day the cards of folders you allowed "always" are refreshed by themselves (no AI), and you get ONE notification when a learned summary
+went stale. Setting `atlas_autolearn` = 1 lets it re-learn by itself (costs AI calls); `atlas_auto` = 0 turns the background refresh off.
 
 Then in ANY chat: when you mention a system by name ("EcomSuite-er checkout-e bug", "DreamSchool-e ki ache?") its card + learned summary is added to the AI's context
 automatically — so it already knows the stack, entry points, how to run/test it, and what to avoid.
@@ -418,6 +421,117 @@ def forget(ws_id, key):
     return f"🗑 {c['name']} card muchlam (folder chhuini)."
 
 
+# ------------------------------------------------------------------ auto-refresh (scheduler) + system map
+TICK_HOURS = 12
+
+
+def _standing(path):
+    """True only when you gave an ALWAYS files.read grant that covers this folder (never consumes a one-time grant)."""
+    try:
+        from . import perms
+        if perms.policy("files.read") == "auto":
+            return True
+        return any(perms._covers(g["target"], str(path)) for g in db.q("SELECT target FROM grants WHERE scope='files.read' AND level='always'"))
+    except Exception:
+        return False
+
+
+def tick(notify, llm=None, now=None):
+    """Twice a day: refresh the cards of folders you allowed 'always' (no AI), and tell you ONCE when a learned summary went stale.
+    Re-learning by itself happens only when the setting atlas_autolearn = 1 (it costs AI calls). Setting atlas_auto = 0 turns the whole thing off."""
+    now = now or time.time()
+    if db.get_setting("atlas_auto", "1") == "0" or now - float(db.get_setting("atlas_last_tick", "0") or 0) < TICK_HOURS * 3600:
+        return 0
+    db.set_setting("atlas_last_tick", str(now))
+    ensure()
+    stale = []
+    for r in db.q("SELECT * FROM atlas ORDER BY last_mod DESC LIMIT 80"):
+        p = Path(r["path"])
+        if not p.is_dir() or not _standing(p):
+            continue
+        register(r["ws_id"], p)
+        if r["learned"]:
+            h = fingerprint_hash(p)
+            if h != r["learned_hash"]:
+                if llm and db.get_setting("atlas_autolearn", "0") == "1":
+                    class _C:                                 # unattended context: only standing grants count
+                        ws_id, unattended = r["ws_id"], True
+                        def need(self, scope, target, why=""):
+                            return scope == "files.read" and _standing(target)
+                        def log(self, m):
+                            pass
+                    learn_one(_C(), dict(r), llm)
+                elif db.get_setting(f"atlas_told_{r['id']}", "") != h:
+                    db.set_setting(f"atlas_told_{r['id']}", h)
+                    stale.append(r["name"])
+    if stale:
+        try:
+            notify("DreamOS — system bodle gese", f"{', '.join(stale[:6])}: code bodleche, amar shikha note purano. `atlas refresh` dile notun kore shikhbo.")
+        except Exception:
+            pass
+    return len(stale)
+
+
+def _refs(c, others):
+    """Which OTHER systems does system c mention in its source / config? -> {name: evidence file}"""
+    p = Path(c["path"])
+    needles = {}
+    for o in others:
+        n = (o["name"] or "").lower()
+        if len(n) >= 5 and n not in GENERIC:
+            needles[n] = o["name"]
+        m = re.search(r"[/:]([\w.-]+?)(?:\.git)?$", o.get("remote") or "")
+        if m and len(m.group(1)) >= 5 and m.group(1).lower() not in GENERIC:
+            needles[m.group(1).lower()] = o["name"]
+    found, seen = {}, 0
+    for dp, dn, fn in os.walk(p):
+        dn[:] = [d for d in dn if d not in SKIP and not d.startswith(".")]
+        for f in fn:
+            ext = os.path.splitext(f)[1].lower()
+            if not (ext in SRC_EXT or f in (".env.example", "composer.json", "package.json", "docker-compose.yml") or ext in (".json", ".yml", ".yaml", ".md")) or f.startswith(".env") and f != ".env.example":
+                continue
+            fp = os.path.join(dp, f)
+            try:
+                if os.path.getsize(fp) > 200_000:
+                    continue
+                low = open(fp, encoding="utf-8", errors="ignore").read().lower()
+            except OSError:
+                continue
+            seen += 1
+            for nd, real in needles.items():
+                if real not in found and re.search(r"(?<![a-z0-9])" + re.escape(nd) + r"(?![a-z0-9])", low):
+                    found[real] = os.path.relpath(fp, p).replace("\\", "/")
+            if seen >= 400 or len(found) == len(set(needles.values())):
+                return found
+    return found
+
+
+def system_map(ctx):
+    ensure()
+    rows = [dict(r) for r in db.q("SELECT * FROM atlas WHERE ws_id=? ORDER BY name LIMIT 40", (ctx.ws_id,))]
+    if len(rows) < 2:
+        return "Map-er jonno kom-pokkhe 2 ta system lage — `atlas scan`."
+    edges, skipped = [], []
+    for c in rows:
+        p = Path(c["path"])
+        if not p.is_dir():
+            continue
+        if not ctx.need("files.read", str(p), f"System map: {p} er code-e onno system-er naam khujbo (.env chhaRa)"):
+            skipped.append(c["name"])
+            continue
+        for other, ev in _refs(c, [o for o in rows if o["id"] != c["id"]]).items():
+            edges.append((c["name"], other, ev))
+    nid = {c["name"]: f"s{i}" for i, c in enumerate(rows)}
+    mer = ["```mermaid", "flowchart LR"] + [f'  {nid[c["name"]]}["{c["name"]}<br/>{c["stack"]}"]' for c in rows] + [f"  {nid[a]} --> {nid[b]}" for a, b, _ in edges] + ["```"]
+    L = [f"🗺 **System map** — {len(rows)} system, {len(edges)} ta jogajog (kon system-er code-e kon system-er naam ache):"]
+    L += [f"• {a} → {b}  (`{ev}`)" for a, b, ev in edges] or ["• Kono jogajog pai ni."]
+    if skipped:
+        L.append("⛔ permission nai: " + ", ".join(skipped))
+    L.append("\n" + "\n".join(mer))
+    L.append("\nEta naam-er mil diye anumaan — real API/DB dependency-r proof na; naam na likhe URL/IP diye jora thakle dhora pore na.")
+    return "\n".join(L)
+
+
 # ------------------------------------------------------------------ chat injection
 def mentioned(ws_id, text, k=2):
     """Atlas rows whose name/path the message mentions."""
@@ -475,11 +589,11 @@ def detect(text):
         return None
     first = t.split()[0].lower()
     rest = m.group(1).strip()
-    if first != "atlas" and rest and not re.match(r"^(scan|learn|status|refresh)\b", rest, re.I):
+    if first != "atlas" and rest and not re.match(r"^(scan|learn|status|refresh|map)\b", rest, re.I):
         return None
     if not rest:
         return ("atlas", "list", "")
-    sm = re.match(r"^(scan|learn|status|refresh|forget)\b\s*(.*)$", rest, re.I)
+    sm = re.match(r"^(scan|learn|status|refresh|forget|map)\b\s*(.*)$", rest, re.I)
     if sm:
         return ("atlas", sm.group(1).lower(), sm.group(2).strip().strip("\"'"))
     return ("atlas", "show", rest.strip("\"'"))
@@ -495,6 +609,8 @@ def run(ctx, sub, arg, llm=None):
         return learn(ctx, arg or "all", llm)
     if sub == "status":
         return status(ctx.ws_id)
+    if sub == "map":
+        return system_map(ctx)
     if sub == "refresh":
         s = scan(ctx, [arg] if arg else None)
         st = stale_names(ctx.ws_id)

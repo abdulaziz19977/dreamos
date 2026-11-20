@@ -33,6 +33,12 @@ PRESETS = {
               "note": "Brevo > SMTP & API > API keys"},
     "cloudflare": {"label": "Cloudflare (DNS, cache)", "base_url": "https://api.cloudflare.com/client/v4", "auth": "bearer", "fields": ["token"],
                    "note": "dash.cloudflare.com > My Profile > API Tokens (shudhu dorkari permission dao)"},
+    "slack": {"label": "Slack (incoming webhook; bot token = naam slack-bot)", "base_url": "https://slack.com/api", "auth": "bearer", "fields": ["token"],
+              "note": "Pathate: api.slack.com/apps > Incoming Webhooks > webhook URL ta token-e dao. PoRte: naam `slack-bot`, token xoxb-…"},
+    "discord": {"label": "Discord (channel webhook)", "base_url": "https://discord.com/api", "auth": "bearer", "fields": ["token"],
+                "note": "Channel > Edit > Integrations > Webhooks > Copy URL — oi URL ta token-e dao"},
+    "figma": {"label": "Figma (design poRa)", "base_url": "https://api.figma.com/v1", "auth": "header", "header": "X-Figma-Token", "fields": ["token"],
+              "note": "Figma > Settings > Security > Personal access tokens (File content: read)"},
     "custom": {"label": "Custom REST API", "base_url": "", "auth": "bearer", "fields": ["token"]},
 }
 _tok = {}  # connector id -> (access_token, expires_at)

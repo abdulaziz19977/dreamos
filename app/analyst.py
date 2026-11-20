@@ -22,6 +22,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from . import db
@@ -248,10 +249,70 @@ def _unshare_ok():
 _UNSHARE = None
 
 
+_DOCKER = {}
+
+
+def docker_ok():
+    """Docker sandbox is used only when YOU turn it on (setting sandbox_docker=1) and the daemon answers."""
+    from . import db
+    if db.get_setting("sandbox_docker", "0") != "1":
+        return False
+    import shutil
+    if not shutil.which("docker"):
+        return False
+    now = time.time()
+    if now - _DOCKER.get("t", 0) > 120:
+        try:
+            _DOCKER["ok"] = subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], capture_output=True, text=True, timeout=8).returncode == 0
+        except Exception:
+            _DOCKER["ok"] = False
+        _DOCKER["t"] = now
+    return bool(_DOCKER.get("ok"))
+
+
+def docker_image():
+    from . import db
+    img = db.get_setting("sandbox_image", "") or "dreamos-sandbox"
+    return img if re.match(r"^[\w][\w./:-]{0,120}$", img) else "dreamos-sandbox"
+
+
+def docker_cmd(td):
+    """A real container: no network, read-only root, no capabilities, memory / CPU / process limits, only the temp folder mounted."""
+    user = ["--user", f"{os.getuid()}:{os.getgid()}"] if hasattr(os, "getuid") else []
+    return ["docker", "run", "--rm", *user, "--network", "none", "--read-only", "--tmpfs", "/tmp:size=64m", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+            "--memory", "768m", "--memory-swap", "768m", "--cpus", "1", "--pids-limit", "128", "-e", "MPLBACKEND=Agg", "-e", "MPLCONFIGDIR=/tmp", "-e", "PYTHONIOENCODING=utf-8",
+            "-e", "PYTHONDONTWRITEBYTECODE=1", "-v", f"{td}:/work", "-w", "/work", docker_image(), "python", "-I", "_run.py"]
+
+
+DOCKERFILE = "FROM python:3.12-slim\nRUN pip install --no-cache-dir pandas matplotlib\nWORKDIR /work\n"
+
+
+def docker_build(ctx):
+    """`analysis sandbox build` — builds the small image (python + pandas + matplotlib). Needs internet once."""
+    import shutil
+    if not shutil.which("docker"):
+        return "Docker install kora nai. Docker Desktop install kore abar chalao."
+    if not ctx.need("agent.shell", str(Path(tempfile.gettempdir())), "Sandbox image banabo: docker build -t dreamos-sandbox (python:3.12-slim + pandas + matplotlib; ekbar internet lagbe)"):
+        return "⛔ Permission pai nai."
+    with tempfile.TemporaryDirectory(prefix="dreamos_img_") as td:
+        (Path(td) / "Dockerfile").write_text(DOCKERFILE)
+        try:
+            r = subprocess.run(["docker", "build", "-t", "dreamos-sandbox", td], capture_output=True, text=True, timeout=900)
+        except subprocess.TimeoutExpired:
+            return "docker build 15 minute-e shesh hoy ni."
+    if r.returncode:
+        return "❌ docker build fail: " + (r.stderr or r.stdout)[-300:]
+    from . import db
+    db.set_setting("sandbox_docker", "1")
+    _DOCKER.clear()
+    return "✅ `dreamos-sandbox` image ready, Docker sandbox ON (`sandbox_docker` = 1). `analysis sandbox` diye dekho."
+
+
 def sandbox_status():
     """-> list of (layer, active) — what really protects a run on THIS machine."""
     posix = os.name == "posix"
     return [("AST allowlist (imports/names/attributes)", True), ("runtime import guard", True), ("python sockets disabled", True),
+            ("Docker container (no network, read-only, memory/CPU/process limit)", docker_ok()),
             ("kernel network jail (unshare -rn)", _unshare_ok()), ("write only inside temp folder", True),
             ("CPU / memory / file-size limits", posix), ("whitelisted env + temp folder", True), (f"{TIMEOUT}s hard kill, output capped", True)]
 
@@ -261,8 +322,12 @@ def sandbox_text():
     lines = ["🔒 Analysis sandbox (ei PC-te ja ja chalu):"] + [("• ✅ " if on else "• ➖ ") + n for n, on in L]
     miss = [n for n, on in L if not on]
     if miss:
-        lines.append("\n➖ jeta nai: " + ", ".join(miss) + (" — Windows-e kernel-level jail Docker chhara hoy na." if os.name != "posix" else " — ei Linux-e unshare allowed na."))
-    lines.append("Honest kotha: eta container na. Code ta tumi permission prompt-e dekhe approve koro — oitai asol gate.")
+        lines.append("\n➖ jeta nai: " + ", ".join(miss))
+    if not docker_ok():
+        lines.append("Docker sandbox chalu korte: Docker Desktop install → `analysis sandbox build` (image banay, tarpor nijei ON hoy).")
+        lines.append("Honest kotha: Docker chhara eta container na. Code ta tumi permission prompt-e dekhe approve koro — oitai asol gate.")
+    else:
+        lines.append(f"Docker ON — code `{docker_image()}` container-e chole (network nai, shudhu temp folder).")
     return "\n".join(lines)
 
 
@@ -296,7 +361,9 @@ def execute_ex(code, rows):
         env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "SYSTEMDRIVE", "TEMP", "TMP", "LANG", "PYTHONIOENCODING", "HOME")}
         env.update({"PYTHONIOENCODING": "utf-8", "MPLBACKEND": "Agg", "MPLCONFIGDIR": td, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1"})
         cmd = [sys.executable, "-I", "_run.py"]
-        if _unshare_ok():
+        if docker_ok():
+            cmd = docker_cmd(td)
+        elif _unshare_ok():
             cmd = ["unshare", "-rn"] + cmd
         try:
             r = subprocess.run(cmd, cwd=td, capture_output=True, text=True, timeout=TIMEOUT, env=env, encoding="utf-8", errors="replace")
@@ -376,6 +443,8 @@ SANDBOX_RX = re.compile(r"^\s*(?:analy[sz](?:e|is)|data|bishleshon)\s+(?:sandbox
 
 def detect(text):
     t = (text or "").strip()
+    if re.match(r"^\s*(?:analy[sz](?:e|is)|data)\s+sandbox\s+build\s*$", t, re.I):
+        return ("analyze_sandbox_build",)
     if SANDBOX_RX.match(t):
         return ("analyze_sandbox",)
     m = RX.match(t)

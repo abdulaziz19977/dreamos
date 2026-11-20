@@ -30,6 +30,9 @@ SCOPES = {
     "site.scan":        {"label": "Website-er server-e SSH diye malware SCAN (shudhu pore, kichu bodlay na)", "risk": "low"},
     "site.clean":       {"label": "Website-er server-e malware THIK kora (backup + quarantine, restore kora jay)", "risk": "high", "once_only": True},
     "system.import":   {"label": "Onno jayga theke (git URL / zip / folder) ekta SYSTEM DreamOS-er systems folder-e ana (clone/unzip — chalay na, hook/script run kore na)", "risk": "high", "per_target": False},
+    "mcp.server":      {"label": "MCP server JOG kora (local command hole seta ei PC-te chalabe)", "risk": "high", "once_only": True},
+    "mcp.call":        {"label": "MCP server-er READ-ONLY tool chalano (server onujayi)", "risk": "med"},
+    "mcp.write":       {"label": "MCP server-er tool chalano ja kichu BODLATE pare (proti bar argument dekhe approve)", "risk": "high", "once_only": True},
     "ads.draft":        {"label": "Meta e DRAFT/PAUSED ad banano (publish na)", "risk": "high"},
 }
 SESSION_SECS = 12 * 3600
@@ -74,7 +77,7 @@ def _covers(target_grant, target):
 
 
 # scopes that NEVER auto-approve, whatever the policy — irreversible / external-effect / money
-ALWAYS_ASK = {"deploy.production", "message.send", "site.clean", "wp.publish", "ads.draft"}
+ALWAYS_ASK = {"deploy.production", "message.send", "site.clean", "wp.publish", "ads.draft", "mcp.write", "mcp.server"}
 
 
 def policy(scope):

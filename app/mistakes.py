@@ -132,6 +132,34 @@ def _propose(mid):
     db.x("INSERT INTO improve_props(rule,why,evidence,status,ts) VALUES(?,?,?,?,?)",
          (rule, f"Ei bhul {r['repeats']} bar hoyeche ({CAUSES.get(r['cause'], r['cause'])})", f"mistake #{mid}: {r['task'][:120]} | {r['note'][:120]}", "pending", time.time()))
     db.x("UPDATE mistakes SET status='proposed' WHERE id=?", (mid,))
+    try:
+        to_test(mid)                                  # the same mistake 3 times -> it becomes a permanent regression test
+    except Exception:
+        pass
+
+
+def to_test(mid):
+    """Turn a mistake into a regression test in the eval set (kind 'mistake'). -> eval id, or None when it cannot be a test."""
+    from . import evals
+    evals.ensure()
+    r = db.q("SELECT * FROM mistakes WHERE id=?", (mid,), one=True)
+    if not r or len((r["task"] or "").strip()) < 8 or r["kind"] == "run_error":
+        return None
+    old = db.q("SELECT id FROM evals WHERE kind='mistake' AND prompt=?", (r["task"][:2000],), one=True)
+    if old:
+        return old["id"]
+    rubric = (f"Regression test from mistake #{mid}. Earlier WRONG answer: {_clean(r['wrong'], 220) or '-'}. What was wrong: {_clean(r['note'], 160) or _clean(r['why'], 160) or '-'}. "
+              f"A good answer must follow this rule: {_clean(r['rule'], 200)}. Score 0-3 if it repeats the same mistake.")
+    return db.x("INSERT INTO evals(kind,prompt,rubric,checks,created) VALUES('mistake',?,?,'{}',?)", (r["task"][:2000], rubric[:1000], time.time()))
+
+
+def tests_text():
+    from . import evals
+    evals.ensure()
+    rows = db.q("SELECT id, prompt FROM evals WHERE kind='mistake' ORDER BY id DESC LIMIT 20")
+    if not rows:
+        return "Bhul theke kono test ekhono nai. Ek-i bhul 3 bar hole nijei hoy, ba `mistake test <id>`."
+    return f"🧪 Bhul theke {len(rows)} ta regression test (`eval run` dile egulo-o chole):\n" + "\n".join(f"• eval #{r['id']}: {r['prompt'][:90]}" for r in rows)
 
 
 # ------------------------------------------------------------------ AI post-mortem
@@ -318,6 +346,11 @@ def detect(text):
     if re.match(r"^analy[sz]e\b", low):
         mm = re.search(r"\d+", rest)
         return ("mistake_cmd", "analyze", mm.group(0) if mm else "")
+    if low in ("tests", "test"):
+        return ("mistake_cmd", "tests", "")
+    mm = re.match(r"^test\s+#?(\d+)$", low)
+    if mm:
+        return ("mistake_cmd", "test", mm.group(1))
     mm = re.match(r"^(ok|not|forget|delete|rm)\s+#?(\d+)$", low)
     if mm:
         return ("mistake_cmd", "ok" if mm.group(1) in ("ok", "not") else "forget", mm.group(2))
@@ -333,6 +366,11 @@ def detect(text):
 def run(ws_id, sub, arg, llm=None):
     if sub == "list":
         return listing(ws_id)
+    if sub == "tests":
+        return tests_text()
+    if sub == "test":
+        e = to_test(int(arg))
+        return f"🧪 Bhul #{arg} ekhon regression test (eval #{e}). `eval run` dile check hobe abar ek-i bhul kore ki na." if e else f"#{arg} theke test banano jay na (proshno nai / run error)."
     if sub == "show":
         return show(int(arg))
     if sub == "ok":

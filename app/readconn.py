@@ -26,6 +26,7 @@ from .tools import connect
 GH = "https://api.github.com"
 NO = "https://api.notion.com/v1"
 DRV = "https://www.googleapis.com/drive/v3"
+FG = "https://api.figma.com/v1"
 CAP = 4000
 SIZE_CAP = 1_000_000
 REPO_RX = re.compile(r"^[\w.\-]{1,100}/[\w.\-]{1,100}$")
@@ -35,7 +36,7 @@ TEXT_MIME = ("text/", "application/json", "application/xml")
 
 def _http(url, headers, params=None, json_body=None):
     """The ONE network call. GET (or Notion's read-only POST /search). -> (status, parsed json or text). Replaced by a fake in tests."""
-    if not url.startswith((GH + "/", NO + "/", DRV + "/")):
+    if not url.startswith((GH + "/", NO + "/", DRV + "/", FG + "/")):
         raise ValueError("host allowed na")
     r = httpx.request("POST" if json_body is not None else "GET", url, headers=headers, params=params, json=json_body, timeout=40, follow_redirects=False)
     try:
@@ -240,6 +241,85 @@ def gdrive(ctx, sub, arg=""):
 
 
 # ------------------------------------------------------------------ commands
+# ------------------------------------------------------------------ Figma (read-only design spec)
+FIG_URL = re.compile(r"figma\.com/(?:file|design|proto)/([A-Za-z0-9]{10,40})(?:/[^?\s]*)?(?:\?[^\s]*?node-id=([0-9]+[-:%A0-9]+))?", re.I)
+
+
+def _hex(c):
+    try:
+        return "#%02x%02x%02x" % (round(c["r"] * 255), round(c["g"] * 255), round(c["b"] * 255))
+    except Exception:
+        return ""
+
+
+def _fig_walk(n, depth, out, colors, fonts, max_lines=120):
+    if len(out) >= max_lines:
+        return
+    bb = n.get("absoluteBoundingBox") or {}
+    size = f" {round(bb.get('width', 0))}×{round(bb.get('height', 0))}" if bb else ""
+    fills = [_hex(f.get("color") or {}) for f in (n.get("fills") or []) if f.get("type") == "SOLID" and f.get("visible", True)]
+    fills = [f for f in fills if f]
+    for f in fills:
+        colors[f] = colors.get(f, 0) + 1
+    extra = ""
+    if n.get("type") == "TEXT":
+        st = n.get("style") or {}
+        font = f"{st.get('fontFamily', '?')} {round(st.get('fontSize', 0))}px/{st.get('fontWeight', '')}"
+        fonts[font] = fonts.get(font, 0) + 1
+        extra = f' "{_short(n.get("characters", ""), 70)}" [{font}]'
+    if n.get("layoutMode"):
+        extra += f" layout={n['layoutMode'].lower()} gap={n.get('itemSpacing', 0)} pad={n.get('paddingTop', 0)}/{n.get('paddingRight', 0)}/{n.get('paddingBottom', 0)}/{n.get('paddingLeft', 0)}"
+    if n.get("cornerRadius"):
+        extra += f" radius={n['cornerRadius']}"
+    out.append("  " * depth + f"- {n.get('type', '?').lower()} `{_short(n.get('name', ''), 40)}`{size}{(' fill ' + fills[0]) if fills else ''}{extra}")
+    for ch in (n.get("children") or [])[:40]:
+        _fig_walk(ch, depth + 1, out, colors, fonts, max_lines)
+
+
+def figma(ctx, sub, arg=""):
+    row, miss = _row(ctx, "figma", "personal access token dao (File content: read)")
+    if miss:
+        return miss
+    m = FIG_URL.search(arg or "")
+    key = m.group(1) if m else (arg.split()[0] if re.match(r"^[A-Za-z0-9]{10,40}(\s|$)", arg or "") else "")
+    node = (m.group(2) if m and m.group(2) else "").replace("%3A", ":").replace("-", ":")
+    if not key:
+        return "Figma link dao: `figma file https://www.figma.com/design/<key>/…` ba frame-er link (node-id shoho): `figma frame <link>`"
+    if not ctx.need("api.call", "figma", f"Figma theke design poRte (read-only): {sub} {key[:10]}… {node}"[:140]):
+        return "DENIED"
+    sec = json.loads(vault.dec(row["secret_json"]) or "{}")
+    h = {"X-Figma-Token": sec.get("token", "")}
+    if sub == "file" or not node:
+        st, d = _http(f"{FG}/files/{key}", h, {"depth": 2})
+        if st != 200 or not isinstance(d, dict):
+            return _scrub(row, _err(st, d, "Figma file"))
+        L = [f"🎨 **{_short(d.get('name', ''), 80)}** — last change {str(d.get('lastModified', ''))[:10]}"]
+        for pg in (d.get("document", {}).get("children") or [])[:12]:
+            L.append(f"\n📄 {_short(pg.get('name', ''), 50)}")
+            for fr in (pg.get("children") or [])[:25]:
+                bb = fr.get("absoluteBoundingBox") or {}
+                L.append(f"  • {_short(fr.get('name', ''), 50)} ({fr.get('type', '').lower()}, {round(bb.get('width', 0))}×{round(bb.get('height', 0))}) — node `{fr.get('id')}`")
+        L.append("\nEkta frame-er puro spec: Figma-te frame select kore link copy koro → `figma frame <link>`")
+        return "\n".join(L)[:CAP]
+    st, d = _http(f"{FG}/files/{key}/nodes", h, {"ids": node, "depth": 5})
+    if st != 200 or not isinstance(d, dict):
+        return _scrub(row, _err(st, d, "Figma frame"))
+    doc = ((d.get("nodes") or {}).get(node) or {}).get("document")
+    if not doc:
+        return "Oi node pai ni (link-e node-id thik ache?)."
+    out, colors, fonts = [], {}, {}
+    _fig_walk(doc, 0, out, colors, fonts)
+    top = lambda dct, n: ", ".join(k for k, _ in sorted(dct.items(), key=lambda x: -x[1])[:n])
+    img = ""
+    st2, im = _http(f"{FG}/images/{key}", h, {"ids": node, "format": "png", "scale": 1})
+    if st2 == 200 and isinstance(im, dict) and (im.get("images") or {}).get(node):
+        img = f"\n🖼 Preview (kichu-khon por expire hoy): {im['images'][node]}"
+    txt = mask("\n".join(out))
+    return (f"🎨 **Frame: {_short(doc.get('name', ''), 60)}** — design spec (code banate eta use koro)\nColors: {top(colors, 8) or '-'}\nFonts: {top(fonts, 5) or '-'}\n\n{txt[:3200]}"
+            + ("\n(… aro layer ache)" if len(out) >= 120 or len(txt) > 3200 else "") + img
+            + f"\n\n[[chips:🛠 Ei design-e page banao|ei Figma spec onujayi HTML/CSS page banao]]")
+
+
 GH_RX = re.compile(r"^\s*github\s+(repos?|issues?|prs?|pulls?|ci|actions|file|cat)\b\s*(.*)$", re.I | re.S)
 NT_RX = re.compile(r"^\s*notion\s+(search|find|page|read|open)\b\s*[:\-]?\s*(.*)$", re.I | re.S)
 GD_RX = re.compile(r"^\s*(?:gdrive|g-drive|google\s*drive)\s+(search|find|read|open|cat)\b\s*[:\-]?\s*(.*)$", re.I | re.S)
@@ -256,6 +336,9 @@ def detect(text):
     m = NT_RX.match(t)
     if m:
         return ("readconn", "notion", "search" if m.group(1).lower() in ("search", "find") else "page", m.group(2).strip())
+    m = re.match(r"^\s*figma\s+(file|frame|read|open)\b\s*[:\-]?\s*(.+)$", t, re.I | re.S)
+    if m:
+        return ("readconn", "figma", "file" if m.group(1).lower() == "file" else "frame", m.group(2).strip())
     m = GD_RX.match(t)
     if m:
         return ("readconn", "gdrive", "search" if m.group(1).lower() in ("search", "find") else "read", m.group(2).strip())
@@ -264,7 +347,7 @@ def detect(text):
 
 def run(ctx, service, sub, arg):
     try:
-        return {"github": github, "notion": notion, "gdrive": gdrive}[service](ctx, sub, arg)
+        return {"github": github, "notion": notion, "gdrive": gdrive, "figma": figma}[service](ctx, sub, arg)
     except httpx.HTTPError as e:
         return f"{service} e connect hoy ni: {type(e).__name__}"
     except Exception as e:
