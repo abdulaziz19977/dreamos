@@ -174,6 +174,14 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `skills` — shob skill-er list; `skill replica-recon` — ekta skill-er pura method dekho.
 - Skill-er Python tool (imgdiff, parity, sweep…) DreamOS chalay na (DreamOS kokhono skill code run kore na) — oi gulo chaile nijer PC-te repo theke chalaite paro. Clean-room niyom: feature/flow baniye, onner code/logo/copy na.
 
+## 0W. Aro buddhiman uttor — exact hishab, auto deep-think, expert panel, rule test (1.0.102)
+DreamOS-er nijer model nai; ei gulo ek-i AI model theke aro bhalo uttor ber kore. Model-er nijer buddhi baRe shudhu aro bhalo model connect korle (`saver`, `brain status`).
+- **Exact hishab**: `calc: 1250 * 1.15` · `hishab: 3 lakh er 12%`. Chat-e nijei: tomar message-er hishab ("1250 er 15%", "45000/12") age-i gune AI-ke dey; ar AI-er uttore lekha "a × b = c" abar gune dekhe — bhul hole niche ⚠ **Hishab check** line ashe. Bangla shongkhya, lakh/crore/hajar, taka chinho bojhe. Lekha-na-thaka hishab (shudhu "profit 40,000") dhora pore na. Bondho: `calc_check` = 0.
+- **Auto deep-think**: kothin + joruri proshne (dam/budget, contract, security, production/database/migration, client, siddhanto) nijei draft → kothor review → final (3 AI call). `auto think stakes` (default) · `always` · `off`. Deep mode ekhon ager kotha, tomar system (Atlas), purano bhul-er lesson ar exact hishab-o dekhe.
+- **Expert panel**: `panel: <proshno>` — proshno onujayi 3 jon expert (developer / security / business / marketing / UX / finance / operations) alada uttor dey, tarpor chair bole kothay ekmot, kothay motobhed, ar ekta siddhanto. 5 AI call.
+- **Rule test**: `improve test <n>` — proposal approve korar age eval case gulo rule chhaRa ar rule shoho chaliye score dekhay. Kichu bodlay na.
+- **`brain status`**: kon layer chalu, kon ta nai, ar ekhon shobcheye kaje ashbe ki.
+
 ## 0V. Time tracking, load test, OCR, Messenger inbox, Google review, real push, competitor auto-check, quick ask (1.0.101)
 - **Time tracking**: `timer start EcomSuite: checkout fix` · `timer stop` · `timer status` · `time add 2h30m EcomSuite: note [yesterday]` · `time report week|month|today [client]` · `time list` · `time invoice EcomSuite rate 1500 month` (bill-na-howa ghonta theke invoice DRAFT, entry gulo billed hoy). 12 ghontar beshi chola timer 12h-e kata hoy.
 - **Load test** (shudhu NIJER site): `loadtest https://site.com users 20 seconds 15` — koto request/second, koto fail, p50/p95 response, ar ekta rai. Proti bar permission (`site.loadtest`, auto hoy na); max 50 visitor, 30 second, 3000 request; ordhek-er beshi fail hole nijei thame. Ek PC theke — real crowd na.

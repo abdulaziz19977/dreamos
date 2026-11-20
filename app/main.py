@@ -685,7 +685,8 @@ def _prepare(d, user):
                 if 0 < len(raw0) <= 8_000_000:
                     dd = db.DATA / "chatfiles" / "analysis"
                     dd.mkdir(parents=True, exist_ok=True)
-                    p0 = dd / f"{time.time_ns()}-{re.sub(r'[^\w.-]', '_', Path(str(f0['name'])).name)[:60]}"
+                    safe0 = re.sub(r"[^\w.-]", "_", Path(str(f0["name"])).name)[:60]      # kept out of the f-string: Python 3.10/3.11 cannot have a backslash inside one
+                    p0 = dd / f"{time.time_ns()}-{safe0}"
                     p0.write_bytes(raw0)
                     run0 = agent.start(ws_id, text, ("analyze", str(p0), text), user=user)
                     return {"done": {"run_id": run0.id, "reply": "Data analyze korchi (code likhe tomar OK nibo)…", "model": "agent", "task_type": "run", "why": "analyze", "cost": 0}}
@@ -771,6 +772,13 @@ def _prepare(d, user):
             except Exception as e:
                 log.info("comprehend image route failed: %s", e)
     intent = (fx + (imgs,)) if fx else (None if (imgs or filectx or web_q) else agent.detect(text))
+    if not intent and not imgs and not filectx and not web_q and not temp:     # hard + high-stakes question -> draft, strict review, final (expert.py)
+        try:
+            from . import expert as _xp
+            if _xp.should_think(text) and router.choose("strategy", ws_id)[0]:
+                intent = ("think", text, "auto")
+        except Exception:
+            pass
     if not intent and not imgs and not filectx and not web_q:      # spelling-mistake tolerance: fix typo'd commands (only if it then matches a real command)
         from . import fuzzy
         fit, corrected = fuzzy.resolve(text, agent.detect)
@@ -819,7 +827,7 @@ def _prepare(d, user):
     mems = [] if temp else relevant_memories(ws_id, text)
     from . import profile
     from . import projects
-    from . import style as _style, mistakes as _mst, atlas as _atlas
+    from . import style as _style, mistakes as _mst, atlas as _atlas, calc as _calc
     corr = None if temp else _mst.correction(ws_id, text)          # "eta bhul" -> say what went wrong first, then fix (and remember it)
     system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}.\n" + persona.prompt_block() + projects.prompt_block(ws) + profile.prompt_block(2500) +
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
@@ -828,6 +836,7 @@ def _prepare(d, user):
               + smartchat.system_block(text, ws_id, voice=bool(d.get("voice")))
               + _style.prompt_block(ws_id)
               + ("" if temp else _atlas.prompt_block(ws_id, text))
+              + _calc.prompt_block(text)
               + ("" if temp else _mst.prompt_block(ws_id, text)) + (_mst.correction_block(corr) if corr else "")
               + followup.chat_rule(ws_id))
     if mems:
@@ -883,6 +892,11 @@ def _prepare(d, user):
 
 
 def _finish(c, reply, used, it, ot, notes=None):
+    try:
+        from . import calc as _calc2
+        reply += _calc2.correction_note(reply)          # wrong written-out arithmetic in the answer -> a correction line under it
+    except Exception:
+        pass
     why = c["why"]
     if used != c["provider"]:
         why = f"{why} → {providers.PROVIDERS[c['provider']]['label']} fail, {providers.PROVIDERS[used]['label']} diye uttor dilam"
