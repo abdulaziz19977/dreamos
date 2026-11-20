@@ -1000,6 +1000,82 @@ async def share_revoke(req: Request):
     return {"revoked": chatshare.revoke(ws, str(d.get("id", "")))}
 
 
+@app.post("/api/artifact")
+async def artifact_make(req: Request):
+    from . import artifacts
+    d = await req.json()
+    ws = int(d["ws"])
+    need_ws(req, ws)
+    try:
+        aid = artifacts.create(ws, d.get("code", ""), str(d.get("title", ""))[:80], "chat code block")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return artifacts.get(ws, aid)
+
+
+@app.get("/api/artifact/{aid}")
+async def artifact_get(req: Request, aid: int, ws: int, n: int = 0):
+    from . import artifacts
+    need_ws(req, ws)
+    r = artifacts.get(ws, aid, n)
+    if not r:
+        raise HTTPException(404, "artifact nai")
+    return r
+
+
+@app.get("/api/artifacts")
+async def artifact_list(req: Request, ws: int):
+    from . import artifacts
+    need_ws(req, ws)
+    return {"items": artifacts.listing(ws)}
+
+
+@app.post("/api/artifact/{aid}/save")
+async def artifact_save(req: Request, aid: int):
+    from . import artifacts
+    d = await req.json()
+    ws = int(d["ws"])
+    need_ws(req, ws)
+    try:
+        n, changed = artifacts.save(ws, aid, d.get("code", ""), str(d.get("note") or "edited by you"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {**artifacts.get(ws, aid, n), "changed": changed}
+
+
+@app.post("/api/artifact/{aid}/ai")
+async def artifact_ai(req: Request, aid: int):
+    import asyncio
+    from . import artifacts
+    d = await req.json()
+    ws = int(d["ws"])
+    need_ws(req, ws)
+    try:
+        n = await asyncio.to_thread(artifacts.ai_edit, ws, aid, str(d.get("instruction", "")), lambda s, u: agent.llm(ws, s, u, "code"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return artifacts.get(ws, aid, n)
+
+
+@app.get("/api/artifact/{aid}/download")
+async def artifact_dl(req: Request, aid: int, ws: int, n: int = 0):
+    from fastapi.responses import Response
+    from . import artifacts
+    need_ws(req, ws)
+    r = artifacts.get(ws, aid, n)
+    if not r:
+        raise HTTPException(404, "artifact nai")
+    name = re.sub(r"[^\w\-]+", "-", r["title"]).strip("-")[:40] or "artifact"
+    return Response(r["code"], media_type="text/html; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{name}-v{r["n"]}.html"'})
+
+
+@app.delete("/api/artifact/{aid}")
+async def artifact_del(req: Request, aid: int, ws: int):
+    from . import artifacts
+    need_ws(req, ws)
+    return {"removed": artifacts.remove(ws, aid)}
+
+
 @app.get("/s/{token}")
 def shared_chat(token: str):
     """Public read-only copy of a chat (no login: the address itself is the secret). Switched off with `unshare`."""

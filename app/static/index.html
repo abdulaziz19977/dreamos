@@ -299,6 +299,16 @@ pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;pa
 .palbox{width:min(560px,92vw);background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden}
 .palbox input{width:100%;box-sizing:border-box;background:var(--inp);border:0;border-bottom:1px solid var(--line);color:var(--tx);padding:13px 15px;font:inherit;font-size:15px;outline:none}
 #palList{max-height:50vh;overflow:auto;padding:6px}.pali{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13px}.pali.on{background:rgba(56,232,255,.12)}.pali small{margin-left:auto;color:var(--mut)}
+.mth{display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle}.mth[data-d="1"]{display:block;text-align:center;margin:8px 0}
+.mmd{position:relative;background:rgba(127,127,127,.08);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;overflow-x:auto}.mmd svg{max-width:100%;height:auto}
+.mmd>.mmsrc:not([style]){white-space:pre-wrap;font-size:12px;color:var(--mut);margin:0}.mmb{position:absolute;top:4px;right:6px;background:none;border:1px solid var(--line);color:var(--mut);border-radius:6px;font-size:11px;cursor:pointer}
+.mmerr{color:var(--warn);font-size:12px;margin-bottom:6px}
+pre.code .cpy.art{right:58px}
+#artP{position:fixed;top:0;right:0;bottom:0;width:min(660px,100vw);z-index:70;background:var(--bg);border-left:1px solid var(--line);display:flex;flex-direction:column;box-shadow:-10px 0 40px rgba(0,0,0,.35)}#artP[hidden]{display:none}
+#artP .ah{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}#artP .ah b{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#artP .ah button,#artP .ah select{background:var(--glass);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:4px 9px;font-size:12px;cursor:pointer;max-width:170px}#artP .atabs button.on{background:var(--c1);color:#fff}
+#artP .ab{flex:1;position:relative;min-height:0}#artP iframe{width:100%;height:100%;border:0;background:#fff}#artP textarea{position:absolute;inset:0;width:100%;height:100%;background:#0b1020;color:#d7e3ff;border:0;padding:10px;font:12px/1.5 ui-monospace,Consolas,monospace;resize:none;tab-size:2}
+#artP .an{font-size:11.5px;color:var(--mut);padding:5px 10px;border-top:1px solid var(--line)}#artP .af{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}#artP .af input{flex:1;min-width:0}
 </style>
 </head>
 <body>
@@ -362,6 +372,14 @@ pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;pa
   </div>
 </div>
 
+<div id="artP" hidden>
+ <div class="ah"><b id="artT">🎨 Artifact</b><select id="artV" onchange="artVer(this.value)" title="Version"></select>
+  <span class="atabs"><button id="atP" class="on" onclick="artTab('p')">👁 Preview</button><button id="atC" onclick="artTab('c')">‹/› Code</button></span>
+  <button onclick="artDl()" title="Download .html">⬇</button><button onclick="artClose()" title="Bondho">✕</button></div>
+ <div class="ab"><iframe id="artF" sandbox="allow-scripts allow-modals" referrerpolicy="no-referrer" title="Artifact preview"></iframe><textarea id="artC" spellcheck="false" hidden></textarea></div>
+ <div class="an" id="artN">Preview sandbox-e cholche: internet/network bondho, DreamOS-er kichu dekhte pare na.</div>
+ <div class="af"><input id="artQ" placeholder="Ki bodlabo? (jemon: button lal koro, pricing section add koro)" onkeydown="if(event.key=='Enter')artAI()"><button class="btn go" id="artAIb" onclick="artAI()">✨ Bodlao</button><button class="btn" onclick="artSave()">💾 Save version</button></div>
+</div>
 <dialog id="dlgSet" class="big">
   <div class="sethead"><div><h2>Settings</h2><p>Key gulo shudhu tomar PC-te thake (encrypt kore). Khali rakhle ager ta-i thakbe.</p></div><button class="icon" onclick="this.closest('dialog').close()"><svg class="ic "><use href="#i-x"/></svg></button></div>
   <div class="setwrap">
@@ -652,11 +670,52 @@ async function hydrateImages(){
   for(const b of document.querySelectorAll('#log .dlp')){const p=decodeURIComponent(b.dataset.p);if(b.dataset.img||!/\.(png|jpe?g|webp)$/i.test(p))continue;b.dataset.img=1;
     try{const r=await fetch('/api/dl?path='+encodeURIComponent(p),{headers:{'x-token':TOKEN}});if(r.ok){const u=URL.createObjectURL(await r.blob());
       b.insertAdjacentHTML('afterend','<br><img src="'+u+'" style="max-width:100%;max-height:340px;border-radius:10px;margin:6px 0;border:1px solid var(--line)">')}}catch(e){}}
+  for(const sp of document.querySelectorAll('#log .imgmark')){
+    if(sp.dataset.done)continue;sp.dataset.done=1;
+    try{const r=await fetch('/api/image/'+sp.dataset.n,{headers:{'x-token':TOKEN}});if(r.ok){const u=URL.createObjectURL(await r.blob());
+      sp.outerHTML='<img class="chartimg" src="'+u+'" style="max-width:100%;border-radius:10px;margin:6px 0;display:block;background:#fff">'}}catch(e){}}
   for(const el of document.querySelectorAll('#log .b')){
-    const m=el.textContent.match(/\[image:([\w.\-]+)\]/);if(!m||el.dataset.img)continue;el.dataset.img=1;
-    try{const r=await fetch('/api/image/'+m[1],{headers:{'x-token':TOKEN}});const u=URL.createObjectURL(await r.blob());
-      el.insertAdjacentHTML('beforeend','<br><img src="'+u+'" style="max-width:100%;border-radius:10px;margin-top:6px">')}catch(e){}}
+    const ms=[...el.textContent.matchAll(/\[image:([\w.\-]+)\]/g)];if(!ms.length||el.dataset.img)continue;el.dataset.img=1;
+    for(const m of ms){try{const r=await fetch('/api/image/'+m[1],{headers:{'x-token':TOKEN}});const u=URL.createObjectURL(await r.blob());
+      el.insertAdjacentHTML('afterbegin','<img class="chartimg" src="'+u+'" style="max-width:100%;border-radius:10px;margin:6px 0;display:block;background:#fff">')}catch(e){}}}
 }
+
+// ---- diagrams (mermaid) + math (KaTeX): libraries are vendored in /static/vendor and loaded only when a message needs them
+const _ld={};
+function loadJS(src){return _ld[src]||(_ld[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete _ld[src];no()};document.head.appendChild(s)}))}
+function loadCSS(h){if(document.querySelector('link[href="'+h+'"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href=h;document.head.appendChild(l)}
+let _rt=0,_mmN=0;
+async function renderRich(){
+  const mt=document.querySelectorAll('#log .mth:not([data-ok])');
+  if(mt.length){try{loadCSS('/static/vendor/katex.min.css');await loadJS('/static/vendor/katex.min.js');
+    mt.forEach(el=>{el.dataset.ok=1;try{katex.render(el.textContent,el,{displayMode:el.dataset.d=='1',throwOnError:false,trust:false,output:'html',maxSize:20,maxExpand:200})}catch(e){}})}catch(e){}}
+  const mm=document.querySelectorAll('#log .mmd:not([data-ok])');
+  if(mm.length){try{await loadJS('/static/vendor/mermaid.min.js');
+    mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:document.documentElement.dataset.theme=='light'?'default':'dark',flowchart:{htmlLabels:false}});
+    for(const el of mm){el.dataset.ok=1;const src=(el.querySelector('.mmsrc')||{}).textContent||'';
+      try{const r=await mermaid.render('mmd'+(++_mmN),src);el.innerHTML=r.svg;el.insertAdjacentHTML('beforeend','<button class="mmb" onclick="mmSrc(this)" title="Diagram-er source">&lt;/&gt;</button><pre class="mmsrc" style="display:none">'+esc(src)+'</pre>')}
+      catch(e){el.innerHTML='<div class="mmerr">⚠ Diagram banano gelo na (syntax thik nai) — source:</div><pre class="code"><code>'+esc(src)+'</code></pre>';document.querySelectorAll('body > [id^=dmmd]').forEach(n=>n.remove())}}}catch(e){}}
+}
+function mmSrc(b){const p=b.parentElement.querySelector('.mmsrc');p.style.display=p.style.display=='none'?'block':'none'}
+new MutationObserver(()=>{clearTimeout(_rt);_rt=setTimeout(renderRich,80)}).observe(document.getElementById('log'),{childList:true,subtree:true});
+
+// ---- Artifacts panel: sandboxed live preview + code edit + AI change + versions (the preview iframe has NO same-origin and a no-network CSP)
+const ARTCSP="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'";
+const ART={id:0,n:1};
+function artDoc(c){return '<!doctype html><meta http-equiv="Content-Security-Policy" content="'+ARTCSP+'">'+String(c).replace(/^\s*<!doctype[^>]*>/i,'')}
+async function artOpenFrom(btn){const code=btn.closest('pre').querySelector('code').textContent;try{artShow(await api('/api/artifact',{ws:WS,code}))}catch(e){uiAlert('Artifact kholte parlam na: '+e.message)}}
+async function artOpen(id){try{artShow(await api('/api/artifact/'+id+'?ws='+WS))}catch(e){uiAlert('Artifact pawa jayni')}}
+function artShow(j){ART.id=j.id;ART.n=j.n;$('artT').textContent='🎨 '+j.title;
+  $('artV').innerHTML=j.versions.slice().reverse().map(v=>`<option value="${v.n}"${v.n==j.n?' selected':''}>v${v.n} · ${esc(v.note||'')}</option>`).join('');
+  $('artC').value=j.code;$('artP').hidden=false;artTab('p')}
+function artTab(t){const p=t=='p';$('atP').classList.toggle('on',p);$('atC').classList.toggle('on',!p);$('artC').hidden=p;$('artF').style.visibility=p?'visible':'hidden';if(p)$('artF').srcdoc=artDoc($('artC').value)}
+function artClose(){$('artP').hidden=true;$('artF').srcdoc=''}
+async function artVer(n){try{artShow(await api('/api/artifact/'+ART.id+'?ws='+WS+'&n='+n))}catch(e){uiAlert('Version khola gelo na')}}
+async function artSave(){try{const j=await api('/api/artifact/'+ART.id+'/save',{ws:WS,code:$('artC').value,note:'edited by you'});const ch=j.changed;artShow(j);$('artN').textContent=ch?'✅ v'+j.n+' save hoyeche':'Kono poriborton nai (ager version-i thaklo)'}catch(e){uiAlert('Save hoy ni: '+e.message)}}
+async function artAI(){const q=$('artQ').value.trim();if(!q||$('artAIb').disabled)return;$('artAIb').disabled=true;$('artN').textContent='✨ AI bodlachhe…';
+  try{const j=await api('/api/artifact/'+ART.id+'/ai',{ws:WS,instruction:q});$('artQ').value='';artShow(j);$('artN').textContent='✅ v'+j.n+' — AI bodlalo. Pochondo na hole upore version theke ager-ta nao.'}catch(e){$('artN').textContent='⚠ '+e.message}$('artAIb').disabled=false}
+async function artDl(){const f=await fetch('/api/artifact/'+ART.id+'/download?ws='+WS+'&n='+ART.n,{headers:{'x-token':TOKEN}});if(!f.ok){uiAlert('Download hoy ni');return}const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download='artifact-v'+ART.n+'.html';a.click()}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('artP').hidden&&!document.querySelector('dialog[open]'))artClose()});
 function chipsOf(m){const mt=String(m.content||'').match(/\s*\[\[chips:([^\]]*)\]\]/);if(!mt)return[];return mt[1].split(';;').map(p=>{const i=p.indexOf('|');return i>0?[p.slice(0,i).trim(),p.slice(i+1).trim()]:null}).filter(Boolean)}
 function bubble(m){
   const CH=chipsOf(m);if(CH.length)m={...m,content:String(m.content).replace(/\s*\[\[chips:[^\]]*\]\]/,''),_chips:CH};
@@ -666,6 +725,8 @@ function bubble(m){
   const mdx=t=>md(t).replace(/\[\[open:([^\]\n]+)\]\]/g,(x,p)=>`<button class="btn go" data-p="${encodeURIComponent(unesc(p))}" onclick="openWSPath(decodeURIComponent(this.dataset.p))">👁 Dekho</button>`);
   if(parts.length>1&&m.role=='assistant'){m={...m,content:parts[0]};m._more=parts.slice(1).join('')}
   return `<div class="msg ${m.role}"${m.id?` data-mid="${m.id}"`:''}><div class="b">${mdx(m.content).replace(/\[\[file:([\w.\-]+)\]\]/g,(x,f)=>`<button class="btn" onclick="dlFile('${f}')">⬇ ${f}</button>`)
+    .replace(/\[\[artifact:(\d+)\]\]/g,(x,i)=>`<button class="btn go" onclick="artOpen(${i})">🎨 Artifact #${i} kholo</button>`)
+    .replace(/\[image:([\w.\-]+)\]/g,(x,n)=>`<span class="imgmark" data-n="${n}"></span>`)
     .replace(/\[\[link:(https:\/\/[^\]\s|]+)\|([^\]\n]+)\]\]/g,(x,u,l)=>`<a class="btn go" style="display:inline-block;text-decoration:none;margin:4px 0" href="${unesc(u).replace(/"/g,'%22')}" target="_blank" rel="noopener">💬 ${l}</a>`)
     .replace(/\[\[path:([^\]\n]+)\]\]/g,(x,p)=>{const raw=unesc(p);const nm=raw.split(/[\\/]/).filter(Boolean).pop()||raw;return `<button class="btn dlp" data-p="${encodeURIComponent(raw)}" onclick="dlPath(decodeURIComponent(this.dataset.p))">⬇ ${esc(nm)}${/\.\w{1,5}$/.test(nm)?'':'.zip'}</button>`})}${m._more?`<details class="more"><summary>Details</summary><div class="morebody">${wsRes(m._more)}</div></details>`:''}</div>${meta||(m.role=='user'&&m.id?`<div class="meta"><button onclick="editMsg(${m.id})" title="Edit kore abar pathao">✎ edit</button><span class="br" data-br="${m.id}"></span></div>`:'')}</div>${chipsFor(m)}`;
 }
@@ -685,8 +746,13 @@ function md(t){
   const CB=[],keep=h=>{CB.push(h);return '\x01'+(CB.length-1)+'\x01'};
   const inl=x=>x.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=[\s).,;:!?]|$)/gm,'$1<i>$2</i>')
    .replace(/\[([^\]\[\n]+)\]\((https?:\/\/[^)\s"]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
-  let s=esc(t).replace(/```(\w*)\n([\s\S]*?)```/g,(x,l,c)=>keep('<pre class="code"><button class="cpy" onclick="copyCode(this)">Copy</button><code>'+c.replace(/`/g,'&#96;').replace(/\*/g,'&#42;').replace(/\[/g,'&#91;').replace(/\|/g,'&#124;')+'</code></pre>'))
+  const enc=c=>c.replace(/`/g,'&#96;').replace(/\*/g,'&#42;').replace(/\[/g,'&#91;').replace(/\|/g,'&#124;').replace(/_/g,'&#95;').replace(/\$/g,'&#36;').replace(/\\/g,'&#92;');
+  let s=esc(t).replace(/```(\w*)\n([\s\S]*?)```/g,(x,l,c)=>/^mermaid$/i.test(l)?keep('<div class="mmd"><pre class="mmsrc">'+enc(c)+'</pre></div>'):keep('<pre class="code"><button class="cpy" onclick="copyCode(this)">Copy</button>'+(/^html?$/i.test(l)&&c.length>60?'<button class="cpy art" onclick="artOpenFrom(this)">🎨 Artifact</button>':'')+'<code>'+c.replace(/`/g,'&#96;').replace(/\*/g,'&#42;').replace(/\[/g,'&#91;').replace(/\|/g,'&#124;')+'</code></pre>'))
    .replace(/`([^`\n]+)`/g,(x,c)=>keep('<code style="background:rgba(127,127,127,.18);padding:0 4px;border-radius:4px">'+c.replace(/\*/g,'&#42;').replace(/\[/g,'&#91;').replace(/\|/g,'&#124;')+'</code>'));
+  s=s.replace(/\$\$([\s\S]{1,2000}?)\$\$/g,(x,c)=>keep('<span class="mth" data-d="1">'+enc(c.trim())+'</span>'))
+   .replace(/\\\[([\s\S]{1,2000}?)\\\]/g,(x,c)=>keep('<span class="mth" data-d="1">'+enc(c.trim())+'</span>'))
+   .replace(/\\\(([^\n]{1,300}?)\\\)/g,(x,c)=>keep('<span class="mth">'+enc(c.trim())+'</span>'))
+   .replace(/(^|[^\w$\\])\$([^\s$][^$\n]{0,200}?[^\s$]|[^\s$])\$(?![\w$])/g,(x,pre,c)=>/[\\^_{}=]/.test(c)?pre+keep('<span class="mth">'+enc(c)+'</span>'):x);
   s=s.replace(/((?:^[ \t]*\|.*\|[ \t]*(?:\n|$)){2,})/gm,blk=>{
     const rows=blk.trim().split('\n').map(r=>r.trim());
     if(rows.length<2||!/^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(rows[1]))return blk;

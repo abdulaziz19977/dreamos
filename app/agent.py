@@ -317,8 +317,8 @@ def detect(text):
     from . import baseline as _bl, plugintest as _pt, wpbulk as _wb
     from . import arabic as _ar, changelog as _cl, invoicepdf as _ip, reconcile as _rc
     from . import exporter as _ex, replydraft as _rd, benchmark as _bm, smartchat as _sc, domains as _dm
-    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an, clientdash as _cd, research as _mr, whatsapp as _wa, wakeword as _ww, askfirst as _af
-    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an, _cd, _mr, _wa, _ww, _af):         # think: <q> / export <what> / draft reply: <msg> / benchmark
+    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an, clientdash as _cd, research as _mr, whatsapp as _wa, wakeword as _ww, askfirst as _af, readconn as _rcn, artifacts as _art
+    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an, _cd, _mr, _wa, _ww, _af, _rcn, _art):         # think: <q> / export <what> / draft reply: <msg> / benchmark
         _i = _m.detect(text)
         if _i:
             return _i
@@ -1197,6 +1197,15 @@ def dispatch(run, intent):
         elif k.startswith("update_"):
             from . import updatecheck
             res = updatecheck.run(run, intent)
+        elif k.startswith("artifact_"):
+            from . import artifacts
+            res = artifacts.run(run, intent)
+        elif k == "readconn":
+            from . import readconn
+            res = readconn.run(run, intent[1], intent[2], intent[3])
+        elif k == "analyze_sandbox":
+            from . import analyst
+            res = analyst.sandbox_text()
         elif k == "analyze":
             from . import analyst
             res = analyst.analyze(run, intent[1], intent[2], lambda s, u: llm(run.ws_id, s, u, "code"))

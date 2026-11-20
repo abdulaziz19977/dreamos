@@ -12,7 +12,7 @@ fi
 cp packaging/VERSION app/VERSION            # the installed app can read its own version (update check)
 payload() {   # $1 = target dir: app code only (no data, no venv, no git, no caches)
   mkdir -p "$1"
-  tar -cf - --exclude='__pycache__' --exclude='*.pyc' app run.py requirements.txt requirements-voice.txt README.md | tar -xf - -C "$1"
+  tar -cf - --exclude='__pycache__' --exclude='*.pyc' app run.py requirements.txt requirements-voice.txt requirements-analysis.txt README.md | tar -xf - -C "$1"
 }
 # ---- Windows ----
 W="$ROOT/packaging/windows/payload"; rm -rf "$W"; payload "$W"
