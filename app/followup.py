@@ -59,7 +59,8 @@ def discover(ws_id, max_age=9 * 86400):
 
 def recent_complaints(ws_id, n=6):
     """What the user said about the problem in the last messages (so 'jeita bolechi oita fix koro' carries the real complaint)."""
-    rows = db.q("SELECT content FROM messages WHERE ws_id=? AND role='user' ORDER BY id DESC LIMIT ?", (ws_id, n))
+    from . import threads
+    rows = db.q("SELECT content FROM messages WHERE ws_id=? AND COALESCE(thread,0)=? AND role='user' ORDER BY id DESC LIMIT ?", (ws_id, threads.cur(ws_id), n))
     out = [r["content"][:300] for r in rows if r["content"] and len(r["content"]) > 6]
     return list(reversed(out))
 

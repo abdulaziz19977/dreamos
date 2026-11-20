@@ -278,6 +278,17 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px 4px}.chips button{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}.chips button:hover{color:var(--tx);border-color:var(--c1,#38e8ff)}
 pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;padding:10px;overflow:auto;font-size:12px;margin:6px 0}pre.code .cpy{position:absolute;top:4px;right:4px;font-size:11px;background:var(--panel,#222);border:1px solid var(--line);color:var(--mut);border-radius:6px;cursor:pointer}
 .fchip{display:inline-flex;gap:6px;align-items:center;background:var(--inp);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px}.fchip b{cursor:pointer;color:var(--mut)}
+
+.mdt-w{overflow-x:auto;margin:6px 0}.mdt{border-collapse:collapse;font-size:12.5px;white-space:normal}.mdt th,.mdt td{border:1px solid var(--line);padding:4px 9px;vertical-align:top}.mdt th{background:rgba(127,127,127,.14);font-weight:600}
+.bq{display:block;border-left:3px solid var(--c1);padding-left:9px;color:var(--mut);margin:2px 0}.mdh{font-size:1.06em}hr.mdhr{border:0;border-top:1px solid var(--line);margin:8px 0}.b a{color:var(--c1)}
+.thr{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:12.5px;border:1px solid transparent}.thr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thr small{color:var(--mut)}
+.thr:hover{background:rgba(127,127,127,.12)}.thr.on{border-color:var(--c1);background:rgba(56,232,255,.08)}.thr button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:11px;padding:0 2px;opacity:0}.thr:hover button{opacity:1}
+#incoBar{display:none;text-align:center;font-size:12px;color:var(--warn);margin:0 0 6px}#incoBar button,#editBar button{background:none;border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:1px 9px;font:inherit;font-size:11px;cursor:pointer;margin-left:6px}
+#editBar{text-align:center;font-size:12px;color:var(--c1);margin-top:4px}.msg.user .meta button{opacity:0}.msg.user:hover .meta button{opacity:1}
+#pal{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding-top:14vh}#pal[hidden]{display:none}
+.palbox{width:min(560px,92vw);background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden}
+.palbox input{width:100%;box-sizing:border-box;background:var(--inp);border:0;border-bottom:1px solid var(--line);color:var(--tx);padding:13px 15px;font:inherit;font-size:15px;outline:none}
+#palList{max-height:50vh;overflow:auto;padding:6px}.pali{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13px}.pali.on{background:rgba(56,232,255,.12)}.pali small{margin-left:auto;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -291,6 +302,7 @@ pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;pa
   <div class="hspace"></div>
   <div class="tabs"><button class="icon" title="Panel" onclick="tog('left')"><svg class="ic "><use href="#i-panel"/></svg></button><button class="icon" title="Mission log" onclick="tog('right')"><svg class="ic "><use href="#i-chat"/></svg></button></div>
   <div class="hgroup">
+    <button class="icon" title="Command palette (Ctrl+K)" onclick="palOpen()" style="font-size:13px">⌘K</button>
     <button class="icon" title="Ei project-er settings" onclick="openWs()"><svg class="ic "><use href="#i-folder"/></svg></button>
     <button class="icon" title="Workspace — kaj live dekho (file, command, preview)" onclick="openWS()"><svg class="ic "><use href="#i-panel"/></svg></button><button class="icon thbtn" title="Din / rat theme" onclick="toggleTheme()"><svg class="ic moon"><use href="#i-moon"/></svg><svg class="ic sun"><use href="#i-sun"/></svg></button><button class="icon" title="Help: ami ki ki korte pari" onclick="send('help')"><svg class="ic "><use href="#i-help"/></svg></button>
     <button class="icon badge" id="ctlBtn" title="Control center: apps, permissions, workflows, models" onclick="openCtl()"><svg class="ic "><use href="#i-shield"/></svg><i id="unread" style="display:none">0</i></button>
@@ -299,12 +311,14 @@ pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;pa
   <div id="who" title=""></div>
 </header>
 <div id="mpop" class="pop" style="display:none"></div>
+<div id="pal" hidden onclick="if(event.target==this)palClose()"><div class="palbox"><input id="palQ" placeholder="Command, project ba chat khojo…  (↑↓ Enter, Esc bondho)" autocomplete="off" oninput="palDraw()" onkeydown="palKey(event)"><div id="palList"></div></div></div>
 
 <aside id="left">
   <div class="panel" id="provPanel"><h3 class="fold" onclick="if(!event.target.closest('button'))provFold()" title="Khulte / bondho korte click koro"><span class="ht"><svg class="ic "><use href="#i-chip"/></svg>AI <small id="provSum" class="psum"></small></span><span style="display:flex;gap:6px;align-items:center"><button class="btn ghost" onclick="openModels()">Models</button><svg class="ic sm chev"><use href="#i-chev"/></svg></span></h3><div id="prov"></div></div>
   <div class="panel" id="taskBox"><h3><span class="ht"><svg class="ic "><use href="#i-cal"/></svg><span id="taskDay">Ajker kaj</span></span> <button class="btn ghost" onclick="taskWeek()" title="Samner 7 din">7 din</button></h3>
     <div class="scroll" id="taskList" style="max-height:24vh"></div>
     <div style="display:flex;gap:4px;margin-top:6px"><input id="taskIn" placeholder="kal 4tay client meeting…" style="flex:1;min-width:0;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:6px;font:inherit;font-size:12px" onkeydown="if(event.key=='Enter')taskAdd()"><button class="btn go" onclick="taskAdd()"><svg class="ic sm"><use href="#i-plus"/></svg></button></div></div>
+  <div class="panel" id="thrBox"><h3><span class="ht"><svg class="ic "><use href="#i-log"/></svg>Chat</span><span><button class="btn ghost" onclick="thrAct('new')" title="Notun chat (ei project-er, alada history)">＋ Notun</button> <button class="btn ghost" onclick="thrAct('incognito')" title="Incognito: kichu mone rakhbe na, shesh hole muche jabe">🕶️</button></span></h3><div class="scroll" id="thrList" style="max-height:18vh"></div></div>
   <div class="panel grow"><h3><span class="ht"><svg class="ic "><use href="#i-brain"/></svg>Memory</span> <button class="btn ghost" onclick="addMem()"><svg class="ic sm"><use href="#i-plus"/></svg> add</button></h3><div class="scroll" id="mem"></div></div>
   <div class="panel"><h3><span class="ht"><svg class="ic "><use href="#i-chart"/></svg>Usage</span></h3><div id="usage"></div></div>
 </aside>
@@ -318,6 +332,7 @@ pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;pa
 <div id="stage">
   <div id="status">STANDBY</div>
   <div id="caption">Ami ready. Mic chepe bolo, ba likho.</div>
+  <div id="incoBar">🕶️ Incognito chat — memory, work-log, summary, cache — kichui save hobe na. Chhere gele sob muche jabe. <button onclick="thrAct('switch',0)">Main chat-e ferot</button></div>
   <div class="bar">
     <button id="mic" onclick="toggleMic()" title="Bolo (mic)"><svg class="ic lg"><use href="#i-mic"/></svg></button>
     <button id="meetBtn" class="rb" title="Meeting / call record: notes, decision ar kaj-er list" onclick="meetToggle()"><svg class="ic "><use href="#i-notes"/></svg></button>
@@ -327,6 +342,7 @@ pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;pa
     <select class="lang" id="lang"><option value="bn-BD">বাংলা</option><option value="en-US">English</option><option value="hi-IN">हिन्दी</option><option value="ar-QA">العربية</option></select>
   </div>
   <div id="atts" style="display:flex;gap:6px;justify-content:center;margin-top:4px"></div>
+  <div id="editBar"></div>
   <div class="toggles">
     <input type="checkbox" id="tts" checked hidden onchange="ttsToggle(this.checked)">
     <span id="talkSeg" class="seg" title="Don kotha bolbe kina — tumi thik koro"><button type="button" data-m="on" class="on" onclick="talkApply('on',true)" title="Uttor bole shonabe + nijer theke hello/reminder bolbe">🔊 Kotha bole</button><button type="button" data-m="text" onclick="talkApply('text',true)" title="Kono awaz na — shudhu lekha uttor">🔇 Shudhu lekha</button><button type="button" data-m="quiet" onclick="talkApply('quiet',true)" title="Awaz na + nijer theke kichu bolbe na (hello, reminder voice shob bondho)">🤫 Chup</button></span>
@@ -460,7 +476,7 @@ async function refresh(){
   $('apprBox').dataset.n=S.pending.length;syncAppr();
   $('appr').innerHTML=S.pending.map(a=>`<div class="appr">#${a.id} ${esc(a.detail)}<div class="btns"><button class="btn go" onclick="decide(${a.id},1)">Approve</button><button class="btn no" onclick="decide(${a.id},0)">Reject</button></div></div>`).join('');
   document.querySelectorAll('.aname').forEach(e=>e.textContent=S.assistant||'Don');loadTasks();if(ADM)loadModelChip();else $('mchip').style.display='none';setTimeout(donHello,600);
-  $('log').innerHTML=S.history.map(m=>bubble(m)).join('');
+  $('log').innerHTML=S.history.map(m=>bubble(m)).join('');thrRender();
   $('log').scrollTop=1e9;hydrateImages();
 }
 async function dlPath(p){$('caption').textContent='Download hocche…';const f=await fetch('/api/dl?path='+encodeURIComponent(p),{headers:{'x-token':TOKEN}});
@@ -635,7 +651,7 @@ function bubble(m){
   if(parts.length>1&&m.role=='assistant'){m={...m,content:parts[0]};m._more=parts.slice(1).join('')}
   return `<div class="msg ${m.role}"><div class="b">${mdx(m.content).replace(/\[\[file:([\w.\-]+)\]\]/g,(x,f)=>`<button class="btn" onclick="dlFile('${f}')">⬇ ${f}</button>`)
     .replace(/\[\[link:(https:\/\/[^\]\s|]+)\|([^\]\n]+)\]\]/g,(x,u,l)=>`<a class="btn go" style="display:inline-block;text-decoration:none;margin:4px 0" href="${unesc(u).replace(/"/g,'%22')}" target="_blank" rel="noopener">💬 ${l}</a>`)
-    .replace(/\[\[path:([^\]\n]+)\]\]/g,(x,p)=>{const raw=unesc(p);const nm=raw.split(/[\\/]/).filter(Boolean).pop()||raw;return `<button class="btn dlp" data-p="${encodeURIComponent(raw)}" onclick="dlPath(decodeURIComponent(this.dataset.p))">⬇ ${esc(nm)}${/\.\w{1,5}$/.test(nm)?'':'.zip'}</button>`})}${m._more?`<details class="more"><summary>Details</summary><div class="morebody">${wsRes(m._more)}</div></details>`:''}</div>${meta}</div>${chipsFor(m)}`;
+    .replace(/\[\[path:([^\]\n]+)\]\]/g,(x,p)=>{const raw=unesc(p);const nm=raw.split(/[\\/]/).filter(Boolean).pop()||raw;return `<button class="btn dlp" data-p="${encodeURIComponent(raw)}" onclick="dlPath(decodeURIComponent(this.dataset.p))">⬇ ${esc(nm)}${/\.\w{1,5}$/.test(nm)?'':'.zip'}</button>`})}${m._more?`<details class="more"><summary>Details</summary><div class="morebody">${wsRes(m._more)}</div></details>`:''}</div>${meta||(m.role=='user'&&m.id?`<div class="meta"><button onclick="editMsg(${m.id})" title="Edit kore abar pathao">✎ edit</button></div>`:'')}</div>${chipsFor(m)}`;
 }
 const CHIP_TASKS=['simple','strategy','write','report','research','code','ads','vision','chat'];
 function LASTA(){try{const h=S.history.filter(x=>x.role=='assistant');return h.length?h[h.length-1].id:0}catch(e){return 0}}
@@ -647,9 +663,24 @@ function copyMsg(id){const m=S.history.find(x=>x.id==id);if(!m)return;const t=St
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('caption').textContent='✅ Copy hoyeche'}).catch(()=>{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');$('caption').textContent='✅ Copy hoyeche'}catch(e){}ta.remove()})}
 function copyCode(b){const c=b.parentElement.querySelector('code');navigator.clipboard&&navigator.clipboard.writeText(c.textContent).then(()=>{b.textContent='Copied ✓';setTimeout(()=>b.textContent='Copy',1500)})}
 function regen(){const h=S.history.filter(x=>x.role=='user');if(!h.length)return;const t=h[h.length-1].content.replace(/\s+\[📎[^\]]*\]$/,'').replace(/\s+📎 .*$/,'');send.fresh=true;send(t)}
-// light markdown (after escaping, so no HTML from the AI ever runs)
-function md(t){return esc(t).replace(/```(\w*)\n([\s\S]*?)```/g,(x,l,c)=>'<pre class="code"><button class="cpy" onclick="copyCode(this)">Copy</button><code>'+c.replace(/`/g,'&#96;').replace(/\*/g,'&#42;')+'</code></pre>').replace(/^#{1,6}\s+(.+)$/gm,'<b style="font-size:1.05em">$1</b>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>')
-  .replace(/`([^`\n]+)`/g,'<code style="background:rgba(127,127,127,.18);padding:0 4px;border-radius:4px">$1</code>').replace(/^(\s*)[-*]\s+/gm,'$1• ').replace(/^---+$/gm,'')}
+// markdown (after escaping, so no HTML from the AI ever runs): code, tables, headings, bold/italic, links, lists, quotes
+function md(t){
+  const CB=[],keep=h=>{CB.push(h);return '\x01'+(CB.length-1)+'\x01'};
+  const inl=x=>x.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=[\s).,;:!?]|$)/gm,'$1<i>$2</i>')
+   .replace(/\[([^\]\[\n]+)\]\((https?:\/\/[^)\s"]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  let s=esc(t).replace(/```(\w*)\n([\s\S]*?)```/g,(x,l,c)=>keep('<pre class="code"><button class="cpy" onclick="copyCode(this)">Copy</button><code>'+c.replace(/`/g,'&#96;').replace(/\*/g,'&#42;').replace(/\[/g,'&#91;').replace(/\|/g,'&#124;')+'</code></pre>'))
+   .replace(/`([^`\n]+)`/g,(x,c)=>keep('<code style="background:rgba(127,127,127,.18);padding:0 4px;border-radius:4px">'+c.replace(/\*/g,'&#42;').replace(/\[/g,'&#91;').replace(/\|/g,'&#124;')+'</code>'));
+  s=s.replace(/((?:^[ \t]*\|.*\|[ \t]*(?:\n|$)){2,})/gm,blk=>{
+    const rows=blk.trim().split('\n').map(r=>r.trim());
+    if(rows.length<2||!/^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(rows[1]))return blk;
+    const cells=r=>r.replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>inl(c.trim()));
+    const al=cells(rows[1]).map(c=>/^:-+:$/.test(c)?'center':/-+:$/.test(c)?'right':'left');
+    const th=cells(rows[0]).map((c,i)=>`<th style="text-align:${al[i]||'left'}">${c}</th>`).join('');
+    const tb=rows.slice(2).map(r=>'<tr>'+cells(r).map((c,i)=>`<td style="text-align:${al[i]||'left'}">${c}</td>`).join('')+'</tr>').join('');
+    return keep(`<div class="mdt-w"><table class="mdt"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table></div>`)+'\n'});
+  s=inl(s.replace(/^#{1,6}\s+(.+)$/gm,'<b class="mdh">$1</b>').replace(/^(\s*)[-*]\s+/gm,'$1• '))
+   .replace(/^&gt;\s?(.*)$/gm,'<span class="bq">$1</span>').replace(/^---+$/gm,'<hr class="mdhr">');
+  return s.replace(/\x01(\d+)\x01/g,(x,i)=>CB[+i])}
 function setWs(id){WS=id;localStorage.setItem('dos_ws',id);refresh()}
 function tog(s){$(s).classList.toggle('show')}
 let ATT=[],FILES=[];
@@ -663,6 +694,7 @@ addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])].filter(f
 async function send(text){
   text=text.trim();if(!text&&!ATT.length&&!FILES.length)return;$('inp').value='';
   const imgs=ATT.map(a=>({mime:a.mime,b64:a.b64}));if(imgs.length)text=(text||'Ei image ta dekhe bolo ki ase / ki korte hobe.');const files=FILES.map(f=>({name:f.name,b64:f.b64}));if(files.length)text=(text||'Ei file ta porhe bujhiye bolo ki ache ar ki korte hobe.')+'  📎 '+files.map(f=>f.name).join(', ');ATT=[];FILES=[];drawAtt();
+  if(EDIT_FROM){const eid=EDIT_FROM;EDIT_FROM=0;editTag();try{await api('/api/chat/rewind',{ws:WS,msg_id:eid});S.history=S.history.filter(x=>x.id<eid);$('log').innerHTML=S.history.map(m=>bubble(m)).join('')}catch(e){}}
   setMode('thinking');$('caption').textContent='…';
   $('log').insertAdjacentHTML('beforeend',bubble({role:'user',content:text}));$('log').scrollTop=1e9;
   const vm=fromMic;fromMic=false;const body={ws:WS,text,images:imgs,files,voice:vm,lang:$('lang').value,fresh:!!send.fresh};send.fresh=false;STOP=new AbortController();$('stopBtn').style.display='';
@@ -705,6 +737,45 @@ async function send(text){
     $('caption').textContent='Error: '+(e instanceof TypeError?'DreamOS server-e pouchate parlam na':e.message)}
   finally{$('stopBtn').style.display='none'}
 }
+let EDIT_FROM=0;
+function editTag(){$('editBar').innerHTML=EDIT_FROM?'✎ Edit mode — pathale ei message ar tar por-er shob chat muche notun uttor ashbe <button onclick="EDIT_FROM=0;editTag();$(\'inp\').value=\'\'">✕ cancel</button>':''}
+function editMsg(id){const m=S.history.find(x=>x.id==id);if(!m)return;EDIT_FROM=id;$('inp').value=String(m.content||'').replace(/\s+\[📎[^\]]*\]$/,'').replace(/\s+📎 .*$/,'');editTag();$('inp').focus()}
+function thrRender(){
+  const T=S.threads||{list:[],active:0,temp:false};
+  $('incoBar').style.display=T.temp?'block':'none';
+  $('thrList').innerHTML=T.list.map(t=>`<div class="thr ${t.id==T.active?'on':''}" onclick="thrAct('switch',${t.id})"><span>${t.temp?'🕶️ ':''}${esc(t.title)}</span><small>${t.n}</small>${t.id?`<button title="Naam bodlao" onclick="event.stopPropagation();thrRename(${t.id})">✎</button><button title="Muche felo" onclick="event.stopPropagation();thrDel(${t.id})">✕</button>`:''}</div>`).join('')}
+async function thrAct(action,id,title){
+  try{const r=await api('/api/threads',{ws:WS,action,id:id||0,title:title||''});S.threads={active:r.active,temp:r.temp,list:r.list};S.history=r.history;EDIT_FROM=0;editTag();
+    $('log').innerHTML=S.history.map(m=>bubble(m)).join('');thrRender();$('log').scrollTop=1e9;
+    $('caption').textContent=action=='incognito'?'🕶️ Incognito chat — kichu save hobe na':action=='new'?'🆕 Notun chat':'Ready'}catch(e){uiAlert('Chat bodlano gelo na: '+e.message)}}
+async function thrRename(id){const n=await uiPrompt('Chat-er naam?');if(n)thrAct('rename',id,n)}
+async function thrDel(id){if(await uiAsk('Ei chat muche felbo?','Ei chat-er shob message muche jabe, ferot ashbe na.',null,false))thrAct('delete',id)}
+// command palette (Ctrl+K)
+let PAL=[],PALI=0;
+function palItems(){
+  const run=t=>()=>send(t),fill=t=>()=>{$('inp').value=t;$('inp').focus()};
+  const C=[['💬','Notun chat',()=>thrAct('new')],['🕶️','Incognito chat shuru',()=>thrAct('incognito')],['↩️','Main chat-e ferot',()=>thrAct('switch',0)],
+   ['⚙️','Settings',()=>openSettings()],['🛡️','Control center',()=>openCtl()],['🖥️','Workspace (kaj live)',()=>openWS()],
+   ['💾','Full backup now (zip + checksum)',run('backup now')],['💾','Backup list',run('backup list')],['✔️','Backup verify',run('backup verify')],['♻️','Restore backup latest',run('restore backup latest')],
+   ['🔐','Secret scan <folder>',fill('secret scan ')],['📄','Client monthly PDF <client> [month]',fill('client pdf ')],['📊','Ads watch (alert check)',run('ads watch')],['📈','Ads number add',fill('ads add ')],
+   ['📒','Playbook list',run('playbook list')],['📒','Playbook add <nam>: step ; step',fill('playbook add ')],['🆕','Update check',run('update check')],['📉','Data analyze <file>: proshno',fill('analyze ')],
+   ['🌐','Web search',fill('web: ')],['🧠','Gobhir bhabo (think)',fill('think: ')],['🗂️','Worklog (ki ki kaj hoyeche)',run('worklog')],['🔎','Chat search',fill('chat search ')],
+   ['🌍','Fleet watch (site + domain)',run('fleet watch')],['📅','Leads due',run('leads due')],['🧾','Invoice pdf',fill('invoice pdf ')],['🔇','Kotha bolo na',run('kotha bolo na')],['🔊','Kotha bolo',run('kotha bolo')],['💡','Help — ki ki paro',run('help')]];
+  const out=C.map(c=>({ico:c[0],label:c[1],go:c[2],tag:'command'}));
+  try{(S.workspaces||[]).filter(w=>!w.archived).forEach(w=>out.push({ico:'📁',label:'Project: '+w.name,go:()=>setWs(w.id),tag:'project'}));
+    ((S.threads||{}).list||[]).forEach(t=>out.push({ico:t.temp?'🕶️':'💬',label:'Chat: '+t.title,go:()=>thrAct('switch',t.id),tag:'chat'}))}catch(e){}
+  return out}
+function palOpen(){$('pal').hidden=false;$('palQ').value='';PAL=palItems();PALI=0;palDraw();setTimeout(()=>$('palQ').focus(),20)}
+function palClose(){$('pal').hidden=true;$('inp').focus()}
+function palDraw(){const q=$('palQ').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const L=PAL.filter(i=>q.every(w=>i.label.toLowerCase().includes(w))).slice(0,14);PALI=Math.min(PALI,Math.max(0,L.length-1));$('palList').dataset.n=L.length;PAL._v=L;
+  $('palList').innerHTML=L.length?L.map((i,k)=>`<div class="pali ${k==PALI?'on':''}" onmousemove="PALI=${k};palMark()" onclick="palGo(${k})"><span>${i.ico}</span><span>${esc(i.label)}</span><small>${i.tag}</small></div>`).join(''):'<div class="pali"><small>Kichu pai ni — Enter chaple chat-e pathabo</small></div>'}
+function palMark(){[...document.querySelectorAll('.pali')].forEach((e,k)=>e.classList.toggle('on',k==PALI))}
+function palGo(k){const i=(PAL._v||[])[k];palClose();if(i)i.go()}
+function palKey(e){const n=(PAL._v||[]).length;
+  if(e.key=='Escape'){palClose()}else if(e.key=='ArrowDown'){e.preventDefault();PALI=n?(PALI+1)%n:0;palMark()}else if(e.key=='ArrowUp'){e.preventDefault();PALI=n?(PALI-1+n)%n:0;palMark()}
+  else if(e.key=='Enter'){e.preventDefault();if(n)palGo(PALI);else{const t=$('palQ').value.trim();palClose();if(t)send(t)}}}
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='k'){e.preventDefault();$('pal').hidden?palOpen():palClose()}});
 let STOP=null;
 function stopGen(){try{STOP&&STOP.abort()}catch(e){}vqStop();setMode('idle')}
 async function waitServer(sec){for(let i=0;i<sec;i++){try{const r=await fetch('/healthz',{cache:'no-store'});if(r.ok)return true}catch(e){}await new Promise(r=>setTimeout(r,1000))}return false}

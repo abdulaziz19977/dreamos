@@ -116,7 +116,7 @@ def repeat_target(ws_id, text):
     """'abar koro' / 'again' -> the previous real request in this project (not a repeat itself), else None."""
     if not REPEAT_RX.match(text or ""):
         return None
-    rows = db.q("SELECT content FROM messages WHERE ws_id=? AND role='user' ORDER BY id DESC LIMIT 12", (ws_id,))
+    rows = db.q("SELECT content FROM messages WHERE ws_id=? AND COALESCE(thread,0)=? AND role='user' ORDER BY id DESC LIMIT 12", (ws_id, _tcur(ws_id)))
     for r in rows[1:]:                      # rows[0] is the "abar" message that was just saved
         c = (r["content"] or "").strip()
         c = re.sub(r"\s+\[📎 \d+ image\]$", "", c)
@@ -129,8 +129,25 @@ def repeat_target(ws_id, text):
 _busy = set()
 
 
+def _tcur(ws_id):
+    try:
+        from . import threads
+        return threads.cur(ws_id)
+    except Exception:
+        return 0
+
+
+def _temp(ws_id):
+    try:
+        from . import threads
+        return threads.is_temp(ws_id)
+    except Exception:
+        return False
+
+
 def _sum_key(ws_id):
-    return f"convsum_{ws_id}"
+    t = _tcur(ws_id)
+    return f"convsum_{ws_id}" + (f"_t{t}" if t else "")
 
 
 def _load(ws_id):
@@ -142,6 +159,8 @@ def _load(ws_id):
 
 
 def summary_block(ws_id):
+    if _temp(ws_id):
+        return ""
     s = _load(ws_id)
     if not s["text"]:
         return ""
@@ -150,7 +169,7 @@ def summary_block(ws_id):
 
 def _older(ws_id):
     s = _load(ws_id)
-    rows = db.q("SELECT id, role, content FROM messages WHERE ws_id=? AND role IN ('user','assistant') AND id>? ORDER BY id", (ws_id, s["upto"]))
+    rows = db.q("SELECT id, role, content FROM messages WHERE ws_id=? AND COALESCE(thread,0)=? AND role IN ('user','assistant') AND id>? ORDER BY id", (ws_id, _tcur(ws_id), s["upto"]))
     return s, (rows[:-KEEP] if len(rows) > KEEP else [])
 
 
@@ -182,7 +201,7 @@ def summarize(ws_id, llm):
 def maybe_summarize_async(ws_id, llm=None):
     """After a chat reply: if the older part has grown, fold it in the background (never blocks the chat, never raises)."""
     try:
-        if ws_id in _busy or not need_summary(ws_id):
+        if ws_id in _busy or _temp(ws_id) or not need_summary(ws_id):
             return False
         from . import agent, router
         if not router.choose("simple", ws_id)[0]:

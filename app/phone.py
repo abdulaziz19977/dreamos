@@ -8,7 +8,7 @@ from . import db
 QUICK = [("📊 Dashboard", "dashboard"), ("🗞️ Digest", "digest"), ("🚦 Fleet health", "fleet health"), ("🔎 Anomalies", "anomalies"),
          ("🔑 Renewals", "renewals"), ("🧾 Invoices", "invoices"), ("📈 Rank check", "rank check"), ("📋 Queue", "q"),
          ("🧬 Baseline all", "baseline check all"), ("🛡️ Site Guard", "siteguard"),
-         ("🌐 Fleet watch", "fleet watch"), ("📞 Lead follow-up", "leads due"), ("🤫 Chup", "chup thako"), ("🔊 Kotha bole", "kotha bolo")]
+         ("🌐 Fleet watch", "fleet watch"), ("📞 Lead follow-up", "leads due"), ("📊 Ads watch", "ads watch"), ("💾 Backup", "backup now"), ("🤫 Chup", "chup thako"), ("🔊 Kotha bole", "kotha bolo")]
 
 
 def _safe(fn, default=None):

@@ -77,6 +77,11 @@ def init():
                 c.execute("INSERT INTO workspaces(name,brand_voice,rules,monthly_budget,created) VALUES(?,?,?,?,?)",
                           (n, v, r, b, time.time()))
     try:
+        from . import threads
+        threads.ensure()
+    except Exception:
+        pass
+    try:
         from . import vault
         vault.migrate()          # encrypt plaintext secrets from older versions
     except Exception:

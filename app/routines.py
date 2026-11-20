@@ -33,6 +33,8 @@ TEMPLATES = {
                    "jobs": [("Fleet watch", "fleet watch", "daily 08:00")]},
     "leadfollow": {"label": "Lead follow-up", "desc": "proti shokal 9:30 kon lead-er follow-up baki ta dekhay (kono message pathay na)",
                    "jobs": [("Lead due", "leads due", "daily 09:30")]},
+    "adswatch": {"label": "Ads alert (khoroch/result pahara)", "desc": "proti shokal 10:00 Meta ads-er gotokal-er number dhore anomaly (khoroch ache result nai, khoroch lafay othe, cost beshi) dekhe phone-e alert; kichu pause/bodlay na",
+                 "jobs": [("Ads watch", "ads watch", "daily 10:00")]},
     "youtube": {"label": "YouTube weekly", "desc": "proti shukrobar 20:00 channel stats",
                 "jobs": [("YouTube stats", "youtube", "weekly fri 20:00")]},
 }

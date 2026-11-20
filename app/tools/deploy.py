@@ -129,6 +129,10 @@ def deploy(ctx, name):
     scope = "deploy.production" if t["env"] == "production" else "deploy.staging"
     if not ctx.need(scope, t["name"], f"{t['env'].upper()} e deploy: {t['name']} ({t['user']}@{t['host']}:{t['remote_path']}) commit {sha[:8]}"):
         return "DENIED"
+    from .. import secretscan
+    leak = secretscan.guard(t["local_path"])             # never push a project that contains API keys / .env
+    if leak:
+        return leak
     log = []
     code, out = _git(t, ["push", t["git_remote"], f"HEAD:refs/heads/{t['branch']}"])
     log.append(f"$ git push -> {out[-300:]}")

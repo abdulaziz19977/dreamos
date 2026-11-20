@@ -304,7 +304,8 @@ def detect(text):
     from . import baseline as _bl, plugintest as _pt, wpbulk as _wb
     from . import arabic as _ar, changelog as _cl, invoicepdf as _ip, reconcile as _rc
     from . import exporter as _ex, replydraft as _rd, benchmark as _bm, smartchat as _sc, domains as _dm
-    for _m in (_sc, _ex, _rd, _bm, _dm):         # think: <q> / export <what> / draft reply: <msg> / benchmark
+    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an
+    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an):         # think: <q> / export <what> / draft reply: <msg> / benchmark
         _i = _m.detect(text)
         if _i:
             return _i
@@ -1149,6 +1150,31 @@ def dispatch(run, intent):
         elif k == "arabic_reel":
             from . import arabic
             res = arabic.run_reel(run, intent[1], intent[2], llm, intent[3])
+        elif k.startswith("backup_"):
+            from . import backup
+            res = backup.run(run, intent)
+        elif k == "clientpdf":
+            from . import clientreport
+            res = clientreport.run(run, intent[1])
+        elif k.startswith("adwatch_"):
+            from . import adwatch
+            res = adwatch.run(run, intent)
+        elif k == "secretscan":
+            from . import secretscan
+            res = secretscan.run(run, intent[1])
+        elif k.startswith("pb_"):
+            from . import playbook
+            if k == "pb_add": res = playbook.add(run.ws_id, intent[1], intent[2])
+            elif k == "pb_list": res = playbook.listing(run.ws_id)
+            elif k == "pb_show": res = playbook.show(run.ws_id, intent[1])
+            elif k == "pb_rm": res = playbook.remove(run.ws_id, intent[1])
+            else: res = playbook.run(run, intent[1], dispatch, detect)
+        elif k.startswith("update_"):
+            from . import updatecheck
+            res = updatecheck.run(run, intent)
+        elif k == "analyze":
+            from . import analyst
+            res = analyst.analyze(run, intent[1], intent[2], lambda s, u: llm(run.ws_id, s, u, "code"))
         elif k == "think":
             from . import smartchat
             res = smartchat.run_think(run, intent[1], llm)
@@ -1521,7 +1547,8 @@ def _execute(run, intent):
     db.x("UPDATE runs SET status=?, result=? WHERE id=?", (run.status, run.result[:4000], run.id))
     try:                                     # work memory: one ledger line per finished job (skips tiny read-only commands)
         _k = intent[0] if intent else ""
-        if not (_k.startswith(("task_", "routine", "recall", "skills", "benchmark_history", "arabic_seen")) or _k.endswith("_list")):
+        from . import threads as _thr
+        if not _thr.is_temp(run.ws_id) and not (_k.startswith(("task_", "routine", "recall", "skills", "benchmark_history", "arabic_seen")) or _k.endswith("_list")):
             from . import workmemory
             workmemory.record(run.ws_id, run.id, run.text, run.status, run.result, _k)
     except Exception:
@@ -1652,6 +1679,11 @@ def scheduler_loop():
                 if phase and db.get_setting(f"recall_{phase}") != day and router.choose("simple", 0)[0]:
                     db.set_setting(f"recall_{phase}", day)
                     threading.Thread(target=recall.nightly, args=(llm,), daemon=True).start()
+            except Exception:
+                pass
+            try:
+                from . import updatecheck
+                updatecheck.tick(notify)                    # daily: only a notification when a newer version exists
             except Exception:
                 pass
             try:

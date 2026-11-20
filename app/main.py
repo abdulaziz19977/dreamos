@@ -149,7 +149,8 @@ def state(request: Request, ws: int = 1):
         "talk": __import__("app.talk", fromlist=["mode"]).mode(),
         "pending": db.q("SELECT * FROM approvals WHERE status='pending' ORDER BY id DESC") if u["role"] == "admin" else [],
         "memories": db.q("SELECT * FROM memories WHERE ws_id=? OR ws_id=0 ORDER BY id DESC LIMIT 100", (ws,)),
-        "history": db.q("SELECT * FROM messages WHERE ws_id=? ORDER BY id DESC LIMIT 40", (ws,))[::-1],
+        "history": __import__("app.threads", fromlist=["history"]).history(ws, 40),
+        "threads": __import__("app.threads", fromlist=["state"]).state(ws),
         "stats": db.q("SELECT model, COUNT(*) n, ROUND(SUM(cost),4) cost FROM usage GROUP BY model"),
     }
 
@@ -527,8 +528,33 @@ def _prepare(d, user):
     ws = db.q("SELECT * FROM workspaces WHERE id=?", (ws_id,), one=True)
     db.x("INSERT INTO messages(ws_id,role,content,ts) VALUES(?,?,?,?)", (ws_id, "user", text + (f"  [📎 {len(imgs)} image]" if imgs else "") + (f"  [📎 {', '.join(fnames)}]" if fnames else ""), time.time()))
 
+    from . import threads as _th
+    temp = _th.is_temp(ws_id)                          # incognito chat: nothing is remembered
+    _th.touch(ws_id, text)
+    thi = _th.detect(text) if not (imgs or filectx) else None          # "new chat" / "incognito" / "threads" — instant
+    if thi:
+        return {"done": _say(ws_id, _th.handle(ws_id, thi), "system", "thread", "chat thread — AI call lage nai")}
+
+    if files and not imgs:                                  # an attached CSV/Excel/JSON + a question about numbers -> real analysis (code you approve)
+        from . import analyst as _an
+        f0 = next((f for f in files if _an.wants(text, str(f.get("name", "")), len(str(f.get("b64", ""))) * 3 // 4)), None)
+        if f0:
+            try:
+                raw0 = __import__("base64").b64decode(f0.get("b64", ""))
+                if 0 < len(raw0) <= 8_000_000:
+                    dd = db.DATA / "chatfiles" / "analysis"
+                    dd.mkdir(parents=True, exist_ok=True)
+                    p0 = dd / f"{time.time_ns()}-{re.sub(r'[^\w.-]', '_', Path(str(f0['name'])).name)[:60]}"
+                    p0.write_bytes(raw0)
+                    run0 = agent.start(ws_id, text, ("analyze", str(p0), text), user=user)
+                    return {"done": {"run_id": run0.id, "reply": "Data analyze korchi (code likhe tomar OK nibo)…", "model": "agent", "task_type": "run", "why": "analyze", "cost": 0}}
+            except Exception as e:
+                log.info("analysis route failed: %s", e)
+
     # explicit memory command
     m = re.match(r"^\s*(mone rakho|mone rakh|remember|মনে রাখো)\s*[:\-]?\s*(.+)$", text, re.I | re.S)
+    if m and temp:
+        return {"done": _say(ws_id, "🕶️ Incognito chat-e kichu mone rakha hoy na. `incognito off` diye main chat-e giye bolo.", "system", "memory", "incognito")}
     if m:
         db.x("INSERT INTO memories(ws_id,kind,text,ts) VALUES(?,?,?,?)", (ws_id, "fact", m.group(2).strip(), time.time()))
         return {"done": _say(ws_id, "✅ Mone rekhe dilam (" + ws["name"] + " workspace e).", "system", "memory", "memory command")}
@@ -644,12 +670,12 @@ def _prepare(d, user):
         web_q, web_why = chatweb.wanted(text)                  # fresh-facts question -> look it up live
     # cache (never for image / file / live-web / regenerate questions)
     ck = db.cache_key(ws_id, text, task)
-    hit = None if (imgs or filectx or web_q or d.get("fresh")) else db.q("SELECT * FROM cache WHERE hash=?", (ck,), one=True)
+    hit = None if (imgs or filectx or web_q or temp or d.get("fresh")) else db.q("SELECT * FROM cache WHERE hash=?", (ck,), one=True)
     if hit:
         return {"done": _say(ws_id, hit["response"], hit["model"], task, "cache hit — AI call lage nai (0 cost)")}
 
     provider, why = router.choose("research" if imgs else task, ws_id, need_vision=bool(imgs))
-    mems = relevant_memories(ws_id, text)
+    mems = [] if temp else relevant_memories(ws_id, text)
     from . import profile
     from . import projects
     system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}.\n" + persona.prompt_block() + projects.prompt_block(ws) + profile.prompt_block(2500) +
@@ -660,10 +686,10 @@ def _prepare(d, user):
               + followup.chat_rule(ws_id))
     if mems:
         system += "Relevant memory:\n" + "\n".join("- " + r["text"] for r in mems)
-    sumb = smartchat.summary_block(ws_id)
+    sumb = "" if temp else smartchat.summary_block(ws_id)
     if sumb:
         system += "\n" + sumb
-    wmb = _wm.prompt_block(ws_id, text)
+    wmb = "" if temp else _wm.prompt_block(ws_id, text)
     if wmb:
         system += "\n" + wmb
     web_g, webb = None, ""
@@ -690,7 +716,7 @@ def _prepare(d, user):
              + "Reply in the user's language/style (Banglish/Bangla/English), short and practical.\n" + followup.chat_rule(ws_id)
              + ("Relevant memory:\n" + "\n".join("- " + mm["text"] for mm in mems[:3]) + "\n" if mems else "") + sumb[:900] + wmb[:700] + webb[:2500] + voice_note)
 
-    hist = db.q("SELECT role, content FROM messages WHERE ws_id=? AND role IN ('user','assistant') ORDER BY id DESC LIMIT 11", (ws_id,))[::-1]
+    hist = db.q("SELECT role, content FROM messages WHERE ws_id=? AND COALESCE(thread,0)=? AND role IN ('user','assistant') ORDER BY id DESC LIMIT 11", (ws_id, _th.cur(ws_id)))[::-1]
     msgs = [{"role": h["role"], "content": h["content"]} for h in hist][-10:]
     if msgs and msgs[-1]["role"] == "user" and not imgs and not filectx:
         msgs[-1] = {"role": "user", "content": text}          # the resolved request ("web:" prefix / "abar koro" replaced by the real one)
@@ -706,7 +732,7 @@ def _prepare(d, user):
                  "Claude, GPT, Muse ba free Groq-o same jaygay (Control center → Models / Cloud AI).")
         return {"done": _say(ws_id, reply, "demo", task, why)}
     return {"ws_id": ws_id, "text": text, "imgs": bool(imgs), "task": task, "ck": ck, "provider": provider, "why": why,
-            "system": system, "short": short, "msgs": msgs, "web": web_g, "nocache": bool(web_q or filectx)}
+            "system": system, "short": short, "msgs": msgs, "web": web_g, "nocache": bool(web_q or filectx or temp), "temp": temp}
 
 
 def _finish(c, reply, used, it, ot, notes=None):
@@ -723,10 +749,11 @@ def _finish(c, reply, used, it, ot, notes=None):
     out = _say(c["ws_id"], reply, used, c["task"], why, round(cost, 5))
     try:
         from . import smartchat
-        smartchat.maybe_summarize_async(c["ws_id"])
+        if not c.get("temp"):
+            smartchat.maybe_summarize_async(c["ws_id"])
     except Exception:
         pass
-    if not c["imgs"]:
+    if not c["imgs"] and not c.get("temp"):
         learn.learn_async(c["ws_id"], c["text"], agent.llm)
     return out
 
@@ -792,6 +819,49 @@ async def chat_stream(req: Request):
             yield ev({"t": "done", **_say(c["ws_id"], f"❌ {e}", c["provider"], c["task"], c["why"])})
 
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/threads")
+async def threads_list(req: Request, ws: int):
+    from . import threads
+    need_ws(req, ws)
+    return threads.state(ws)
+
+
+@app.post("/api/threads")
+async def threads_act(req: Request):
+    """{ws, action: new|incognito|switch|rename|delete, id?, title?}"""
+    from . import threads
+    d = await req.json()
+    ws = int(d["ws"])
+    need_ws(req, ws)
+    a = d.get("action", "new")
+    if a == "new":
+        threads.new(ws, d.get("title", ""))
+    elif a == "incognito":
+        threads.new(ws, "", temp=True)
+    elif a == "switch":
+        threads.switch(ws, d.get("id", 0))
+    elif a == "rename":
+        threads.rename(d["id"], d.get("title", ""))
+    elif a == "delete":
+        threads.delete(ws, d["id"])
+    else:
+        raise HTTPException(400, "action")
+    return {"ok": True, **threads.state(ws), "history": threads.history(ws, 40)}
+
+
+@app.post("/api/chat/rewind")
+async def chat_rewind(req: Request):
+    """Edit & resend: delete this user message and everything after it, return its text for editing."""
+    from . import threads
+    d = await req.json()
+    ws = int(d["ws"])
+    need_ws(req, ws)
+    r = threads.rewind(ws, int(d["msg_id"]))
+    if r is None:
+        raise HTTPException(404, "user message nai")
+    return r
 
 
 @app.post("/api/feedback")

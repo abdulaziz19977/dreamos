@@ -174,6 +174,20 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `skills` — shob skill-er list; `skill replica-recon` — ekta skill-er pura method dekho.
 - Skill-er Python tool (imgdiff, parity, sweep…) DreamOS chalay na (DreamOS kokhono skill code run kore na) — oi gulo chaile nijer PC-te repo theke chalaite paro. Clean-room niyom: feature/flow baniye, onner code/logo/copy na.
 
+## 0J. Wave 2 — alada chat, incognito, backup, client PDF, ads alert, playbook (1.0.89)
+- **Alada chat (thread)**: bam-er "Chat" panel-e ＋ Notun — ek project-er moddhe alada alada chat (protitar nijer history/summary). Commands: `new chat: SEO plan`, `threads`, `main chat`. Kaj-er history (worklog) ar memory shob chat-e shared.
+- **Edit & resend**: nijer message-er pashe ✎ edit → text input-e ashe → thik kore pathao; oi message ar tar por-er shob muche notun uttor ashe.
+- **Incognito 🕶️**: panel-e 🕶️ ba `incognito` — kono memory, work-log, summary, cache save hoy na; `incognito off` ba chhere gele sob muche jay (DreamOS restart dileo). Note: incognito-te kono kaj (agent run) chalale setar nijer run-record safety-r jonno thake.
+- **Bhalo markdown**: table, link, quote, bold/italic, code block (Copy shoho) shundor dekhay.
+- **Ctrl+K command palette**: Ctrl+K (ba ⌘K button) — command, project, chat khuje Enter dile hoye jay.
+- **Data analysis**: `analyze C:\data\sales.csv: kon mashe sob cheye beshi bikri?` ba CSV/Excel/JSON attach kore "total koto / top 5 / average" — AI chhoto Python likhe, tumi code-ta dekhe OK dile chole, asol output ashe (number AI-er andaj na). Code-e file/network/os access bondho, 30 second limit.
+- **Backup**: `backup now` — ekta zip (database + invoice/report file + SHA-256 manifest); `backup list`; `backup verify`; `restore backup latest` (age ekhon-kar obostha-r safety backup nei, tarpor permission chai). Token ar vault key zip-e thake na — onno PC-te restore korle API key abar dite hobe.
+- **Client monthly PDF**: `client pdf Rahim last month` (ba `client pdf Rahim 2026-10`) — oi mash-er kaj (worklog), invoice (paid/unpaid/overdue), project, ads number — shob DreamOS-er record theke, AI kono number banay na. Tumi dekhe nijei pathao.
+- **Ads alert**: `ads watch` (Meta theke gotokal-er number + check), `ads add act_123 500 80 6` (spend click result — Google Ads-o), `ads check`, `ads history`; `routine on adswatch` — proti shokal 10:00. Alert: khoroch ache kintu result nai, khoroch 2x, cost/result 2x, click/result ordhek. Kichu pause kore na.
+- **Secret scan**: `secret scan <folder>` — API key, token, password, .env khuje (key-r shuru-r 4 akkhor-i dekhay). PR push ar deploy-r age auto cholbe; secret thakle push BONDHO (Settings-e secret_guard=0 dile off).
+- **Playbook**: `playbook add weekly-seo: seo audit site.com ; fleet watch ; client pdf Rahim` → `playbook run weekly-seo` (step-ba-step, fail hole thame); `playbook list/show/remove`. Deploy/publish/send/delete step rakha jay na.
+- **Update check**: `update url https://…/latest.json` (ekbar), `update check`, `update download` (SHA-256 mile tobei file rakhe, install tumi nije koro). Dainik background check shudhu notification dey.
+
 ## 0I. Kaj-er memory, live web, document, chat button (1.0.88)
 - **Ager kaj mone rakhe**: proti shesh howa kaj (build, audit, report, export, fix…) ekta line-e jomay — tarikh, ki bolechile, ki holo, kon file. Shob chat-e ei history nijei prompt-e dhuke, tai "oi site-er ki korechilam?" bollei uttor pay.
   - `worklog` (ba `ki ki kaj hoyeche`) — ei project-er kaj; `worklog today` / `worklog week` / `worklog 30` / `worklog <keyword>` / `worklog all <keyword>` (shob project)

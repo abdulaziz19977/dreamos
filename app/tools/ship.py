@@ -94,6 +94,10 @@ def open_pr(ctx, folder, instruction, msg):
             return f"⛔ git {' '.join(args[:2])} fail: {(r.stderr or r.stdout)[-300:]}"
     if not ctx.need("api.write", f"github push {br}", f"Branch '{br}' push kore Pull Request khulte (merge tumi korba)"):
         return "⛔ PR permission pai nai (commit branch e ache: " + br + ")"
+    from .. import secretscan
+    leak = secretscan.guard(folder)
+    if leak:
+        return leak + f"\n(commit branch e ache: {br}, push hoyni)"
     r = code._git(["push", "-u", "origin", br], folder)
     if r.returncode:
         return f"⛔ git push fail: {(r.stderr or r.stdout)[-300:]}"

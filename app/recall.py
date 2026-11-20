@@ -28,7 +28,7 @@ def summarize_day(ws_id, d, llm):
     if db.q("SELECT 1 FROM memories WHERE ws_id=? AND kind='daylog' AND text LIKE ?", (ws_id, tag + "%"), one=True):
         return ""
     a, b = _day_bounds(d)
-    msgs = db.q("SELECT role, content, task_type FROM messages WHERE ws_id=? AND ts>=? AND ts<? ORDER BY id", (ws_id, a, b))
+    msgs = db.q("SELECT role, content, task_type FROM messages WHERE ws_id=? AND ts>=? AND ts<? AND COALESCE(thread,0) NOT IN (SELECT id FROM threads WHERE temp=1) ORDER BY id", (ws_id, a, b))
     msgs = [m for m in msgs if m["task_type"] not in ("help", "persona") and (m["content"] or "").strip()]
     if len([m for m in msgs if m["role"] == "user"]) < 2:
         return ""

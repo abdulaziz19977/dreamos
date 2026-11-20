@@ -9,6 +9,7 @@ if [ "${SKIP_TESTS:-0}" != "1" ]; then
   echo "== tests (release gate) =="
   timeout 600 python3 -m pytest -q tests || { echo "TESTS FAILED — no build. Fix first (SKIP_TESTS=1 only for emergencies)."; exit 1; }
 fi
+cp packaging/VERSION app/VERSION            # the installed app can read its own version (update check)
 payload() {   # $1 = target dir: app code only (no data, no venv, no git, no caches)
   mkdir -p "$1"
   tar -cf - --exclude='__pycache__' --exclude='*.pyc' app run.py requirements.txt requirements-voice.txt README.md | tar -xf - -C "$1"
