@@ -132,6 +132,8 @@ def build(ctx, brief, llm=None):
     brief = (brief or "").strip()
     if len(brief) < 8:
         return "Ki banabo ektu bolo: `build: kapor-er dokaner jonno 5 page-er website, Bangla, WhatsApp order button`"
+    from . import askfirst
+    brief = askfirst.ask(ctx, brief, llm, explicit=True)        # ask the questions that change the result (with options) BEFORE building
     root = _pick_root(ctx, ws)
     if not root:
         return "Kothay rakhbo sheta pai ni, tai kichu banai ni. Abar `build: ...` dao, ba project settings-e folder boshao."

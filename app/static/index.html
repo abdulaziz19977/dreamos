@@ -179,6 +179,10 @@ dialog.ctlbig{width:min(1040px,96vw);height:min(780px,92vh)}
 .wsl{border-right:1px solid var(--line);overflow:auto;padding:10px}.wslh{font-size:11px;letter-spacing:.12em;color:var(--mut);text-transform:uppercase;margin:4px 6px 8px}
 .wsr{padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:flex-start}.wsr:hover{background:var(--inp)}.wsr.on{background:var(--inp);outline:1px solid var(--line)}
 .wsr small{display:block;color:var(--mut);font-size:11px;margin-top:2px}.wsr .d{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none;background:var(--mut)}
+.qc .qq{margin-top:10px}.qc .qt{font-weight:600;margin-bottom:5px}.qc .qo{display:flex;flex-wrap:wrap;gap:6px}
+.qc .qopt{background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:7px 10px;font:inherit;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}
+.qc .qopt small{color:var(--mut);font-size:11px;font-weight:400}.qc .qopt.on{border-color:var(--c1);background:rgba(56,232,255,.16)}
+.qc .qother{width:100%;margin-top:6px;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:6px;font:inherit;box-sizing:border-box}
 .wsr .d.running,.wsr .d.queued{background:var(--c1);animation:pulse 1.2s infinite}.wsr .d.done{background:var(--ok)}.wsr .d.error{background:var(--bad)}.wsr .d.needs_permission,.wsr .d.needs_input{background:var(--warn)}
 @keyframes pulse{50%{opacity:.35}}
 .wsc{display:flex;flex-direction:column;min-width:0;min-height:0;border-right:1px solid var(--line)}.wst{padding:12px 16px 4px;font-weight:600;font-size:15px}
@@ -971,6 +975,11 @@ async function pollRun(suggest,text){
     if(lastPermKey!='login'){lastPermKey='login';speakShort('Login lagbe. Browser e login korey bolo, login hoye gese.');setTimeout(listenDecision,2500)}
   }else if(r.status=='needs_input'&&r.pending_input){
     const q=r.pending_input;
+    if(q.choices){
+      if(lastPermKey!='in'+q.title){lastPermKey='in'+q.title;speakShort('Build-er age kichu prosno ache. Option select koro.')}
+      if(!document.getElementById('qc'))$('runAct').innerHTML=qCard(q,RUN);
+      return;
+    }
     act=`<div class="perm" style="border-color:rgba(56,232,255,.5);background:rgba(56,232,255,.06)"><b>❓ ${esc(q.q)}</b>
       <div style="display:flex;gap:6px;margin-top:8px"><input id="ai" placeholder="${esc(q.example||'')}" style="flex:1;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:7px;font:inherit" onkeydown="if(event.key=='Enter')sendAns()">
       <button class="btn" onclick="dictate()">🎙</button><button class="btn go" onclick="sendAns()">Send</button></div></div>`;
@@ -992,6 +1001,31 @@ async function decideRun(allow,level,via,transcript){
   return r;
 }
 async function sendAns(){const v=$('ai').value;await api('/api/run/'+RUN+'/answer',{text:v});$('runAct').innerHTML=''}
+/* Claude-style questions with options (ask-first): pick an option per question, or type your own, or let DreamOS decide */
+function qCard(q,run){
+  const qs=q.choices||[];
+  return `<div class="perm qc" id="qc" data-run="${esc(run)}" style="border-color:rgba(56,232,255,.5);background:rgba(56,232,255,.06)"><b>${esc(q.title||'❓ Prosno')}</b>`+
+    qs.map((x,i)=>`<div class="qq" data-multi="${x.multi?1:0}"><div class="qt">${i+1}. ${esc(x.q)}${x.multi?' <small>(ekadhik pick kora jay)</small>':''}</div><div class="qo">`+
+      x.options.map((o,j)=>`<button type="button" class="qopt" data-v="${esc(o.label)}" onclick="qPick(this)">${esc(o.label)}${j==0?' ⭐':''}${o.note?`<small>${esc(o.note)}</small>`:''}</button>`).join('')+
+      `</div><input class="qother" placeholder="Onno kichu likho (optional)"></div>`).join('')+
+    `<input id="qextra" class="qother" placeholder="Aro kichu bolar ache? (optional)">
+    <div class="btns" style="margin-top:8px"><button class="btn go" onclick="qSubmit(false)">Submit</button><button class="btn" onclick="qSubmit(true)">🤖 Tumi-i thik koro (⭐ recommended)</button></div>
+    <div style="color:var(--mut);margin-top:6px"><small>Kono prosne uttor na dile ⭐ option-i dhora hobe.</small></div></div>`;
+}
+function qPick(b){
+  const g=b.closest('.qq');
+  if(g.dataset.multi!='1')g.querySelectorAll('.qopt').forEach(x=>{if(x!==b)x.classList.remove('on')});
+  b.classList.toggle('on')
+}
+async function qSubmit(auto){
+  const c=$('qc');if(!c)return;
+  const a=[...c.querySelectorAll('.qq')].map(g=>({pick:[...g.querySelectorAll('.qopt.on')].map(x=>x.dataset.v),other:g.querySelector('.qother').value.trim()}));
+  const body=auto?{auto:true}:{a,extra:($('qextra')||{}).value||''};
+  const host=c.parentElement,run=c.dataset.run;
+  await api('/api/run/'+run+'/answer',{text:JSON.stringify(body)});
+  if(host)host.innerHTML='';
+  if(host&&host.id=='wsAct'){host.dataset.k='';wsPoll()}
+}
 function dictate(){listenOnce({onText:t=>{$('ai').value=t}})}
 async function loginReady(){await api('/api/run/'+RUN+'/ready',{});$('runAct').innerHTML=''}
 function stopPerm(){safe(()=>rec&&rec.stop());safe(()=>mrec&&mrec.stop());permRec=null}
@@ -1093,6 +1127,7 @@ async function wsPoll(){if(!WSR)return;let r;try{r=await api('/api/run/'+WSR+'/f
   let act='';
   if(r.status=='needs_permission'&&r.pending){const p=r.pending;act=`<div class="perm"><b>Permission lagbe</b> <span class="risk ${p.risk}">${RISKTXT[p.risk]}</span><div style="margin:4px 0">${esc(p.label)}</div><div style="color:var(--mut);white-space:pre-wrap;max-height:30vh;overflow:auto">${esc(p.why)}</div>
     <div class="btns"><button class="btn go" onclick="wsDecide(true,'once')">Allow once</button>${p.once_only?'':`<button class="btn go" onclick="wsDecide(true,'session')">Allow 12h</button><button class="btn" onclick="wsDecide(true,'always')">Always</button>`}<button class="btn no" onclick="wsDecide(false,'once')">Deny</button></div></div>`}
+  else if(r.status=='needs_input'&&r.pending_input&&r.pending_input.choices){act=qCard(r.pending_input,WSR)}
   else if(r.status=='needs_input'&&r.pending_input){act=`<div class="perm"><b>❓ ${esc(r.pending_input.q)}</b><div class="krow" style="margin-top:6px"><input id="wsAns" placeholder="${esc(r.pending_input.example||'')}" onkeydown="if(event.key=='Enter')wsAnswer()"><button class="btn go" onclick="wsAnswer()">Pathao</button></div></div>`}
   if($('wsAct').dataset.k!=act){$('wsAct').innerHTML=act;$('wsAct').dataset.k=act}
   if(!['running','queued','needs_permission','needs_input'].includes(r.status)){clearInterval(wsTimer);wsList();if(proj)wsReload()}}

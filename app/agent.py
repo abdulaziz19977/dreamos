@@ -142,10 +142,14 @@ class Run:
         self.log(f"⛔ {sc['label']} — deny hoyeche")
         return False
 
-    def ask_input(self, question, example=""):
+    def ask_choices(self, questions, text):
+        """Several questions with clickable options (Claude-style). The answer comes back as one string (see askfirst.resolve)."""
+        return self.ask_input(text, "", {"choices": questions, "title": "❓ Build-er age ekta-duto prosno (option select koro)"})
+
+    def ask_input(self, question, example="", extra=None):
         if self.unattended:
             return ""
-        self.pending_input = {"q": question, "example": example}
+        self.pending_input = {"q": question, "example": example, **(extra or {})}
         self.status = "needs_input"
         self.ev.clear()
         self.ev.wait(1800)
@@ -221,6 +225,9 @@ def run_agent(run, goal):
         if lp and (followup.ABOUT_RX.search(goal) or followup.REF_RX.search(goal) or followup.FIX_RX.search(goal)):
             folder = lp["path"]
     mode = "fix" if folder and followup.FIX_RX.search(goal) else ("code" if folder else "general")
+    if mode != "fix":
+        from . import askfirst
+        goal = askfirst.ask(run, goal, llm)                # a build-like job: ask the few questions that matter (with options) first
     res = agentcore.run(run, goal, folder, mode=mode)
     if folder:
         followup.remember(run.ws_id, folder, "website" if any(Path(folder).glob("*.html")) else "app", goal)
@@ -310,8 +317,8 @@ def detect(text):
     from . import baseline as _bl, plugintest as _pt, wpbulk as _wb
     from . import arabic as _ar, changelog as _cl, invoicepdf as _ip, reconcile as _rc
     from . import exporter as _ex, replydraft as _rd, benchmark as _bm, smartchat as _sc, domains as _dm
-    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an, clientdash as _cd, research as _mr, whatsapp as _wa, wakeword as _ww
-    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an, _cd, _mr, _wa, _ww):         # think: <q> / export <what> / draft reply: <msg> / benchmark
+    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an, clientdash as _cd, research as _mr, whatsapp as _wa, wakeword as _ww, askfirst as _af
+    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an, _cd, _mr, _wa, _ww, _af):         # think: <q> / export <what> / draft reply: <msg> / benchmark
         _i = _m.detect(text)
         if _i:
             return _i
@@ -1408,6 +1415,9 @@ def dispatch(run, intent):
         elif k in ("routines", "routine_on", "routine_off"):
             from . import routines as rt
             res = rt.listing(run.ws_id) if k == "routines" else rt.turn_on(run.ws_id, intent[1], intent[2]) if k == "routine_on" else rt.turn_off(run.ws_id, intent[1])
+        elif k.startswith("askfirst_"):
+            from . import askfirst
+            res = askfirst.run_cmd(run, intent)
         elif k == "build":
             from . import projects
             res = projects.build(run, intent[1], llm)
