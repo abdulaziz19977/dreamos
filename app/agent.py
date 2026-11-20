@@ -1558,8 +1558,13 @@ def _execute(run, intent):
     except Exception:
         _leaked = _priv
     if not _leaked:
+        try:
+            from . import chips as _chips
+            _tail = _chips.marker(_chips.suggest(intent or (), run.status, run.result)) if getattr(run, "chips", True) else ""
+        except Exception:
+            _tail = ""
         db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
-             (run.ws_id, "assistant", run.result, "agent", "run", time.time()))
+             (run.ws_id, "assistant", run.result + _tail, "agent", "run", time.time()))
     db.x("UPDATE runs SET status=?, result=? WHERE id=?", (run.status, "" if _priv else run.result[:4000], run.id))
     try:                                     # work memory: one ledger line per finished job (skips tiny read-only commands)
         _k = intent[0] if intent else ""

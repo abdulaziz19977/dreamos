@@ -174,6 +174,9 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `skills` — shob skill-er list; `skill replica-recon` — ekta skill-er pura method dekho.
 - Skill-er Python tool (imgdiff, parity, sweep…) DreamOS chalay na (DreamOS kokhono skill code run kore na) — oi gulo chaile nijer PC-te repo theke chalaite paro. Clean-room niyom: feature/flow baniye, onner code/logo/copy na.
 
+## 0L. Quick-reply chips (1.0.91)
+- Kono kaj (backup, client pdf, ads watch, fleet watch, invoices…) shesh hole uttorer niche 2-3 ta **porer step button** ashe — jemon `client pdf` er pore 📊 Dashboard / 🧾 Invoices, `backup now` er pore ✔ Verify / 🔍 Restore preview. Click korle command ta tumi likhle jemon cholto temon-i chole; permission lagle abar-o jiggesh kore. Kaj fail korle 🔁 Abar koro / 📋 Aj-er kaj ashe. Chip shudhu shesh uttor-er niche dekhay, ar kono AI call lage na (khoroch 0).
+
 ## 0K. Wave 3 — Google Ads pull, client dashboard, backup ar update-er safety, voice (1.0.90)
 - **Google Ads pull**: client-er ad account hishebe `gads_1234567890` (ba `123-456-7890`) dao (`client add: Rahim | ad: gads_123-456-7890`). `ads watch` ekhon Meta-r pashapashi Google Ads-o tane (Control center → Connectors → Google Ads lagbe; DreamOS shudhu report PORE, kichu bodlay na). Spend/click/result `ads add gads_1234567890 300 40 3` diyeo dewa jay.
 - **Client dashboard**: `client dashboard Rahim last month` (ba `… 2026-10`) — ekta HTML page: KPI, ad-er din-ba-din chart, kaj, invoice (paid/unpaid/overdue), project. Internet lage na, browser-e khulo/print koro/client-ke pathao. Shob number DreamOS-er record theke; `client pdf` ar eta ek-i tothyo-r duto rup.

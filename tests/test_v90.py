@@ -339,4 +339,5 @@ def test_help_and_version_cover_wave3():
     t = (root / "app" / "data" / "help.md").read_text(encoding="utf-8")
     for k in ("client dashboard", "gads_", "restore preview", "backup dir", "update keygen", "update sign", "update pubkey", "Esc", "incognito"):
         assert k in t, k
-    assert (root / "app" / "VERSION").read_text().strip() == (root / "packaging" / "VERSION").read_text().strip() == "1.0.90"
+    a, b = (root / "app" / "VERSION").read_text().strip(), (root / "packaging" / "VERSION").read_text().strip()
+    assert a == b and tuple(int(x) for x in a.split(".")) >= (1, 0, 90)

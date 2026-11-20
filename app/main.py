@@ -717,7 +717,8 @@ def _prepare(d, user):
              + ("Relevant memory:\n" + "\n".join("- " + mm["text"] for mm in mems[:3]) + "\n" if mems else "") + sumb[:900] + wmb[:700] + webb[:2500] + voice_note)
 
     hist = db.q("SELECT role, content FROM messages WHERE ws_id=? AND COALESCE(thread,0)=? AND role IN ('user','assistant') ORDER BY id DESC LIMIT 11", (ws_id, _th.cur(ws_id)))[::-1]
-    msgs = [{"role": h["role"], "content": h["content"]} for h in hist][-10:]
+    from . import chips as _chips
+    msgs = [{"role": h["role"], "content": _chips.strip(h["content"])} for h in hist][-10:]
     if msgs and msgs[-1]["role"] == "user" and not imgs and not filectx:
         msgs[-1] = {"role": "user", "content": text}          # the resolved request ("web:" prefix / "abar koro" replaced by the real one)
     if imgs:
@@ -1114,6 +1115,7 @@ def get_image(name: str):
 def export_finetune():
     """Prompt/response pairs you rated 👍 -> JSONL. This is the clean dataset for fine-tuning your own local model later."""
     import json as _j
+    from . import chips as _chips
     from fastapi.responses import PlainTextResponse
     rows = db.q("SELECT m.id, m.ws_id, m.content a FROM messages m JOIN feedback f ON f.msg_id=m.id WHERE f.score>0 AND m.role='assistant'")
     out = []
@@ -1122,7 +1124,7 @@ def export_finetune():
         w = db.q("SELECT name, brand_voice FROM workspaces WHERE id=?", (r["ws_id"],), one=True)
         if u:
             out.append(_j.dumps({"messages": [{"role": "system", "content": f"Workspace: {w['name']}. Voice: {w['brand_voice']}"},
-                                              {"role": "user", "content": u["content"]}, {"role": "assistant", "content": r["a"]}]}, ensure_ascii=False))
+                                              {"role": "user", "content": u["content"]}, {"role": "assistant", "content": _chips.strip(r["a"])}]}, ensure_ascii=False))
     return PlainTextResponse("\n".join(out), headers={"Content-Disposition": "attachment; filename=dreamos-finetune.jsonl"})
 
 

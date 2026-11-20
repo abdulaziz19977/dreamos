@@ -275,6 +275,7 @@ dialog input,dialog textarea{width:100%;background:var(--inp);border:1px solid v
   .tabs{display:flex;gap:6px}
 }
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:12px}.seg button{background:transparent;border:0;color:var(--mut);padding:5px 9px;cursor:pointer;font:inherit}.seg button.on{background:var(--c1,#38e8ff);color:#04121a;font-weight:600}
+.chips.next button{color:var(--tx);border-color:var(--brand,#4f46e5)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px 4px}.chips button{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:14px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}.chips button:hover{color:var(--tx);border-color:var(--c1,#38e8ff)}
 pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;padding:10px;overflow:auto;font-size:12px;margin:6px 0}pre.code .cpy{position:absolute;top:4px;right:4px;font-size:11px;background:var(--panel,#222);border:1px solid var(--line);color:var(--mut);border-radius:6px;cursor:pointer}
 .fchip{display:inline-flex;gap:6px;align-items:center;background:var(--inp);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px}.fchip b{cursor:pointer;color:var(--mut)}
@@ -645,7 +646,9 @@ async function hydrateImages(){
     try{const r=await fetch('/api/image/'+m[1],{headers:{'x-token':TOKEN}});const u=URL.createObjectURL(await r.blob());
       el.insertAdjacentHTML('beforeend','<br><img src="'+u+'" style="max-width:100%;border-radius:10px;margin-top:6px">')}catch(e){}}
 }
+function chipsOf(m){const mt=String(m.content||'').match(/\s*\[\[chips:([^\]]*)\]\]/);if(!mt)return[];return mt[1].split(';;').map(p=>{const i=p.indexOf('|');return i>0?[p.slice(0,i).trim(),p.slice(i+1).trim()]:null}).filter(Boolean)}
 function bubble(m){
+  const CH=chipsOf(m);if(CH.length)m={...m,content:String(m.content).replace(/\s*\[\[chips:[^\]]*\]\]/,''),_chips:CH};
   const fb=m.role=='assistant'&&m.id?`<button onclick="fb(${m.id},1)" title="Bhalo"><svg class="ic sm"><use href="#i-up"/></svg></button><button onclick="fb(${m.id},-1)" title="Bhul — shekhao"><svg class="ic sm"><use href="#i-down"/></svg></button>`:'';
   const meta=m.role=='assistant'?`<div class="meta">${esc(m.model||'')} · ${esc(m.task_type||'')} ${m.cost?'· $'+(+m.cost).toFixed(4):''} ${fb}${m.id?`<button onclick="copyMsg(${m.id})" title="Copy">⧉</button>`:''}${m.id&&m.id==LASTA()?`<button onclick="regen()" title="Notun kore abar likho">↻</button>`:''}${m.id&&m.content.length>120?` <button onclick="exportMsg(${m.id},'pdf')" title="PDF download"><svg class="ic sm"><use href="#i-pdf"/></svg><small>PDF</small></button><button onclick="exportMsg(${m.id},'docx')" title="Word download"><svg class="ic sm"><use href="#i-pdf"/></svg><small>Word</small></button>`:''}</div>`:'';
   const parts=String(m.content||'').split('[[details]]');
@@ -658,6 +661,7 @@ function bubble(m){
 const CHIP_TASKS=['simple','strategy','write','report','research','code','ads','vision','chat'];
 function LASTA(){try{const h=S.history.filter(x=>x.role=='assistant');return h.length?h[h.length-1].id:0}catch(e){return 0}}
 function chipsFor(m){
+  if(m._chips&&m._chips.length)return m.id&&m.id==LASTA()?'<div class="chips next">'+m._chips.map(c=>`<button data-c="${esc(c[1])}" onclick="send(this.dataset.c)">${esc(c[0])}</button>`).join('')+'</div>':'';
   if(m.role!='assistant'||!m.id||m.id!=LASTA()||!CHIP_TASKS.includes(m.task_type)||String(m.content||'').length<60)return '';
   const C=[['✂ Choto koro','eta aro choto kore bolo'],['📖 Aro details','eta aro bistarito bujhiye bolo'],['✅ Checklist','eta theke step-by-step checklist banao'],['🌐 English-e','eta English-e likho'],['🇧🇩 Bangla-e','eta Bangla (বাংলা) script-e likho']];
   return '<div class="chips">'+C.map(c=>`<button onclick="send('${c[1]}')">${c[0]}</button>`).join('')+'</div>'}
@@ -785,7 +789,7 @@ $('inp').addEventListener('keydown',e=>{if(e.key=='Enter')send($('inp').value)})
 async function fb(id,s){let note='';if(s<0)note=await uiPrompt('Ki bhul chilo? (eta rule hishebe mone thakbe, khali rakhte paro)')||'';await api('/api/feedback',{msg_id:id,score:s,note});refresh()}
 async function dlFile(n){const f=await fetch('/api/export/file/'+n,{headers:{'x-token':TOKEN}});if(!f.ok){uiAlert('File pawa jayni');return}const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=n;a.click()}
 async function exportMsg(id,fmt){const m=S.history.find(x=>x.id==id);if(!m)return;$('caption').textContent='Export hocche…';
-  const r=await api('/api/export',{ws:WS,title:m.content.split('\n')[0].replace(/[#*]/g,'').slice(0,60)||'Report',text:m.content,format:fmt});
+  const r=await api('/api/export',{ws:WS,title:m.content.replace(/\s*\[\[chips:[^\]]*\]\]/,'').split('\n')[0].replace(/[#*]/g,'').slice(0,60)||'Report',text:m.content.replace(/\s*\[\[chips:[^\]]*\]\]/,''),format:fmt});
   if(!r.file){uiAlert(r.detail||'Export fail');return}
   const f=await fetch('/api/export/file/'+r.file,{headers:{'x-token':TOKEN}});const a=document.createElement('a');a.href=URL.createObjectURL(await f.blob());a.download=r.file;a.click();$('caption').textContent='✅ '+r.file}
 async function decide(id,a){await api('/api/approval/'+id,{approve:!!a});refresh()}

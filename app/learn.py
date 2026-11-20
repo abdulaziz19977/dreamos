@@ -132,7 +132,7 @@ def pairs(ws_id=None, limit=None):
     for r in db.q(sql, (ws_id,) if ws_id else ()):
         u = db.q("SELECT content FROM messages WHERE ws_id=? AND role='user' AND id<? ORDER BY id DESC LIMIT 1", (r["ws_id"], r["id"]), one=True)
         if u:
-            out.append({"ws_id": r["ws_id"], "task": r["task_type"], "q": u["content"], "a": r["a"]})
+            out.append({"ws_id": r["ws_id"], "task": r["task_type"], "q": u["content"], "a": __import__("app.chips", fromlist=["strip"]).strip(r["a"])})
     return out
 
 
