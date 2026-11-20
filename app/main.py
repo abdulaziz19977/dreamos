@@ -719,13 +719,16 @@ def _prepare(d, user):
     mems = [] if temp else relevant_memories(ws_id, text)
     from . import profile
     from . import projects
-    from . import style as _style
+    from . import style as _style, mistakes as _mst, atlas as _atlas
+    corr = None if temp else _mst.correction(ws_id, text)          # "eta bhul" -> say what went wrong first, then fix (and remember it)
     system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}.\n" + persona.prompt_block() + projects.prompt_block(ws) + profile.prompt_block(2500) +
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
               "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use. "
               "Short question -> short direct answer.\n"
               + smartchat.system_block(text, ws_id, voice=bool(d.get("voice")))
               + _style.prompt_block(ws_id)
+              + ("" if temp else _atlas.prompt_block(ws_id, text))
+              + ("" if temp else _mst.prompt_block(ws_id, text)) + (_mst.correction_block(corr) if corr else "")
               + followup.chat_rule(ws_id))
     if mems:
         system += "Relevant memory:\n" + "\n".join("- " + r["text"] for r in mems)
@@ -1102,6 +1105,13 @@ async def feedback(req: Request):
         pass
     if score < 0 and d.get("note"):
         db.x("INSERT INTO memories(ws_id,kind,text,ts) VALUES(?,?,?,?)", (msg["ws_id"], "rule", "Correction: " + d["note"], time.time()))
+    if score < 0:
+        try:
+            from . import mistakes, threads
+            if not threads.is_temp(msg["ws_id"]):
+                mistakes.from_thumbs(msg, str(d.get("note") or ""))
+        except Exception:
+            pass
     return {"ok": True}
 
 

@@ -14,6 +14,7 @@ def _clean_keys():
     db.set_setting("verify_websites", "0")
     db.set_setting("llm_cache", "off")            # tests that need the cache turn it on themselves
     db.set_setting("auto_learn", "0")             # auto-memory is on by default in the app; tests that exercise it turn it on
+    db.set_setting("mistake_ai", "0")             # no background AI post-mortems from tests
     db.set_setting("chat_web", "off")             # no live web lookups from tests (they would hit the network)
     db.set_setting("bandit_routing", "off")       # Thompson sampling is random; tests that exercise it turn it on themselves
     yield

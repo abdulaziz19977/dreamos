@@ -29,6 +29,7 @@ SCOPES = {
     "wp.publish":       {"label": "Tomar WordPress site-e post LIVE PUBLISH kora", "risk": "high", "once_only": True},
     "site.scan":        {"label": "Website-er server-e SSH diye malware SCAN (shudhu pore, kichu bodlay na)", "risk": "low"},
     "site.clean":       {"label": "Website-er server-e malware THIK kora (backup + quarantine, restore kora jay)", "risk": "high", "once_only": True},
+    "system.import":   {"label": "Onno jayga theke (git URL / zip / folder) ekta SYSTEM DreamOS-er systems folder-e ana (clone/unzip — chalay na, hook/script run kore na)", "risk": "high", "per_target": False},
     "ads.draft":        {"label": "Meta e DRAFT/PAUSED ad banano (publish na)", "risk": "high"},
 }
 SESSION_SECS = 12 * 3600

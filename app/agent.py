@@ -317,8 +317,8 @@ def detect(text):
     from . import baseline as _bl, plugintest as _pt, wpbulk as _wb
     from . import arabic as _ar, changelog as _cl, invoicepdf as _ip, reconcile as _rc
     from . import exporter as _ex, replydraft as _rd, benchmark as _bm, smartchat as _sc, domains as _dm
-    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an, clientdash as _cd, research as _mr, whatsapp as _wa, wakeword as _ww, askfirst as _af, readconn as _rcn, artifacts as _art, ghwrite as _ghw
-    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an, _cd, _mr, _wa, _ww, _af, _ghw, _rcn, _art):         # think: <q> / export <what> / draft reply: <msg> / benchmark
+    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an, clientdash as _cd, research as _mr, whatsapp as _wa, wakeword as _ww, askfirst as _af, readconn as _rcn, artifacts as _art, ghwrite as _ghw, mistakes as _mst, bughunt as _bh, sysimport as _si, atlas as _atl
+    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an, _cd, _mr, _wa, _ww, _af, _ghw, _rcn, _art, _mst, _si, _bh, _atl):         # think: <q> / export <what> / draft reply: <msg> / benchmark
         _i = _m.detect(text)
         if _i:
             return _i
@@ -1200,6 +1200,18 @@ def dispatch(run, intent):
         elif k.startswith("artifact_"):
             from . import artifacts
             res = artifacts.run(run, intent)
+        elif k == "mistake_cmd":
+            from . import mistakes
+            res = mistakes.run(run.ws_id, intent[1], intent[2], lambda s, u: llm(run.ws_id, s, u, "simple"))
+        elif k == "bughunt":
+            from . import bughunt
+            res = bughunt.run_cmd(run, intent[1], intent[2], intent[3], lambda s, u: llm(run.ws_id, s, u, "simple"))
+        elif k == "sysimport":
+            from . import sysimport
+            res = sysimport.run(run, intent[1], intent[2], lambda s, u: llm(run.ws_id, s, u, "simple"))
+        elif k == "atlas":
+            from . import atlas
+            res = atlas.run(run, intent[1], intent[2], lambda s, u: llm(run.ws_id, s, u, "simple"))
         elif k == "ghwrite":
             from . import ghwrite
             res = ghwrite.run(run, intent[1], intent[2])
@@ -1597,6 +1609,12 @@ def _execute(run, intent):
         db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
              (run.ws_id, "assistant", run.result + _tail, "agent", "run", time.time()))
     db.x("UPDATE runs SET status=?, result=? WHERE id=?", (run.status, "" if _priv else run.result[:4000], run.id))
+    if run.status == "error" and not _priv:
+        try:
+            from . import mistakes
+            mistakes.from_run_error(run.ws_id, run.text, run.result)
+        except Exception:
+            pass
     try:                                     # work memory: one ledger line per finished job (skips tiny read-only commands)
         _k = intent[0] if intent else ""
         from . import threads as _thr
