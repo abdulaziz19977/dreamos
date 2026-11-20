@@ -82,9 +82,15 @@ class Run:
         self.ev, self.decision = threading.Event(), None
         self.needs_login_msg, self.btn_label = "", "Login hoye gese"
         self.pending_input, self.answer = None, ""
+        try:                                   # a run started from an INCOGNITO chat leaves no record: no run text/result, no work-log, no chat message after you leave
+            from . import threads as _t
+            self.private = (not unattended) and _t.is_temp(ws_id)
+        except Exception:
+            self.private = False
         RUNS[self.id] = self
         try:
-            db.x("INSERT INTO runs(id,ts,ws_id,user,text,status,result) VALUES(?,?,?,?,?,?,?)", (self.id, time.time(), ws_id, user, text[:300], 'running', ''))
+            db.x("INSERT INTO runs(id,ts,ws_id,user,text,status,result) VALUES(?,?,?,?,?,?,?)",
+                 (self.id, time.time(), ws_id, user, "🕶️ incognito run" if self.private else text[:300], 'running', ''))
         except Exception:
             pass
 
@@ -304,8 +310,8 @@ def detect(text):
     from . import baseline as _bl, plugintest as _pt, wpbulk as _wb
     from . import arabic as _ar, changelog as _cl, invoicepdf as _ip, reconcile as _rc
     from . import exporter as _ex, replydraft as _rd, benchmark as _bm, smartchat as _sc, domains as _dm
-    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an
-    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an):         # think: <q> / export <what> / draft reply: <msg> / benchmark
+    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an, clientdash as _cd
+    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an, _cd):         # think: <q> / export <what> / draft reply: <msg> / benchmark
         _i = _m.detect(text)
         if _i:
             return _i
@@ -1156,6 +1162,9 @@ def dispatch(run, intent):
         elif k == "clientpdf":
             from . import clientreport
             res = clientreport.run(run, intent[1])
+        elif k == "clientdash":
+            from . import clientdash
+            res = clientdash.run(run, intent[1])
         elif k.startswith("adwatch_"):
             from . import adwatch
             res = adwatch.run(run, intent)
@@ -1542,13 +1551,20 @@ def _execute(run, intent):
         run.result = replies.shape(run.result, intent[0] if intent else "")
     except Exception:
         pass
-    db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
-         (run.ws_id, "assistant", run.result, "agent", "run", time.time()))
-    db.x("UPDATE runs SET status=?, result=? WHERE id=?", (run.status, run.result[:4000], run.id))
+    _priv = getattr(run, "private", False)
+    try:
+        from . import threads as _t0
+        _leaked = _priv and not _t0.is_temp(run.ws_id)         # you left the incognito chat while it ran: the answer must not land in another chat
+    except Exception:
+        _leaked = _priv
+    if not _leaked:
+        db.x("INSERT INTO messages(ws_id,role,content,model,task_type,ts) VALUES(?,?,?,?,?,?)",
+             (run.ws_id, "assistant", run.result, "agent", "run", time.time()))
+    db.x("UPDATE runs SET status=?, result=? WHERE id=?", (run.status, "" if _priv else run.result[:4000], run.id))
     try:                                     # work memory: one ledger line per finished job (skips tiny read-only commands)
         _k = intent[0] if intent else ""
         from . import threads as _thr
-        if not _thr.is_temp(run.ws_id) and not (_k.startswith(("task_", "routine", "recall", "skills", "benchmark_history", "arabic_seen")) or _k.endswith("_list")):
+        if not _priv and not _thr.is_temp(run.ws_id) and not (_k.startswith(("task_", "routine", "recall", "skills", "benchmark_history", "arabic_seen")) or _k.endswith("_list")):
             from . import workmemory
             workmemory.record(run.ws_id, run.id, run.text, run.status, run.result, _k)
     except Exception:
@@ -1595,11 +1611,12 @@ def _queued(run, intent):
     finally:
         with _qcv:
             _qcv.notify_all()
-        try:                                       # keep the run's timeline for the workspace view after DreamOS restarts
-            d = db.DATA / "runs"
-            d.mkdir(exist_ok=True)
-            (d / f"{run.id}.json").write_text(json.dumps({**run.public(), "ws_id": run.ws_id, "user": run.user}, ensure_ascii=False, default=str),
-                                              encoding="utf-8")
+        try:                                       # keep the run's timeline for the workspace view after DreamOS restarts (never for an incognito run)
+            if not getattr(run, "private", False):
+                d = db.DATA / "runs"
+                d.mkdir(exist_ok=True)
+                (d / f"{run.id}.json").write_text(json.dumps({**run.public(), "ws_id": run.ws_id, "user": run.user}, ensure_ascii=False, default=str),
+                                                  encoding="utf-8")
         except Exception:
             pass
 
@@ -1679,6 +1696,11 @@ def scheduler_loop():
                 if phase and db.get_setting(f"recall_{phase}") != day and router.choose("simple", 0)[0]:
                     db.set_setting(f"recall_{phase}", day)
                     threading.Thread(target=recall.nightly, args=(llm,), daemon=True).start()
+            except Exception:
+                pass
+            try:
+                from . import backup as _bkp
+                _bkp.tick(notify)                           # one full zip per night ~03:30 (+ second folder)
             except Exception:
                 pass
             try:

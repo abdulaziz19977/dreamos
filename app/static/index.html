@@ -283,6 +283,7 @@ pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;pa
 .bq{display:block;border-left:3px solid var(--c1);padding-left:9px;color:var(--mut);margin:2px 0}.mdh{font-size:1.06em}hr.mdhr{border:0;border-top:1px solid var(--line);margin:8px 0}.b a{color:var(--c1)}
 .thr{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:12.5px;border:1px solid transparent}.thr span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thr small{color:var(--mut)}
 .thr:hover{background:rgba(127,127,127,.12)}.thr.on{border-color:var(--c1);background:rgba(56,232,255,.08)}.thr button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:11px;padding:0 2px;opacity:0}.thr:hover button{opacity:1}
+#spkStop{display:none;margin:0 auto 6px;background:none;border:1px solid var(--line);color:var(--tx);border-radius:12px;padding:2px 12px;font:inherit;font-size:12px;cursor:pointer}#spkStop.on{display:block}
 #incoBar{display:none;text-align:center;font-size:12px;color:var(--warn);margin:0 0 6px}#incoBar button,#editBar button{background:none;border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:1px 9px;font:inherit;font-size:11px;cursor:pointer;margin-left:6px}
 #editBar{text-align:center;font-size:12px;color:var(--c1);margin-top:4px}.msg.user .meta button{opacity:0}.msg.user:hover .meta button{opacity:1}
 #pal{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding-top:14vh}#pal[hidden]{display:none}
@@ -331,6 +332,7 @@ pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;pa
 
 <div id="stage">
   <div id="status">STANDBY</div>
+  <button id="spkStop" type="button" onclick="spkHalt()" title="Don-er kotha thamao (Esc) — tumi bolte shuru korleo thame jay">⏹ Thamao <small>(Esc)</small></button>
   <div id="caption">Ami ready. Mic chepe bolo, ba likho.</div>
   <div id="incoBar">🕶️ Incognito chat — memory, work-log, summary, cache — kichui save hobe na. Chhere gele sob muche jabe. <button onclick="thrAct('switch',0)">Main chat-e ferot</button></div>
   <div class="bar">
@@ -860,7 +862,18 @@ function browserSpeak(t,done){
 // Natural voice from the server (edge neural voices), sentence by sentence: the first sentence plays while the next ones are made.
 const VQ={gen:0,q:[],busy:0,open:false,done:null};
 const vsleep=ms=>new Promise(r=>setTimeout(r,ms));
-function vclean(t){return String(t||'').replace(/```[\s\S]*?```/g,' ').replace(/\[\[[^\]]*\]\]/g,' ').replace(/https?:\/\/\S+/g,'').replace(/[*#`_>|~]/g,'')
+const BN_D='০১২৩৪৫৬৭৮৯';
+function vpron(t){   // make text sound right to the voice: money, %, domains, dashes, thousands commas, Bangla digits
+  const bn=/[\u0980-\u09FF]/.test(t),TLD={com:'কম',net:'নেট',org:'অর্গ',xyz:'এক্সওয়াইজেড',info:'ইনফো'};
+  t=t.replace(/(\d),(?=\d{3}\b)/g,'$1')
+   .replace(/(?:৳|BDT|Tk\.?)\s*(\d[\d.]*)/gi,(m,n)=>n+(bn?' টাকা':' taka')).replace(/(\d[\d.]*)\s*(?:৳|BDT\b|Tk\b\.?)/gi,(m,n)=>n+(bn?' টাকা':' taka'))
+   .replace(/\.(com|net|org|xyz|info)\b/gi,(m,x)=>bn?' ডট '+TLD[x.toLowerCase()]:' dot '+x)
+   .replace(/\s*%/g,bn?' শতাংশ':' percent').replace(/\s*&\s*/g,bn?' এবং ':' and ').replace(/\s*@\s*/g,bn?' এট ':' at ')
+   .replace(/\s[—–-]\s/g,', ').replace(/…|\.{3}/g,bn?'।':'.').replace(/\s*\/\s*/g,' ');
+  if(bn)t=t.replace(/\d/g,d=>BN_D[d]);
+  return t.replace(/\s+/g,' ').trim()}
+function vclean(t){return vpron(vclean0(t))}
+function vclean0(t){return String(t||'').replace(/```[\s\S]*?```/g,' ').replace(/\[\[[^\]]*\]\]/g,' ').replace(/https?:\/\/\S+/g,'').replace(/[*#`_>|~]/g,'')
   .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{25A0}-\u{25FF}\u{FE0F}\u{200D}]/gu,' ').replace(/\s+/g,' ').trim()}
 function vsplit(t){const parts=t.split(/(?<=[।!?\n])\s*|(?<=\.)\s+/).map(x=>x.trim()).filter(Boolean),out=[];let cur='';
   for(const p of parts){const lim=out.length?170:60;if(cur&&(cur+' '+p).length>lim){out.push(cur);cur=p}else cur=cur?cur+' '+p:p}
@@ -883,7 +896,10 @@ function voiceBusy(){return !!(curAudio||VQ.busy||safe(()=>speechSynthesis.speak
 async function speak(t,done){
   vqStop();if(!$('tts').checked||!vclean(t)){setMode('idle');done&&done();return}
   VQ.done=done||null;vqAdd(t)}
-function setMode(m){mode=m;if(m=='idle')$('status').textContent='STANDBY';if(m=='listening')$('status').textContent='LISTENING';if(m=='thinking')$('status').textContent='THINKING';if(m=='speaking')$('status').textContent='SPEAKING'}
+function spkHalt(){vqStop();setMode('idle')}
+addEventListener('keydown',e=>{if(e.key!='Escape'||!voiceBusy())return;const open=!$('pal').hidden||document.querySelector('dialog[open]');if(open)return;e.preventDefault();spkHalt()});
+$('inp').addEventListener('input',()=>{if(voiceBusy())spkHalt()});          // start typing = stop talking
+function setMode(m){mode=m;safe(()=>$('spkStop').classList.toggle('on',m=='speaking'));if(m=='idle')$('status').textContent='STANDBY';if(m=='listening')$('status').textContent='LISTENING';if(m=='thinking')$('status').textContent='THINKING';if(m=='speaking')$('status').textContent='SPEAKING'}
 
 // ---------- orb ----------
 const cv=$('fx'),g=cv.getContext('2d');let W,H,DPR=Math.min(devicePixelRatio||1,2);

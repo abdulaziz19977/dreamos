@@ -1,6 +1,8 @@
 """Ads anomaly alert — watches the daily numbers of your Meta (and manually entered Google) ad accounts and warns when something looks wrong.
 
-  ads watch [act_123]    pull the last 7 days from Meta (needs the Meta token) -> save daily numbers -> check -> alert   (routine `adswatch`, daily 10:00)
+  ads watch [act_123]    pull the last 7 days from Meta (needs the Meta token) and from Google Ads accounts (gads_1234567890, via the google_ads
+                         connector) -> save daily numbers -> check -> alert   (routine `adswatch`, daily 10:00)
+                         give a Google account to a client with `ad: gads_123-456-7890`, or `ads add gads_1234567890 <spend> <click> <result>`
   ads add <account> <spend> <clicks> <results> [YYYY-MM-DD]     type one day yourself (Google Ads, or when no token) — also: ads add <client> …
   ads check [account]    check the saved numbers now (no network)
   ads history [account]  last 10 days
@@ -26,8 +28,16 @@ def ensure():
 
 
 def _acct(a):
+    """Meta: act_123… · Google Ads: gads_1234567890 (customer id, dashes allowed: 123-456-7890)."""
     a = (a or "").strip()
+    g = re.fullmatch(r"(?:gads[_:\s-]*)?(\d{3}-\d{3}-\d{4})", a, re.I) or re.fullmatch(r"gads[_:\s-]*(\d{10})", a, re.I)
+    if g:
+        return "gads_" + g.group(1).replace("-", "")
     return "act_" + a.replace("act_", "") if re.fullmatch(r"(?:act_)?\d{5,}", a) else a
+
+
+def is_google(account):
+    return str(account).startswith("gads_")
 
 
 def save(ws_id, account, day, spend, clicks=0, conversions=0, impressions=0, src="manual"):
@@ -111,7 +121,7 @@ def accounts(ws_id, only=""):
     if only:
         o = only.lower()
         hit = {a: n for a, n in names.items() if o in a.lower() or (n and o in n.lower())}
-        return hit or ({_acct(only): ""} if re.fullmatch(r"(?:act_)?\d{5,}", only.strip()) else {})
+        return hit or ({_acct(only): ""} if (re.fullmatch(r"(?:act_)?\d{5,}", only.strip()) or is_google(_acct(only))) else {})
     return names
 
 
@@ -134,6 +144,36 @@ def pull_meta(ws_id, account, days=7):
                 or acts.get("onsite_conversion.messaging_conversation_started_7d") or 0)
         save(ws_id, account, d["date_start"], d.get("spend", 0) or 0, d.get("clicks", 0) or 0, conv, d.get("impressions", 0) or 0, src="meta")
         n += 1
+    return n, ""
+
+
+def pull_google(ctx, account, days=7):
+    """Daily rows from the Google Ads API (searchStream, GAQL) through the 'google_ads' connector (OAuth + developer token). -> (n_days, error).
+    Written against the public Google Ads REST docs (needs your connector to verify live)."""
+    from .tools import connect, gads
+    row = gads.find_preset(ctx.ws_id, "google_ads")
+    if not row:
+        return 0, "Google Ads connector nai (Control center > Connectors > Google Ads)."
+    cid = account.replace("gads_", "")
+    q = ("SELECT segments.date, metrics.cost_micros, metrics.clicks, metrics.impressions, metrics.conversions FROM customer "
+         f"WHERE segments.date DURING {'LAST_7_DAYS' if days <= 7 else 'LAST_30_DAYS'}")
+    r = str(connect.call(ctx, row["name"], "POST", f"/customers/{cid}/googleAds:searchStream", None, {"query": q}))
+    if not r.startswith("HTTP 200"):
+        return 0, f"Google Ads error: {r[:200]}"
+    try:
+        import json
+        chunks = json.loads(r.split("\n", 1)[1])
+    except Exception:
+        return 0, "Google Ads response bujhini."
+    n = 0
+    for ch in chunks if isinstance(chunks, list) else [chunks]:
+        for x in ch.get("results", []):
+            m, d = x.get("metrics", {}), x.get("segments", {}).get("date")
+            if not d:
+                continue
+            save(ctx.ws_id, account, d, float(m.get("costMicros", 0) or 0) / 1e6, float(m.get("clicks", 0) or 0),
+                 float(m.get("conversions", 0) or 0), float(m.get("impressions", 0) or 0), src="google")
+            n += 1
     return n, ""
 
 
@@ -184,10 +224,16 @@ def run(ctx, it):
             if not ctx.need("api.call", "meta-insights", "Meta ads-er daily number porte (shudhu pora, kichu bodlay na)"):
                 return "⛔ Meta theke poRar permission pai nai."
             for a in accs:
+                if is_google(a):
+                    continue
                 n, err = pull_meta(ws, a)
                 pulled.append(f"{a}: {n} din" if not err else f"{a}: {err}")
         else:
-            pulled.append("Meta token nai — shudhu manual (`ads add`) number-er upor check korlam.")
+            pulled.append("Meta token nai — Meta account-er jonno shudhu manual (`ads add`) number-er upor check korlam.")
+        for a in accs:                                  # Google Ads accounts (gads_…) come through the connector
+            if is_google(a):
+                n, err = pull_google(ctx, a)
+                pulled.append(f"{a}: {n} din (Google)" if not err else f"{a}: {err}")
     alerts, lines = [], []
     for a, n in accs.items():
         al, head = check(ws, a)
