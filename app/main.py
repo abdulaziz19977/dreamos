@@ -570,9 +570,11 @@ def _prepare(d, user):
     from . import threads as _th
     temp = _th.is_temp(ws_id)                          # incognito chat: nothing is remembered
     _th.touch(ws_id, text)
-    thi = _th.detect(text) if not (imgs or filectx) else None          # "new chat" / "incognito" / "threads" — instant
+    from . import style as _sty, chatshare as _csh
+    thi = (_th.detect(text) or _sty.detect(text) or _csh.detect(text)) if not (imgs or filectx) else None   # "new chat" / "pin chat" / "search chats: x" / "style short" / "share chat" — instant
     if thi:
-        return {"done": _say(ws_id, _th.handle(ws_id, thi), "system", "thread", "chat thread — AI call lage nai")}
+        mod = _sty if thi[0].startswith("style_") else _csh if thi[0].startswith("share_") else _th
+        return {"done": _say(ws_id, mod.handle(ws_id, thi, user), "system", "thread", "chat command — AI call lage nai")}
 
     if files and not imgs:                                  # an attached CSV/Excel/JSON + a question about numbers -> real analysis (code you approve)
         from . import analyst as _an
@@ -717,11 +719,13 @@ def _prepare(d, user):
     mems = [] if temp else relevant_memories(ws_id, text)
     from . import profile
     from . import projects
+    from . import style as _style
     system = (f"You are DreamOS, the personal AI operations agent of {profile.owner()}.\n" + persona.prompt_block() + projects.prompt_block(ws) + profile.prompt_block(2500) +
               f"Brand voice: {ws['brand_voice']}\nRules: {ws['rules']}\n"
               "Reply in the same language/style the user writes (Bangla/Banglish/English). Be practical and ready-to-use. "
               "Short question -> short direct answer.\n"
               + smartchat.system_block(text, ws_id, voice=bool(d.get("voice")))
+              + _style.prompt_block(ws_id)
               + followup.chat_rule(ws_id))
     if mems:
         system += "Relevant memory:\n" + "\n".join("- " + r["text"] for r in mems)
@@ -886,6 +890,8 @@ async def threads_act(req: Request):
         threads.rename(d["id"], d.get("title", ""))
     elif a == "delete":
         threads.delete(ws, d["id"])
+    elif a in ("pin", "unpin"):
+        threads.pin(ws, d["id"], a == "pin")
     else:
         raise HTTPException(400, "action")
     return {"ok": True, **threads.state(ws), "history": threads.history(ws, 40)}
@@ -902,6 +908,107 @@ async def chat_rewind(req: Request):
     if r is None:
         raise HTTPException(404, "user message nai")
     return r
+
+
+@app.get("/api/chat/branches")
+async def chat_branches(req: Request, ws: int):
+    from . import threads
+    need_ws(req, ws)
+    return {"branches": threads.branches(ws)}
+
+
+@app.post("/api/chat/branch")
+async def chat_branch(req: Request):
+    """Swap the live version of the conversation from a user message with its previous (-1) / next (+1) version."""
+    from . import threads
+    d = await req.json()
+    ws = int(d["ws"])
+    need_ws(req, ws)
+    ok = threads.switch_branch(ws, int(d["msg_id"]), 1 if int(d.get("step", 1)) > 0 else -1)
+    return {"ok": ok, "history": threads.history(ws, 40), "branches": threads.branches(ws)}
+
+
+@app.get("/api/chat/search")
+async def chat_search(req: Request, ws: int, q: str = ""):
+    from . import threads
+    need_ws(req, ws)
+    return {"results": threads.search(ws, q, 30)}
+
+
+@app.post("/api/chat/jump")
+async def chat_jump(req: Request):
+    """Open the chat that holds a search hit and return the messages around it."""
+    from . import threads
+    d = await req.json()
+    ws = int(d["ws"])
+    need_ws(req, ws)
+    w = threads.window(ws, int(d["msg_id"]))
+    if w is None:
+        raise HTTPException(404, "message pai ni")
+    return {"history": w, "focus": int(d["msg_id"]), **threads.state(ws), "branches": threads.branches(ws)}
+
+
+@app.get("/api/style")
+async def style_get(req: Request, ws: int):
+    from . import style
+    need_ws(req, ws)
+    return style.state(ws)
+
+
+@app.post("/api/style")
+async def style_set(req: Request):
+    """{ws, style: <id>|''}  — sets the style of THIS chat ('' = back to the all-chats style)."""
+    from . import style
+    d = await req.json()
+    ws = int(d["ws"])
+    need_ws(req, ws)
+    v = str(d.get("style", ""))
+    if v and v not in style.STYLES:
+        raise HTTPException(400, "style")
+    style.set_style(ws, v, here=True)
+    return style.state(ws)
+
+
+@app.post("/api/share")
+async def share_make(req: Request):
+    from . import chatshare
+    d = await req.json()
+    ws = int(d["ws"])
+    need_ws(req, ws)
+    tok, info = chatshare.create(ws, int(d.get("days") or chatshare.DEFAULT_DAYS), req.state.user["name"] if req.state.user["role"] != "admin" else None)
+    if not tok:
+        raise HTTPException(400, info)
+    base = (db.get_setting("public_url", "") or str(req.base_url)).rstrip("/")
+    return {"url": chatshare.link(tok, base), "public": bool(db.get_setting("public_url", "")), **info}
+
+
+@app.get("/api/shares")
+async def shares_list(req: Request, ws: int):
+    from . import chatshare
+    need_ws(req, ws)
+    return {"shares": chatshare.listing(ws)}
+
+
+@app.post("/api/share/revoke")
+async def share_revoke(req: Request):
+    from . import chatshare
+    d = await req.json()
+    ws = int(d["ws"])
+    need_ws(req, ws)
+    if req.state.user["role"] != "admin":
+        raise HTTPException(403, "eta shudhu admin korte pare")
+    return {"revoked": chatshare.revoke(ws, str(d.get("id", "")))}
+
+
+@app.get("/s/{token}")
+def shared_chat(token: str):
+    """Public read-only copy of a chat (no login: the address itself is the secret). Switched off with `unshare`."""
+    from fastapi.responses import HTMLResponse
+    from . import chatshare
+    page = chatshare.render(token)
+    if page is None:
+        return HTMLResponse("<!doctype html><title>Not found</title><p>Not found.</p>", status_code=404, headers=chatshare.HEADERS)
+    return HTMLResponse(page, headers=chatshare.HEADERS)
 
 
 @app.post("/api/feedback")

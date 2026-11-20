@@ -179,6 +179,10 @@ dialog.ctlbig{width:min(1040px,96vw);height:min(780px,92vh)}
 .wsl{border-right:1px solid var(--line);overflow:auto;padding:10px}.wslh{font-size:11px;letter-spacing:.12em;color:var(--mut);text-transform:uppercase;margin:4px 6px 8px}
 .wsr{padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:flex-start}.wsr:hover{background:var(--inp)}.wsr.on{background:var(--inp);outline:1px solid var(--line)}
 .wsr small{display:block;color:var(--mut);font-size:11px;margin-top:2px}.wsr .d{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none;background:var(--mut)}
+.thrtools{display:flex;gap:4px;margin:4px 0}.thrtools input{flex:1;min-width:0;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:4px 6px;font:inherit;font-size:12px}
+.thrtools select{max-width:92px;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;font-size:12px}
+.sr{padding:5px 6px;border-bottom:1px solid var(--line);cursor:pointer;font-size:12px}.sr:hover{background:rgba(56,232,255,.08)}.sr div{color:var(--mut)}
+.msg.hit .b{outline:2px solid var(--c1);transition:outline .3s}.br{margin-left:8px;display:inline-flex;align-items:center;gap:2px}.brb{padding:0 6px}.brb:disabled{opacity:.3}
 .qc .qq{margin-top:10px}.qc .qt{font-weight:600;margin-bottom:5px}.qc .qo{display:flex;flex-wrap:wrap;gap:6px}
 .qc .qopt{background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:7px 10px;font:inherit;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}
 .qc .qopt small{color:var(--mut);font-size:11px;font-weight:400}.qc .qopt.on{border-color:var(--c1);background:rgba(56,232,255,.16)}
@@ -324,7 +328,7 @@ pre.code{position:relative;background:rgba(127,127,127,.16);border-radius:8px;pa
   <div class="panel" id="taskBox"><h3><span class="ht"><svg class="ic "><use href="#i-cal"/></svg><span id="taskDay">Ajker kaj</span></span> <button class="btn ghost" onclick="taskWeek()" title="Samner 7 din">7 din</button></h3>
     <div class="scroll" id="taskList" style="max-height:24vh"></div>
     <div style="display:flex;gap:4px;margin-top:6px"><input id="taskIn" placeholder="kal 4tay client meeting…" style="flex:1;min-width:0;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:6px;font:inherit;font-size:12px" onkeydown="if(event.key=='Enter')taskAdd()"><button class="btn go" onclick="taskAdd()"><svg class="ic sm"><use href="#i-plus"/></svg></button></div></div>
-  <div class="panel" id="thrBox"><h3><span class="ht"><svg class="ic "><use href="#i-log"/></svg>Chat</span><span><button class="btn ghost" onclick="thrAct('new')" title="Notun chat (ei project-er, alada history)">＋ Notun</button> <button class="btn ghost" onclick="thrAct('incognito')" title="Incognito: kichu mone rakhbe na, shesh hole muche jabe">🕶️</button></span></h3><div class="scroll" id="thrList" style="max-height:18vh"></div></div>
+  <div class="panel" id="thrBox"><h3><span class="ht"><svg class="ic "><use href="#i-log"/></svg>Chat</span><span><button class="btn ghost" onclick="thrAct('new')" title="Notun chat (ei project-er, alada history)">＋ Notun</button> <button class="btn ghost" onclick="thrAct('incognito')" title="Incognito: kichu mone rakhbe na, shesh hole muche jabe">🕶️</button></span></h3><div class="thrtools"><input id="thrQ" placeholder="🔎 Chat-e khujo…" oninput="thrSearch()" onkeydown="if(event.key=='Escape'){this.value='';thrSearch()}"><select id="styleSel" onchange="styleSet(this.value)" title="Ei chat-e uttor-er style"></select><button class="btn ghost" onclick="thrShare()" title="Ei chat-er read-only link">🔗</button></div><div class="scroll" id="thrRes" style="max-height:22vh;display:none"></div><div class="scroll" id="thrList" style="max-height:18vh"></div></div>
   <div class="panel grow"><h3><span class="ht"><svg class="ic "><use href="#i-brain"/></svg>Memory</span> <button class="btn ghost" onclick="addMem()"><svg class="ic sm"><use href="#i-plus"/></svg> add</button></h3><div class="scroll" id="mem"></div></div>
   <div class="panel"><h3><span class="ht"><svg class="ic "><use href="#i-chart"/></svg>Usage</span></h3><div id="usage"></div></div>
 </aside>
@@ -661,9 +665,9 @@ function bubble(m){
   const parts=String(m.content||'').split('[[details]]');
   const mdx=t=>md(t).replace(/\[\[open:([^\]\n]+)\]\]/g,(x,p)=>`<button class="btn go" data-p="${encodeURIComponent(unesc(p))}" onclick="openWSPath(decodeURIComponent(this.dataset.p))">👁 Dekho</button>`);
   if(parts.length>1&&m.role=='assistant'){m={...m,content:parts[0]};m._more=parts.slice(1).join('')}
-  return `<div class="msg ${m.role}"><div class="b">${mdx(m.content).replace(/\[\[file:([\w.\-]+)\]\]/g,(x,f)=>`<button class="btn" onclick="dlFile('${f}')">⬇ ${f}</button>`)
+  return `<div class="msg ${m.role}"${m.id?` data-mid="${m.id}"`:''}><div class="b">${mdx(m.content).replace(/\[\[file:([\w.\-]+)\]\]/g,(x,f)=>`<button class="btn" onclick="dlFile('${f}')">⬇ ${f}</button>`)
     .replace(/\[\[link:(https:\/\/[^\]\s|]+)\|([^\]\n]+)\]\]/g,(x,u,l)=>`<a class="btn go" style="display:inline-block;text-decoration:none;margin:4px 0" href="${unesc(u).replace(/"/g,'%22')}" target="_blank" rel="noopener">💬 ${l}</a>`)
-    .replace(/\[\[path:([^\]\n]+)\]\]/g,(x,p)=>{const raw=unesc(p);const nm=raw.split(/[\\/]/).filter(Boolean).pop()||raw;return `<button class="btn dlp" data-p="${encodeURIComponent(raw)}" onclick="dlPath(decodeURIComponent(this.dataset.p))">⬇ ${esc(nm)}${/\.\w{1,5}$/.test(nm)?'':'.zip'}</button>`})}${m._more?`<details class="more"><summary>Details</summary><div class="morebody">${wsRes(m._more)}</div></details>`:''}</div>${meta||(m.role=='user'&&m.id?`<div class="meta"><button onclick="editMsg(${m.id})" title="Edit kore abar pathao">✎ edit</button></div>`:'')}</div>${chipsFor(m)}`;
+    .replace(/\[\[path:([^\]\n]+)\]\]/g,(x,p)=>{const raw=unesc(p);const nm=raw.split(/[\\/]/).filter(Boolean).pop()||raw;return `<button class="btn dlp" data-p="${encodeURIComponent(raw)}" onclick="dlPath(decodeURIComponent(this.dataset.p))">⬇ ${esc(nm)}${/\.\w{1,5}$/.test(nm)?'':'.zip'}</button>`})}${m._more?`<details class="more"><summary>Details</summary><div class="morebody">${wsRes(m._more)}</div></details>`:''}</div>${meta||(m.role=='user'&&m.id?`<div class="meta"><button onclick="editMsg(${m.id})" title="Edit kore abar pathao">✎ edit</button><span class="br" data-br="${m.id}"></span></div>`:'')}</div>${chipsFor(m)}`;
 }
 const CHIP_TASKS=['simple','strategy','write','report','research','code','ads','vision','chat'];
 function LASTA(){try{const h=S.history.filter(x=>x.role=='assistant');return h.length?h[h.length-1].id:0}catch(e){return 0}}
@@ -756,12 +760,49 @@ function editMsg(id){const m=S.history.find(x=>x.id==id);if(!m)return;EDIT_FROM=
 function thrRender(){
   const T=S.threads||{list:[],active:0,temp:false};
   $('incoBar').style.display=T.temp?'block':'none';
-  $('thrList').innerHTML=T.list.map(t=>`<div class="thr ${t.id==T.active?'on':''}" onclick="thrAct('switch',${t.id})"><span>${t.temp?'🕶️ ':''}${esc(t.title)}</span><small>${t.n}</small>${t.id?`<button title="Naam bodlao" onclick="event.stopPropagation();thrRename(${t.id})">✎</button><button title="Muche felo" onclick="event.stopPropagation();thrDel(${t.id})">✕</button>`:''}</div>`).join('')}
+  styleLoad();
+  $('thrList').innerHTML=T.list.map(t=>`<div class="thr ${t.id==T.active?'on':''}" onclick="thrAct('switch',${t.id})"><span>${t.pinned?'📌 ':''}${t.temp?'🕶️ ':''}${esc(t.title)}</span><small>${t.n}</small>${t.id&&!t.temp?`<button title="${t.pinned?'Pin tulo':'Upore pin koro'}" onclick="event.stopPropagation();thrAct('${t.pinned?'unpin':'pin'}',${t.id})">📌</button>`:''}${t.id?`<button title="Naam bodlao" onclick="event.stopPropagation();thrRename(${t.id})">✎</button><button title="Muche felo" onclick="event.stopPropagation();thrDel(${t.id})">✕</button>`:''}</div>`).join('')}
 async function thrAct(action,id,title){
   try{const r=await api('/api/threads',{ws:WS,action,id:id||0,title:title||''});S.threads={active:r.active,temp:r.temp,list:r.list};S.history=r.history;EDIT_FROM=0;editTag();
     $('log').innerHTML=S.history.map(m=>bubble(m)).join('');thrRender();$('log').scrollTop=1e9;
     $('caption').textContent=action=='incognito'?'🕶️ Incognito chat — kichu save hobe na':action=='new'?'🆕 Notun chat':'Ready'}catch(e){uiAlert('Chat bodlano gelo na: '+e.message)}}
 async function thrRename(id){const n=await uiPrompt('Chat-er naam?');if(n)thrAct('rename',id,n)}
+/* ---- 1.0.95: search, jump, style, share, branches ---- */
+let _thrQt=0;
+function thrSearch(){
+  clearTimeout(_thrQt);const q=$('thrQ').value.trim(),box=$('thrRes');
+  if(q.length<2){box.style.display='none';box.innerHTML='';return}
+  _thrQt=setTimeout(async()=>{
+    try{const r=await api('/api/chat/search?ws='+WS+'&q='+encodeURIComponent(q));
+      box.style.display='block';
+      box.innerHTML=r.results.length?r.results.map(x=>`<div class="sr" data-m="${x.msg_id}" onclick="thrJump(${x.msg_id})"><b>${esc(x.title)}</b> <small>${x.role=='user'?'tumi':'AI'}</small><div>${esc(x.snippet)}</div></div>`).join(''):'<div class="sr"><small>Kichu pai ni (incognito chat-e khuji na)</small></div>'}catch(e){}
+  },250)}
+async function thrJump(id){
+  try{const r=await api('/api/chat/jump',{ws:WS,msg_id:id});S.threads={active:r.active,temp:r.temp,list:r.list};S.history=r.history;EDIT_FROM=0;editTag();
+    $('log').innerHTML=S.history.map(m=>bubble(m)).join('');thrRender();
+    const el=$('log').querySelector(`[data-mid="${r.focus}"]`);if(el){el.scrollIntoView({block:'center'});el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),2500)}
+    $('thrQ').value='';$('thrRes').style.display='none'}catch(e){uiAlert('Message kholte parlam na: '+e.message)}}
+async function styleLoad(){
+  try{const r=await api('/api/style?ws='+WS),sel=$('styleSel');if(!sel)return;
+    sel.innerHTML=`<option value="">🎨 ${r.scope=='all'?esc(r.label)+' (shob chat)':'Normal'}</option>`+r.list.map(x=>`<option value="${x.id}">${esc(x.label)}</option>`).join('');
+    sel.value=r.scope=='chat'?r.name:''}catch(e){}}
+async function styleSet(v){try{await api('/api/style',{ws:WS,style:v});$('caption').textContent=v?'🎨 Style: '+v+' (ei chat-e)':'🎨 Style default'}catch(e){uiAlert('Style bodlano gelo na: '+e.message)}}
+async function thrShare(){
+  try{const r=await api('/api/share',{ws:WS,days:7});
+    try{await navigator.clipboard.writeText(r.url)}catch(e){}
+    uiAlert('🔗 Read-only link (7 din valid, copy hoyeche):\n'+r.url+(r.hidden?'\n🔒 '+r.hidden+' ta password/key [hidden] kora hoyeche.':'')+(r.public?'':'\n⚠️ Bairer manush khulte `public url https://…` set korte hobe — ekhon shudhu ei PC theke khulbe.')+'\nBondho korte chat-e likho: shares → unshare <id>')}catch(e){uiAlert('Share kora gelo na: '+e.message)}}
+let _brT=0,BR={};
+function brPaint(){
+  clearTimeout(_brT);_brT=setTimeout(async()=>{
+    if(!document.querySelector('#log [data-br]'))return;
+    try{const r=await api('/api/chat/branches?ws='+WS);BR=r.branches||{};
+      document.querySelectorAll('#log [data-br]').forEach(sp=>{const b=BR[sp.dataset.br];
+        sp.innerHTML=b?`<button class="brb" ${b.i<=1?'disabled':''} onclick="brSwitch(${sp.dataset.br},-1)" title="Ager version">‹</button><small>${b.i}/${b.n}</small><button class="brb" ${b.i>=b.n?'disabled':''} onclick="brSwitch(${sp.dataset.br},1)" title="Porer version">›</button>`:''})}catch(e){}
+  },200)}
+async function brSwitch(id,step){
+  try{const r=await api('/api/chat/branch',{ws:WS,msg_id:id,step});if(!r.ok)return;S.history=r.history;
+    $('log').innerHTML=S.history.map(m=>bubble(m)).join('');thrRender();const el=$('log').querySelector(`[data-mid="${id}"]`);if(el)el.scrollIntoView({block:'center'})}catch(e){uiAlert('Version bodlano gelo na: '+e.message)}}
+try{new MutationObserver(brPaint).observe($('log'),{childList:true})}catch(e){}
 async function thrDel(id){if(await uiAsk('Ei chat muche felbo?','Ei chat-er shob message muche jabe, ferot ashbe na.',null,false))thrAct('delete',id)}
 // command palette (Ctrl+K)
 let PAL=[],PALI=0;
