@@ -636,6 +636,9 @@ let HFCONV=false;
 function convoRearm(){try{if(HF&&S&&S.voice_convo=='on'&&SR){HFCONV=true}}catch(e){}}
 
 let ANN=Date.now()/1000;
+let WAKE_T=Date.now()/1000;
+function wakeHit(){spkHalt();$('caption').textContent='Ji, shunchi…';send('ok '+((S&&S.assistant)||'Don'))}
+setInterval(async()=>{try{const r=await api('/api/wake?since='+WAKE_T);WAKE_T=r.now;if(r.events&&r.events.length)wakeHit()}catch(e){}},2500);
 setInterval(async()=>{try{const r=await api('/api/tasks/announce?ws='+WS+'&since='+ANN);ANN=r.now;for(const a of r.items){$('caption').textContent=a.text;speak(a.speak);notify2((S.assistant||'Don')+' — reminder',a.text.replace(/^⏰\s*/,''));loadTasks()}}catch(e){}},60000);
 async function hydrateImages(){
   for(const b of document.querySelectorAll('#log .dlp')){const p=decodeURIComponent(b.dataset.p);if(b.dataset.img||!/\.(png|jpe?g|webp)$/i.test(p))continue;b.dataset.img=1;

@@ -143,4 +143,5 @@ def test_help_and_version_cover_chips():
     root = Path(__file__).parent.parent
     t = (root / "app" / "data" / "help.md").read_text(encoding="utf-8")
     assert "Quick-reply chips" in t and "1.0.91" in t
-    assert (root / "app" / "VERSION").read_text().strip() == (root / "packaging" / "VERSION").read_text().strip() == "1.0.91"
+    a, b = (root / "app" / "VERSION").read_text().strip(), (root / "packaging" / "VERSION").read_text().strip()
+    assert a == b and tuple(int(x) for x in a.split(".")) >= (1, 0, 91)

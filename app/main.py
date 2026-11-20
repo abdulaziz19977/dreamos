@@ -2,7 +2,7 @@
 import json, re, secrets, time
 from pathlib import Path
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
@@ -26,6 +26,38 @@ def _boot():
     agent.start_scheduler()
     from . import telegram
     telegram.start()
+    from . import wakeword
+    wakeword.boot()                                      # resumes offline "ok Don" listening if you left it on
+
+@app.get("/wa/webhook")
+def wa_verify(request: Request):
+    """Meta's one-time handshake (hub.verify_token must match `wa setup`). Not under /api, so it has no x-token — it has its own secret."""
+    from . import whatsapp
+    q = request.query_params
+    ch = whatsapp.handshake(q.get("hub.mode"), q.get("hub.verify_token"), q.get("hub.challenge", ""))
+    if ch is None:
+        return PlainTextResponse("forbidden", status_code=403)
+    return PlainTextResponse(ch)
+
+
+@app.post("/wa/webhook")
+async def wa_receive(request: Request):
+    """Customer messages from the WhatsApp Cloud API. Accepted ONLY with a valid X-Hub-Signature-256 (App Secret). Stores text, notifies, never replies."""
+    from . import whatsapp
+    body = await request.body()
+    if len(body) > whatsapp.MAX_BODY:
+        return PlainTextResponse("too large", status_code=413)
+    if not whatsapp.valid_signature(body, request.headers.get("x-hub-signature-256", "")):
+        return PlainTextResponse("bad signature", status_code=403)
+    try:
+        payload = json.loads(body)
+    except Exception:
+        return PlainTextResponse("bad json", status_code=400)
+    n = whatsapp.ingest(payload)
+    if n:
+        agent.notify("💬 WhatsApp", f"{n} ta notun message — `wa inbox` e dekho, `wa draft latest` e reply draft")
+    return {"ok": True, "new": n}
+
 
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 
@@ -360,6 +392,13 @@ async def tasks_update(tid: int, request: Request):
     t, sp = tk.handle(ws, intent)
     from . import talk
     return {"reply": t, "speak": sp if talk.voice_allowed() else None}
+
+
+@app.get("/api/wake")
+def wake_poll(request: Request, since: float = 0):
+    """The open page asks: was the offline wake word heard since <t>?"""
+    from . import wakeword
+    return wakeword.poll(since)
 
 
 @app.get("/api/tasks/announce")
