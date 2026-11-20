@@ -429,4 +429,4 @@ def test_help_and_version_cover_wave4():
     for k in ("team research:", "wa setup", "wa draft", "wake on", "wake setup", "vosk", "/wa/webhook"):
         assert k in t, k
     a, b = (root / "app" / "VERSION").read_text().strip(), (root / "packaging" / "VERSION").read_text().strip()
-    assert a == b == "1.0.92"
+    assert a == b and tuple(int(x) for x in a.split(".")) >= (1, 0, 92)

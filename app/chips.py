@@ -58,7 +58,50 @@ def suggest(intent, status="done", result=""):
         out = [("👥 Clients", "clients")]
     elif k == "clients":
         out = [("🧾 Invoices", "invoices")]
+    else:
+        out = _more(k, str(intent[1]) if len(intent) > 1 else "", r)
     return out[:3]
+
+
+def _more(k, a, r):
+    """1.0.93 — chips for the everyday commands (SEO, leads, clients, PC, reports, WhatsApp)."""
+    R = {
+        "seo_plan": [("🔎 SEO changes", "seo changes"), ("📈 Rank report", "rank report")],
+        "seo_changes": [("📈 Rank report", "rank report")],
+        "rank_report": [("🔄 Rank check", "rank check")],
+        "rank_check": [("📊 Rank report", "rank report")],
+        "lead_list": [("⏰ Follow-ups", "leads due")],
+        "lead_add": [("📋 Lead list", "leads"), ("⏰ Follow-ups", "leads due")],
+        "projects": [("👥 Clients", "clients"), ("🧾 Invoices", "invoices")],
+        "pc_check": [("🩺 Doctor", "doctor"), ("💾 Backup", "backup now")],
+        "doctor": [("🖥 PC check", "pc check")],
+        "digest": [("🧾 Invoices", "invoices"), ("⏰ Follow-ups", "leads due")],
+        "brief": [("🧾 Invoices", "invoices"), ("⏰ Follow-ups", "leads due")],
+        "dashboard": [("🩺 Fleet health", "fleet health"), ("🧾 Invoices", "invoices")],
+        "sitecheck": [("🩺 Fleet watch", "fleet watch"), ("🌐 Domains", "domains")],
+        "fleet_updates": [("🩺 Health", "fleet health")],
+        "renewals": [("🧾 Invoices", "invoices")],
+        "anomalies": [("📈 Ads history", "ads history"), ("🚨 Ads check", "ads check")],
+        "routines": [("📋 Aj-er kaj", "worklog today")],
+        "wa_inbox": [("✍️ Draft latest", "wa draft latest")],
+        "wa_done": [("📋 Inbox", "wa inbox")],
+        "wa_setup": [("📋 Inbox", "wa inbox")],
+        "wa_media": [("✍️ Draft latest", "wa draft latest"), ("📋 Inbox", "wa inbox")] if "attachment nambano holo" in r else [("📋 Inbox", "wa inbox")],
+        "wake_on": [("🎙 Status", "wake status")],
+    }
+    out = list(R.get(k, []))
+    if k == "client_add":
+        name = _clean(a.split("|")[0])
+        out = [("👥 Clients", "clients")] + ([("📊 Dashboard", "client dashboard " + name)] if name else [])
+    elif k == "wa_draft":
+        m = re.search(r"#(\d+)", r)
+        if m:
+            out = [("📋 Inbox", "wa inbox"), ("✅ Done", "wa done " + m.group(1))]
+            if "wa media " in r:
+                out.insert(0, ("📎 File dekho", "wa media " + m.group(1)))
+        else:
+            out = [("📋 Inbox", "wa inbox")]
+    return out
 
 
 def marker(chips):
