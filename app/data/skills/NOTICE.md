@@ -1,5 +1,6 @@
 # Third-party skills (unchanged SKILL.md files only)
 - anthropic-skills: https://github.com/anthropics/skills (license Apache-2.0), 2 skills
+- replica-skill: https://github.com/Jakeschincariol/replica-skill (license MIT, Jake Schincariol), 11 skills — app-clone workflow (recon → architect → design → build → backend → test → diff → entrepreneur → brand → launch → deploy)
 - claude-seo: https://github.com/AgriciDaniel/claude-seo (license MIT), 11 skills
 - claude-skills: https://github.com/alirezarezvani/claude-skills (license MIT), 25 skills
 - marketingskills: https://github.com/coreyhaines31/marketingskills (license MIT), 27 skills
