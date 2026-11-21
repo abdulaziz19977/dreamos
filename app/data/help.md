@@ -174,6 +174,10 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `skills` — shob skill-er list; `skill replica-recon` — ekta skill-er pura method dekho.
 - Skill-er Python tool (imgdiff, parity, sweep…) DreamOS chalay na (DreamOS kokhono skill code run kore na) — oi gulo chaile nijer PC-te repo theke chalaite paro. Clean-room niyom: feature/flow baniye, onner code/logo/copy na.
 
+## 0X. Chat list ekhon popover-e (1.0.103)
+- Bam pash-er **Chat** box ekhon chhoto ar shob shomoy ek-i size: shudhu cholti chat-er naam (`Main chat ▾`), style, share. Oi naam-e click korle **pash-e ekta list khole** — shob chat, khoja, pin, naam bodlano, muchha, `＋ Notun chat`. Joto chat-i thakuk, niche-r Memory ar Usage box ar nore na / chhoto hoy na. Bondho: baire click ba Esc.
+- Kichu chena setup error-e ekhon ki korte hobe ta-o bole (jemon `metadata_errors` = purano PyAV → `pip install -U av faster-whisper`).
+
 ## 0W. Aro buddhiman uttor — exact hishab, auto deep-think, expert panel, rule test (1.0.102)
 DreamOS-er nijer model nai; ei gulo ek-i AI model theke aro bhalo uttor ber kore. Model-er nijer buddhi baRe shudhu aro bhalo model connect korle (`saver`, `brain status`).
 - **Exact hishab**: `calc: 1250 * 1.15` · `hishab: 3 lakh er 12%`. Chat-e nijei: tomar message-er hishab ("1250 er 15%", "45000/12") age-i gune AI-ke dey; ar AI-er uttore lekha "a × b = c" abar gune dekhe — bhul hole niche ⚠ **Hishab check** line ashe. Bangla shongkhya, lakh/crore/hajar, taka chinho bojhe. Lekha-na-thaka hishab (shudhu "profit 40,000") dhora pore na. Bondho: `calc_check` = 0.

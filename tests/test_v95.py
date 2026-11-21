@@ -361,6 +361,8 @@ def test_ui_search_style_pin_share_and_branch_arrows():
             page.wait_for_function("document.querySelector('#log').innerText.includes('a2') && !document.querySelector('#log').innerText.includes('u2-edited')")
             page.wait_for_selector("#log [data-br] small:text('1/2')", timeout=6000)
             # search -> click -> jumps into the other chat and highlights the message
+            page.click("#thrCur")                                             # the chat list + search live in a popover now
+            page.wait_for_selector("#thrPop:not([hidden])")
             page.fill("#thrQ", "hostinger")
             page.wait_for_selector("#thrRes .sr[data-m]", timeout=6000)
             assert "client ke reply" in page.inner_text("#thrRes")
@@ -373,10 +375,14 @@ def test_ui_search_style_pin_share_and_branch_arrows():
             page.wait_for_timeout(400)
             assert page.evaluate("api('/api/style?ws='+WS).then(r=>r.scope+':'+r.name)") == "chat:short"
             # pin button
+            assert page.is_hidden("#thrPop")                                  # jumping to a result closed the popover
+            page.click("#thrCur")
+            page.hover("#thrList .thr.on")
             page.click("#thrList .thr.on button[title^='Upore pin']")
             page.wait_for_selector("#thrList .thr span:text('📌')", timeout=4000)
             # share button copies/shows a link (alert stubbed)
-            page.click(".thrtools button")
+            page.keyboard.press("Escape")
+            page.click(".thrtools button[onclick='thrShare()']")
             page.wait_for_function("document.body.innerText.includes('Read-only link')", timeout=6000)
             txt = page.evaluate("document.body.innerText")
             assert "/s/" in txt and "7 din" in txt

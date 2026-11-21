@@ -180,6 +180,10 @@ dialog.ctlbig{width:min(1040px,96vw);height:min(780px,92vh)}
 .wsr{padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13px;display:flex;gap:8px;align-items:flex-start}.wsr:hover{background:var(--inp)}.wsr.on{background:var(--inp);outline:1px solid var(--line)}
 .wsr small{display:block;color:var(--mut);font-size:11px;margin-top:2px}.wsr .d{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none;background:var(--mut)}
 .thrtools{display:flex;gap:4px;margin:4px 0}.thrtools input{flex:1;min-width:0;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:4px 6px;font:inherit;font-size:12px}
+.thrcur{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:5px 8px;font:inherit;font-size:12.5px;cursor:pointer;text-align:left}.thrcur span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thrcur small{color:var(--mut)}.thrcur:hover,.thrcur.open{border-color:var(--c1)}
+#thrPop{position:fixed;z-index:60;display:flex;flex-direction:column;gap:6px;background:var(--glass);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(18px);padding:10px;box-shadow:0 16px 50px rgba(0,0,0,.45)}#thrPop[hidden]{display:none}
+#thrPop input{background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:6px 8px;font:inherit;font-size:12.5px}#thrPop #thrList{flex:1;min-height:60px}#thrPop #thrRes{flex:0 1 auto;max-height:40%}
+.thrfoot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:6px}.thrfoot small{color:var(--mut);font-size:11px}
 .thrtools select{max-width:92px;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;font-size:12px}
 .sr{padding:5px 6px;border-bottom:1px solid var(--line);cursor:pointer;font-size:12px}.sr:hover{background:rgba(56,232,255,.08)}.sr div{color:var(--mut)}
 .msg.hit .b{outline:2px solid var(--c1);transition:outline .3s}.br{margin-left:8px;display:inline-flex;align-items:center;gap:2px}.brb{padding:0 6px}.brb:disabled{opacity:.3}
@@ -338,10 +342,12 @@ pre.code .cpy.art{right:58px}
   <div class="panel" id="taskBox"><h3><span class="ht"><svg class="ic "><use href="#i-cal"/></svg><span id="taskDay">Ajker kaj</span></span> <button class="btn ghost" onclick="taskWeek()" title="Samner 7 din">7 din</button></h3>
     <div class="scroll" id="taskList" style="max-height:24vh"></div>
     <div style="display:flex;gap:4px;margin-top:6px"><input id="taskIn" placeholder="kal 4tay client meeting…" style="flex:1;min-width:0;background:var(--inp);border:1px solid var(--line);color:var(--tx);border-radius:8px;padding:6px;font:inherit;font-size:12px" onkeydown="if(event.key=='Enter')taskAdd()"><button class="btn go" onclick="taskAdd()"><svg class="ic sm"><use href="#i-plus"/></svg></button></div></div>
-  <div class="panel" id="thrBox"><h3><span class="ht"><svg class="ic "><use href="#i-log"/></svg>Chat</span><span><button class="btn ghost" onclick="thrAct('new')" title="Notun chat (ei project-er, alada history)">＋ Notun</button> <button class="btn ghost" onclick="thrAct('incognito')" title="Incognito: kichu mone rakhbe na, shesh hole muche jabe">🕶️</button></span></h3><div class="thrtools"><input id="thrQ" placeholder="🔎 Chat-e khujo…" oninput="thrSearch()" onkeydown="if(event.key=='Escape'){this.value='';thrSearch()}"><select id="styleSel" onchange="styleSet(this.value)" title="Ei chat-e uttor-er style"></select><button class="btn ghost" onclick="thrShare()" title="Ei chat-er read-only link">🔗</button></div><div class="scroll" id="thrRes" style="max-height:22vh;display:none"></div><div class="scroll" id="thrList" style="max-height:18vh"></div></div>
+  <div class="panel" id="thrBox"><h3><span class="ht"><svg class="ic "><use href="#i-log"/></svg>Chat</span><span><button class="btn ghost" onclick="thrAct('new')" title="Notun chat (ei project-er, alada history)">＋ Notun</button> <button class="btn ghost" onclick="thrAct('incognito')" title="Incognito: kichu mone rakhbe na, shesh hole muche jabe">🕶️</button></span></h3><div class="thrtools"><button id="thrCur" class="thrcur" onclick="thrPop()" title="Shob chat dekho / khujo / bodlao"><span id="thrCurT">Main chat</span><small id="thrCurN"></small><svg class="ic sm"><use href="#i-chev"/></svg></button><select id="styleSel" onchange="styleSet(this.value)" title="Ei chat-e uttor-er style"></select><button class="btn ghost" onclick="thrShare()" title="Ei chat-er read-only link">🔗</button></div></div>
   <div class="panel grow"><h3><span class="ht"><svg class="ic "><use href="#i-brain"/></svg>Memory</span> <button class="btn ghost" onclick="addMem()"><svg class="ic sm"><use href="#i-plus"/></svg> add</button></h3><div class="scroll" id="mem"></div></div>
   <div class="panel"><h3><span class="ht"><svg class="ic "><use href="#i-chart"/></svg>Usage</span></h3><div id="usage"></div></div>
 </aside>
+<div id="thrPop" hidden><input id="thrQ" placeholder="🔎 Chat-e khujo…" oninput="thrSearch()" onkeydown="if(event.key=='Escape'){if(this.value){this.value='';thrSearch();event.stopPropagation()}else thrPop(false)}"><div class="scroll" id="thrRes" style="display:none"></div><div class="scroll" id="thrList"></div><div class="thrfoot"><button class="btn ghost" onclick="thrPop(false);thrAct('new')">＋ Notun chat</button><small id="thrCount"></small></div></div>
+
 
 <aside id="right">
   <div class="panel" id="apprBox" style="display:none"><h3>Approvals</h3><div id="appr"></div><div id="wait"></div></div>
@@ -839,8 +845,26 @@ function thrRender(){
   const T=S.threads||{list:[],active:0,temp:false};
   $('incoBar').style.display=T.temp?'block':'none';
   styleLoad();
+  const cur=T.list.find(t=>t.id==T.active)||T.list[0];if($('thrCurT')){$('thrCurT').textContent=cur?((cur.temp?'🕶️ ':'')+(cur.pinned?'📌 ':'')+cur.title):'Main chat';$('thrCurN').textContent=cur?cur.n:'';$('thrCount').textContent=T.list.length+' ta chat'}
   $('thrList').innerHTML=T.list.map(t=>`<div class="thr ${t.id==T.active?'on':''}" onclick="thrAct('switch',${t.id})"><span>${t.pinned?'📌 ':''}${t.temp?'🕶️ ':''}${esc(t.title)}</span><small>${t.n}</small>${t.id&&!t.temp?`<button title="${t.pinned?'Pin tulo':'Upore pin koro'}" onclick="event.stopPropagation();thrAct('${t.pinned?'unpin':'pin'}',${t.id})">📌</button>`:''}${t.id?`<button title="Naam bodlao" onclick="event.stopPropagation();thrRename(${t.id})">✎</button><button title="Muche felo" onclick="event.stopPropagation();thrDel(${t.id})">✕</button>`:''}</div>`).join('')}
+/* chat list lives in a floating popover: however many chats there are, the panels below (Memory, Usage) never move */
+function thrPop(open){const p=$('thrPop'),b=$('thrCur');if(!p||!b)return;if(open===undefined)open=p.hidden;
+  if(!open){p.hidden=true;b.classList.remove('open');return}
+  const r=b.getBoundingClientRect(),box=$('thrBox').getBoundingClientRect(),vh=window.innerHeight,vw=window.innerWidth;
+  if(vw-box.right>=340){                                   /* normal screens: open BESIDE the left column, so it covers no panel at all */
+    const w=Math.min(360,vw-box.right-24),h=Math.min(vh-32,Math.max(260,vh*0.7));
+    p.style.width=w+'px';p.style.left=(box.right+10)+'px';p.style.maxHeight=h+'px';p.style.bottom='';
+    p.style.top=Math.max(16,Math.min(box.top,vh-16-Math.min(h,p.scrollHeight||h)))+'px'}
+  else{                                                    /* narrow screens: drop down / up from the button */
+    const w=Math.min(Math.max(r.width+70,300),vw-16),below=vh-r.bottom-18,above=r.top-18,up=below<260&&above>below,h=Math.max(180,Math.min(vh*0.62,up?above:below));
+    p.style.width=w+'px';p.style.left=Math.max(8,Math.min(r.left,vw-w-8))+'px';p.style.maxHeight=h+'px';
+    if(up){p.style.top='';p.style.bottom=(vh-r.top+6)+'px'}else{p.style.bottom='';p.style.top=(r.bottom+6)+'px'}}
+  p.hidden=false;b.classList.add('open');if(p.style.top){const ph=p.getBoundingClientRect().height;p.style.top=Math.max(16,Math.min(parseFloat(p.style.top),vh-16-ph))+'px'}const on=p.querySelector('.thr.on');if(on)on.scrollIntoView({block:'nearest'});setTimeout(()=>$('thrQ').focus(),30)}
+document.addEventListener('mousedown',e=>{const p=$('thrPop');if(p&&!p.hidden&&!p.contains(e.target)&&!e.target.closest('#thrCur')&&!e.target.closest('dialog'))thrPop(false)});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('thrPop')&&!$('thrPop').hidden&&!e.target.closest('dialog'))thrPop(false)});
+window.addEventListener('resize',()=>thrPop(false));
 async function thrAct(action,id,title){
+  if(action=='switch'||action=='new'||action=='incognito')thrPop(false);
   try{const r=await api('/api/threads',{ws:WS,action,id:id||0,title:title||''});S.threads={active:r.active,temp:r.temp,list:r.list};S.history=r.history;EDIT_FROM=0;editTag();
     $('log').innerHTML=S.history.map(m=>bubble(m)).join('');thrRender();$('log').scrollTop=1e9;
     $('caption').textContent=action=='incognito'?'🕶️ Incognito chat — kichu save hobe na':action=='new'?'🆕 Notun chat':'Ready'}catch(e){uiAlert('Chat bodlano gelo na: '+e.message)}}
@@ -859,7 +883,7 @@ async function thrJump(id){
   try{const r=await api('/api/chat/jump',{ws:WS,msg_id:id});S.threads={active:r.active,temp:r.temp,list:r.list};S.history=r.history;EDIT_FROM=0;editTag();
     $('log').innerHTML=S.history.map(m=>bubble(m)).join('');thrRender();
     const el=$('log').querySelector(`[data-mid="${r.focus}"]`);if(el){el.scrollIntoView({block:'center'});el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),2500)}
-    $('thrQ').value='';$('thrRes').style.display='none'}catch(e){uiAlert('Message kholte parlam na: '+e.message)}}
+    $('thrQ').value='';$('thrRes').style.display='none';thrPop(false)}catch(e){uiAlert('Message kholte parlam na: '+e.message)}}
 async function styleLoad(){
   try{const r=await api('/api/style?ws='+WS),sel=$('styleSel');if(!sel)return;
     sel.innerHTML=`<option value="">🎨 ${r.scope=='all'?esc(r.label)+' (shob chat)':'Normal'}</option>`+r.list.map(x=>`<option value="${x.id}">${esc(x.label)}</option>`).join('');

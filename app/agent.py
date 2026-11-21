@@ -17,6 +17,23 @@ SITES = {"facebook": "https://www.facebook.com/", "fb": "https://www.facebook.co
          "ads manager": "https://adsmanager.facebook.com/"}
 
 
+KNOWN_ERRORS = (
+    (r"unexpected keyword argument 'metadata_errors'", "Audio/video poRar library (PyAV) purano, tai faster-whisper cholche na. Ei PC-te ekbar chalao: `pip install -U av faster-whisper` (ba DreamOS-e: `install voice`), tarpor DreamOS restart."),
+    (r"No module named '(\w+)'", "Ekta Python package install nai. Ei PC-te: `pip install <package>` — naam upore error-e ache."),
+    (r"ffmpeg(?:\.exe)? .*not found|No such file or directory: 'ffmpeg'", "ffmpeg install nai (video/audio-r jonno lage): `install ffmpeg`."),
+)
+
+
+def error_hint(e):
+    """A plain next step for errors that come from the PC's setup, not from the task. '' when unknown."""
+    import re as _re
+    msg = str(e)
+    for rx, hint in KNOWN_ERRORS:
+        if _re.search(rx, msg):
+            return "\n\n🔧 " + hint
+    return ""
+
+
 def notify(title, body):
     db.x("INSERT INTO notes(ts,title,body) VALUES(?,?,?)", (time.time(), title, body[:1500]))
     try:
@@ -1641,7 +1658,7 @@ def _execute(run, intent):
         run.result, run.status = f"Dependency nai: {e}. README dekho (pip install playwright && playwright install chromium).", "error"
     except Exception as e:
         log.exception("run %s failed: %s", run.id, run.text[:80])
-        run.result, run.status = f"Error: {e}", "error"
+        run.result, run.status = f"Error: {e}" + error_hint(e), "error"
     try:                                     # short head first, everything else folded (replies.py)
         from . import replies
         run.result = replies.shape(run.result, intent[0] if intent else "")
