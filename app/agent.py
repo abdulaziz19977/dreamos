@@ -1294,6 +1294,9 @@ def dispatch(run, intent):
         elif k == "think":
             from . import smartchat
             res = smartchat.run_think(run, intent[1], llm, auto=len(intent) > 2 and intent[2] == "auto")
+        elif k == "investigate":
+            from . import investigate
+            res = investigate.run(run, intent[1], intent[2], intent[3], intent[4])
         elif k == "selftest":
             from . import selftest
             res = selftest.run(run)

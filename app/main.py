@@ -785,6 +785,14 @@ def _prepare(d, user):
             except Exception as e:
                 log.info("comprehend image route failed: %s", e)
     intent = (fx + (imgs,)) if fx else (None if (imgs or filectx or web_q) else agent.detect(text))
+    if not intent and not imgs and not filectx and not web_q and not temp:     # a question about one of HIS systems / databases -> the agent looks first (investigate.py)
+        try:
+            from . import investigate as _inv
+            _tg = _inv.should(ws_id, text)
+            if _tg:
+                intent = ("investigate", text, *_tg)
+        except Exception:
+            pass
     if not intent and not imgs and not filectx and not web_q and not temp:     # hard + high-stakes question -> draft, strict review, final (expert.py)
         try:
             from . import expert as _xp

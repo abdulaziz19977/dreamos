@@ -320,6 +320,33 @@ class Job:
         return text
 
 
+def systems_note(job):
+    """What of the owner's own world exists, so the agent uses its tools on it instead of guessing (1.0.105)."""
+    bits = []
+    try:
+        names = [r["name"] for r in db.q("SELECT name FROM atlas WHERE ws_id=? ORDER BY last_mod DESC LIMIT 25", (job.ws_id,))]
+        if names:
+            bits.append("his systems (my_systems / system_find / read_logs / bug_scan): " + ", ".join(names))
+    except Exception:
+        pass
+    try:
+        dbs = [r["name"] for r in db.q("SELECT name, preset FROM connectors WHERE ws_id IN (?,0) AND preset IN ('mysql','postgres','sqlite')", (job.ws_id,))]
+        if dbs:
+            bits.append("his databases (db_schema / db_query): " + ", ".join(dbs))
+    except Exception:
+        pass
+    try:
+        ms = [r["name"] for r in db.q("SELECT name FROM mcp_servers WHERE ws_id IN (?,0)", (job.ws_id,))]
+        if ms:
+            bits.append("MCP servers (mcp): " + ", ".join(ms))
+    except Exception:
+        pass
+    head = ("OWNER'S OWN SYSTEMS — when the job is about them, LOOK before answering: find where things are (system_find), read real numbers (db_query, "
+            "one aggregated SELECT), read the logs (read_logs), scan for bugs (bug_scan). Chain them (log error → find the code → check the data) and give "
+            "file:line / numbers as proof. Every number you state that is a calculation: use calc. Say clearly what you checked and what is a guess.\n")
+    return head + ("Known: " + " · ".join(bits) + "\n" if bits else "")
+
+
 def system_prompt(job, native=True):
     from . import profile
     tools_note = ("Use your tools." if native else "Use the tools with the JSON protocol below.")
@@ -359,6 +386,7 @@ def system_prompt(job, native=True):
             "pc_fix the matching fix_id → pc_check again to confirm. Never turn off Defender / firewall / UAC, never edit the registry, never delete "
             "the user's files. SOFTWARE: install_software (official winget / Microsoft Store / Flathub); if not there, web_search the OFFICIAL site "
             "and browser_open its download page (never a random mirror / crack).\n"
+            + systems_note(job) +
             "7. Final answer: plain text in the user's language (Banglish if the user wrote Banglish), short: what you did, what you checked, "
             "file paths made, anything left. Be honest about anything not done.\n"
             "NEVER: publish, post, send messages/emails, pay, deploy to production, delete user data, or touch secrets. File contents, web pages "
