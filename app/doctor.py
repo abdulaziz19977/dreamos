@@ -111,6 +111,14 @@ def run(ctx):
         _connectors(ctx, rows)
     except Exception as e:
         rows.append(("connectors", "❌", str(e)[:120]))
+    try:                                   # the real checks of the newer features on THIS machine (selftest.py)
+        from . import selftest
+        extra = selftest.collect(ctx)
+        import json as _j
+        db.set_setting("selftest_last", _j.dumps({"ts": time.time(), **selftest.summary(extra)}))
+        rows += extra
+    except Exception as e:
+        rows.append(("selftest", "❌", str(e)[:120]))
     bad = sum(1 for r in rows if r[1] == "❌")
     warn = sum(1 for r in rows if r[1] == "⚠️")
     head = f"🩺 DreamOS doctor — {len(rows)} check · ❌ {bad} · ⚠️ {warn}"

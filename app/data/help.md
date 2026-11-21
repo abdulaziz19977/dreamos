@@ -174,6 +174,12 @@ Command na janle-o shadharon bhashay bolo ("amar site er seo koro") — ami bujh
 - `skills` — shob skill-er list; `skill replica-recon` — ekta skill-er pura method dekho.
 - Skill-er Python tool (imgdiff, parity, sweep…) DreamOS chalay na (DreamOS kokhono skill code run kore na) — oi gulo chaile nijer PC-te repo theke chalaite paro. Clean-room niyom: feature/flow baniye, onner code/logo/copy na.
 
+## 0Y. Real self-test, error log + bug report, shoptahik eval (1.0.104)
+- **`selftest`** (ba `doctor`, ja eta-o chalay): notun feature gulo **ei PC-te, tomar account diye shotti kaj korche ki na** chhoto real check diye dekhe — Python + shob file compile, sandbox-e real script, git/node/php/ffmpeg/Tesseract/Docker, voice library (purano PyAV dhore), nijer server-er /hook /mcp /fb/webhook /auth/otp, proti database (connect + SELECT 1), proti MCP server, Notion, Figma, Slack bot, Discord webhook (kichu pathay na), Google Business, Windows-e tray script + Ctrl+Alt+D hotkey compile, ar AI model-ta chhoto na strong. ❌ / ⚠️ line-e ki korte hobe lekha thake. Kichu bodlay na, kauke kichu pathay na.
+- **`errors`** — shesh error gulo (ek-i error ekbar, koto bar holo shoho) · `error <id>` = puro technical trace · **`bug report`** = ek file-e version + OS + self-test + error trace + log (chat / customer data / secret thake na; email-phone-token mask) — file-ta Claude-ke dile thik kora shohoj. `errors clear`.
+- Kono kaj error-e shesh hole ekhon uttor-er niche `error <id>` lekha thake.
+- **`eval auto on`** — proti shoptahe nijei eval chalay, score komle notification (AI call khoroch hoy, tai default off). `eval auto off`.
+
 ## 0X. Chat list ekhon popover-e (1.0.103)
 - Bam pash-er **Chat** box ekhon chhoto ar shob shomoy ek-i size: shudhu cholti chat-er naam (`Main chat ▾`), style, share. Oi naam-e click korle **pash-e ekta list khole** — shob chat, khoja, pin, naam bodlano, muchha, `＋ Notun chat`. Joto chat-i thakuk, niche-r Memory ar Usage box ar nore na / chhoto hoy na. Bondho: baire click ba Esc.
 - Kichu chena setup error-e ekhon ki korte hobe ta-o bole (jemon `metadata_errors` = purano PyAV → `pip install -U av faster-whisper`).

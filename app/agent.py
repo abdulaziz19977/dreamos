@@ -339,8 +339,8 @@ def detect(text):
     from . import baseline as _bl, plugintest as _pt, wpbulk as _wb
     from . import arabic as _ar, changelog as _cl, invoicepdf as _ip, reconcile as _rc
     from . import exporter as _ex, replydraft as _rd, benchmark as _bm, smartchat as _sc, domains as _dm
-    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an, clientdash as _cd, research as _mr, whatsapp as _wa, wakeword as _ww, askfirst as _af, readconn as _rcn, artifacts as _art, ghwrite as _ghw, mistakes as _mst, bughunt as _bh, sysimport as _si, atlas as _atl, mcpclient as _mcp, writeconn as _wc, mcpserver as _mcs, dbconn as _dbc, logwatch as _lw, hooks as _hk, totp as _tp, timetrack as _tt, loadtest as _lt, ocr as _ocr, messenger as _fb, reviews as _rv, webpush as _wp, calc as _calc, expert as _xp
-    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an, _cd, _mr, _wa, _ww, _af, _ghw, _wc, _rcn, _art, _mst, _si, _bh, _atl, _mcs, _mcp, _dbc, _lw, _hk, _tp, _xp, _calc, _tt, _lt, _ocr, _fb, _rv, _wp):         # think: <q> / export <what> / draft reply: <msg> / benchmark
+    from . import backup as _bk, clientreport as _cr, adwatch as _aw, secretscan as _ss, playbook as _pb, updatecheck as _uc, analyst as _an, clientdash as _cd, research as _mr, whatsapp as _wa, wakeword as _ww, askfirst as _af, readconn as _rcn, artifacts as _art, ghwrite as _ghw, mistakes as _mst, bughunt as _bh, sysimport as _si, atlas as _atl, mcpclient as _mcp, writeconn as _wc, mcpserver as _mcs, dbconn as _dbc, logwatch as _lw, hooks as _hk, totp as _tp, timetrack as _tt, loadtest as _lt, ocr as _ocr, messenger as _fb, reviews as _rv, webpush as _wp, calc as _calc, expert as _xp, selftest as _stt, bugreport as _bgr
+    for _m in (_sc, _ex, _rd, _bm, _dm, _bk, _cr, _aw, _ss, _pb, _uc, _an, _cd, _mr, _wa, _ww, _af, _ghw, _wc, _rcn, _art, _mst, _si, _bh, _atl, _mcs, _mcp, _dbc, _lw, _hk, _tp, _stt, _bgr, _xp, _calc, _tt, _lt, _ocr, _fb, _rv, _wp):         # think: <q> / export <what> / draft reply: <msg> / benchmark
         _i = _m.detect(text)
         if _i:
             return _i
@@ -465,6 +465,9 @@ def detect(text):
     mev = re.match(r"^\s*eval\s*(?:add)\s*[:\-]\s*(.+?)\s*\|\s*(.+)$", text, re.I | re.S)
     if mev:
         return ("eval_add", mev.group(1).strip(), mev.group(2).strip())
+    mea = re.match(r"^\s*eval\s+auto\s*(on|off)?\s*$", text, re.I)
+    if mea:
+        return ("eval_auto", (mea.group(1) or "").lower())
     if re.match(r"^\s*(evals|eval list)\s*$", text, re.I):
         return ("eval_list",)
     mer = re.match(r"^\s*(eval|eval run|quality test|test my ai)(?:\s+(compare|history))?\s*$", text, re.I)
@@ -1291,6 +1294,15 @@ def dispatch(run, intent):
         elif k == "think":
             from . import smartchat
             res = smartchat.run_think(run, intent[1], llm, auto=len(intent) > 2 and intent[2] == "auto")
+        elif k == "selftest":
+            from . import selftest
+            res = selftest.run(run)
+        elif k == "bugreport":
+            from . import bugreport
+            res = bugreport.run(run, intent[1], intent[2])
+        elif k == "eval_auto":
+            from . import evals
+            res = evals.auto_cmd(intent[1])
         elif k == "calc":
             from . import calc
             res = calc.run(intent[1])
@@ -1658,7 +1670,12 @@ def _execute(run, intent):
         run.result, run.status = f"Dependency nai: {e}. README dekho (pip install playwright && playwright install chromium).", "error"
     except Exception as e:
         log.exception("run %s failed: %s", run.id, run.text[:80])
-        run.result, run.status = f"Error: {e}" + error_hint(e), "error"
+        try:
+            from . import bugreport
+            _cid = bugreport.capture("run", e, (intent[0] if intent else ""))        # the real trace is kept for `errors` / `bug report`
+        except Exception:
+            _cid = None
+        run.result, run.status = f"Error: {e}" + error_hint(e) + (f"\n\n(Technical bistarito: `error {_cid}` · shob ek file-e: `bug report`)" if _cid else ""), "error"
     try:                                     # short head first, everything else folded (replies.py)
         from . import replies
         run.result = replies.shape(run.result, intent[0] if intent else "")
@@ -1830,6 +1847,11 @@ def scheduler_loop():
             try:
                 from . import updatecheck
                 updatecheck.tick(notify)                    # daily: only a notification when a newer version exists
+            except Exception:
+                pass
+            try:
+                from . import evals as _ev
+                _ev.tick(notify, llm if router.choose("write", 0)[0] else None)     # weekly, only when `eval auto on`
             except Exception:
                 pass
             try:

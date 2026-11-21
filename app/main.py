@@ -107,6 +107,19 @@ def own_run(req: Request, rid):
     return r
 
 
+@app.exception_handler(Exception)
+async def crash_handler(request: Request, exc: Exception):
+    """A server error on any page / API call: keep the real trace (errors / bug report) and answer with a clean JSON error instead of a blank 500."""
+    cid = None
+    try:
+        from . import bugreport
+        cid = bugreport.capture("http", exc, f"{request.method} {request.url.path}")
+    except Exception:
+        pass
+    log.exception("unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse({"error": "server error", "detail": f"{type(exc).__name__}: {str(exc)[:200]}", "crash_id": cid}, status_code=500)
+
+
 @app.get("/healthz")
 def healthz():
     return {"ok": True}

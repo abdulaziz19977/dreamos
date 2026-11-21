@@ -173,3 +173,44 @@ def command(ctx, k, args, llm):
 def agent_with(ws_id, p, system, user):
     from . import agent
     return agent.llm_with(ws_id, p, system, user, "write")
+
+
+# ------------------------------------------------------------------ weekly automatic eval (opt-in)
+def auto_cmd(arg):
+    if arg in ("on", "off"):
+        db.set_setting("eval_auto", "1" if arg == "on" else "0")
+    on = db.get_setting("eval_auto", "0") == "1"
+    return ("🧪 Auto eval **ON** — proti shoptahe nijei shob eval case chalabe (AI call khoroch hoy), score komle notification dibe. Bondho: `eval auto off`" if on
+            else "Auto eval off. Chalu: `eval auto on` (proti shoptahe ekbar, AI call khoroch hoy). Hate: `eval`")
+
+
+def tick(notify, llm, now=None):
+    """Once a week, only when YOU turned it on: run the eval set in the background and tell you the score and the change. -> True when a run was started."""
+    now = now or time.time()
+    if db.get_setting("eval_auto", "0") != "1" or llm is None or now - float(db.get_setting("eval_auto_last", "0") or 0) < 7 * 86400:
+        return False
+    db.set_setting("eval_auto_last", str(now))
+
+    class _C:
+        ws_id, unattended = 1, True
+
+        def log(self, m):
+            pass
+
+        def need(self, *a):
+            return False
+
+    def work():
+        try:
+            ensure()
+            prev = db.q("SELECT total FROM eval_runs ORDER BY id DESC LIMIT 1", one=True)
+            avg, rows, jlabel = run_all(_C(), llm)
+            d = avg - prev["total"] if prev else 0
+            weak = ", ".join(f"#{r['id']} {r['kind']} {r['score']}/10" for r in sorted(rows, key=lambda r: r["score"])[:2])
+            head = "⚠️ uttor-er man KOMECHE" if d <= -0.7 else ("📈 man bereche" if d >= 0.7 else "man ek-i rokom")
+            notify("DreamOS — shoptahik eval", f"{avg}/10 ({'+' if d >= 0 else ''}{d:.1f}) — {head}. Durbol: {weak}. Bistarito: `eval history`")
+        except Exception:
+            pass
+    import threading
+    threading.Thread(target=work, daemon=True).start()
+    return True
