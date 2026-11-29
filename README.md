@@ -177,3 +177,6 @@ Control center > Cloud AI: add slots (Ollama Cloud, OpenRouter, Groq, Mistral, T
 - Owner/admin name: **Noman** (setting `owner_name`). The knowledge profile (owner, DreamLance IT, products, stack, rules, FAQ) is in every AI prompt. Edit: Control center > **Amar AI** (saved to `<data>/profile.md`); `ami ke?` shows it.
 - **Make my model**: button in Amar AI, or `make my model [base]` -> creates Ollama model `dreamlance-noman` from a base (default `qwen2.5:7b`) with the profile built in, and makes it DreamOS's local model. Runs offline, no API.
 - Training kit (Learn) now includes the profile FAQ + your 👍 answers, for a LoRA fine-tune on the RTX 5060 PC later.
+
+## Maintainer
+DreamOS is built and maintained by Noman (DreamLance IT), dreamlanceit@gmail.com. Issues and pull requests are welcome.
